@@ -12,7 +12,7 @@ const (
 	maxScoreBound   = 100
 )
 
-func resolveScale(qType models.QuestionType, scoreMin, scoreMax *int) (*int, *int, error) {
+func ResolveScale(qType models.QuestionType, scoreMin, scoreMax *int) (*int, *int, error) {
 	if qType != models.QuestionScore {
 		if scoreMin != nil || scoreMax != nil {
 			return nil, nil, huma.Error422UnprocessableEntity("score_min and score_max apply only to score questions")
@@ -33,22 +33,26 @@ func resolveScale(qType models.QuestionType, scoreMin, scoreMax *int) (*int, *in
 }
 
 func mergeScale(cur models.ReviewQuestion, qType *models.QuestionType, scoreMin, scoreMax *int) (*int, *int, error) {
-	t := cur.QuestionType
+	return MergeScale(cur.QuestionType, cur.ScoreMin, cur.ScoreMax, qType, scoreMin, scoreMax)
+}
+
+func MergeScale(curType models.QuestionType, curMin, curMax *int, qType *models.QuestionType, scoreMin, scoreMax *int) (*int, *int, error) {
+	t := curType
 	if qType != nil {
 		t = *qType
 	}
-	if t == models.QuestionScore && cur.QuestionType == models.QuestionScore {
+	if t == models.QuestionScore && curType == models.QuestionScore {
 		if scoreMin == nil {
-			scoreMin = cur.ScoreMin
+			scoreMin = curMin
 		}
 		if scoreMax == nil {
-			scoreMax = cur.ScoreMax
+			scoreMax = curMax
 		}
 	}
-	return resolveScale(t, scoreMin, scoreMax)
+	return ResolveScale(t, scoreMin, scoreMax)
 }
 
-func sameInt(a, b *int) bool {
+func SameInt(a, b *int) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

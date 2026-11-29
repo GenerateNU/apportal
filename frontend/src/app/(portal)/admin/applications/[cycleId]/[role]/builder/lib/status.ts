@@ -11,7 +11,7 @@ export function releaseBlocker(hasForm: boolean, hasDeadline: boolean) {
 // Mirrors the backend's release rule, so the choice is greyed out instead of
 // silently refused.
 export function statusBlockedReason(
-  mode: 'application' | 'review',
+  mode: 'application' | 'review' | 'interview',
   next: CycleStatus,
   applicationStatus: CycleStatus,
   form: { hasQuestions: boolean; hasDeadline: boolean }

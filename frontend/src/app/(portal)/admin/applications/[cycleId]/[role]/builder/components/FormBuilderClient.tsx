@@ -52,6 +52,7 @@ import { QuestionCard } from './QuestionCard'
 import { QuestionOutline } from './QuestionOutline'
 import { LivePreview } from './LivePreview'
 import { ReviewQuestionsBuilderClient } from './ReviewQuestionsBuilderClient'
+import { InterviewQuestionsBuilderClient } from './InterviewQuestionsBuilderClient'
 import { TemplateTextBlock } from './TemplateTextBlock'
 import { TEMPLATE_STATUS_LABEL, TEMPLATE_STATUS_ORDER } from './constants'
 import { useRoleLookup } from '@/lib/queries/roles'
@@ -59,6 +60,20 @@ import { useCycle } from '@/lib/queries/cycles'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { formatDeadline } from '@/lib/deadline'
 import { cycleHref } from '@/lib/cycle-paths'
+
+type Mode = 'application' | 'review' | 'interview'
+
+const ONLY_FROM: Record<string, Mode> = {
+  forms: 'application',
+  'review-forms': 'review',
+  'interview-forms': 'interview',
+}
+
+const FORM_PAGES: Record<Mode, { label: string; href: string }> = {
+  application: { label: 'Application forms', href: '/cycle/application-forms' },
+  review: { label: 'Review forms', href: '/cycle/review-forms' },
+  interview: { label: 'Interview forms', href: '/cycle/interview-forms' },
+}
 
 function FormBuilder({
   cycleId,
@@ -88,22 +103,16 @@ function FormBuilder({
 
   const searchParams = useSearchParams()
   const from = searchParams.get('from')
-  const only =
-    from === 'forms' ? 'application' : from === 'review-forms' ? 'review' : null
+  const only = ONLY_FROM[from ?? ''] ?? null
   const back =
     backOverride ??
     (only ? (
       <Breadcrumbs
         items={[
-          only === 'review'
-            ? {
-                label: 'Review forms',
-                href: cycleHref(cycleId, '/cycle/review-forms'),
-              }
-            : {
-                label: 'Application forms',
-                href: cycleHref(cycleId, '/cycle/application-forms'),
-              },
+          {
+            label: FORM_PAGES[only].label,
+            href: cycleHref(cycleId, FORM_PAGES[only].href),
+          },
           { label: roleLabel(role) },
         ]}
       />
@@ -115,13 +124,18 @@ function FormBuilder({
         ]}
       />
     ))
-  const [mode, setMode] = useState<'application' | 'review'>(
-    only ?? (searchParams.get('tab') === 'review' ? 'review' : 'application')
+  const tab = searchParams.get('tab')
+  const [mode, setMode] = useState<Mode>(
+    only ?? (tab === 'review' || tab === 'interview' ? tab : 'application')
   )
 
   // Each side's status and deadline are its workflow step's release and deadline.
   const status =
-    mode === 'application' ? template?.status : template?.review_status
+    mode === 'application'
+      ? template?.status
+      : mode === 'review'
+        ? template?.review_status
+        : undefined
   const closesAt =
     mode === 'application' ? template?.closes_at : template?.review_closes_at
 
@@ -216,6 +230,7 @@ function FormBuilder({
                 tabs={[
                   { id: 'application', label: 'Application questions' },
                   { id: 'review', label: 'Review questions' },
+                  { id: 'interview', label: 'Interview questions' },
                 ]}
                 value={mode}
                 onChange={setMode}
@@ -279,15 +294,18 @@ function FormBuilder({
               </fieldset>
             )}
 
-            <span aria-hidden className="h-5 w-px bg-gray-200" />
-
-            <Button
-              variant="outline"
-              onClick={() => setShowPreview((prev) => !prev)}
-            >
-              {showPreview ? <Pencil /> : <Eye />}
-              {showPreview ? 'Edit' : 'Preview'}
-            </Button>
+            {mode !== 'interview' && (
+              <>
+                <span aria-hidden className="h-5 w-px bg-gray-200" />
+                <Button
+                  variant="outline"
+                  onClick={() => setShowPreview((prev) => !prev)}
+                >
+                  {showPreview ? <Pencil /> : <Eye />}
+                  {showPreview ? 'Edit' : 'Preview'}
+                </Button>
+              </>
+            )}
           </div>
         }
       />
@@ -298,7 +316,11 @@ function FormBuilder({
         </p>
       )}
 
-      {mode === 'review' && reviewQuestionsLoading ? (
+      {mode === 'interview' ? (
+        <fieldset disabled={readOnly} className="contents">
+          <InterviewQuestionsBuilderClient cycleId={cycleId} role={role} />
+        </fieldset>
+      ) : mode === 'review' && reviewQuestionsLoading ? (
         <div className="flex-1 p-4 sm:p-10">
           <LoadingText className="mx-auto max-w-2xl" />
         </div>

@@ -1224,6 +1224,78 @@ components:
       required:
         - name
       type: object
+    CreateInterviewQuestionInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateInterviewQuestionInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        description:
+          description: Markdown help text shown under the question's label
+          type: string
+        display_order:
+          format: int64
+          type: integer
+        is_required:
+          type: boolean
+        options: {}
+        question_text:
+          type: string
+        question_type:
+          enum:
+            - short_answer
+            - long_answer
+            - multiple_choice
+            - checkbox
+            - dropdown
+            - url
+            - score
+          type: string
+        ranked:
+          description: Whether a score question counts toward the totals; defaults to true
+          type: boolean
+        role_id:
+          type: string
+        score_max:
+          description: Score questions only; defaults to 10
+          format: int64
+          type: integer
+        score_min:
+          description: Score questions only; defaults to 1
+          format: int64
+          type: integer
+        section_id:
+          description: Omit for a question outside any section
+          type: string
+      required:
+        - role_id
+        - question_text
+      type: object
+    CreateInterviewSectionInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateInterviewSectionInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        display_order:
+          format: int64
+          type: integer
+        name:
+          type: string
+        role_id:
+          type: string
+      required:
+        - role_id
+        - name
+      type: object
     CreateLeadAssignmentInputBody:
       additionalProperties: false
       properties:
@@ -2385,6 +2457,32 @@ components:
         - step
         - step_label
       type: object
+    InterviewForm:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/InterviewForm.json
+          format: uri
+          readOnly: true
+          type: string
+        questions:
+          items:
+            $ref: "#/components/schemas/InterviewQuestion"
+          type:
+            - array
+            - "null"
+        sections:
+          items:
+            $ref: "#/components/schemas/InterviewSection"
+          type:
+            - array
+            - "null"
+      required:
+        - sections
+        - questions
+      type: object
     InterviewPanelDetail:
       additionalProperties: false
       properties:
@@ -2494,6 +2592,67 @@ components:
         - loads
         - warnings
       type: object
+    InterviewQuestion:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/InterviewQuestion.json
+          format: uri
+          readOnly: true
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        cycle_id:
+          type: string
+        description:
+          type: string
+        display_order:
+          format: int64
+          type: integer
+        id:
+          type: string
+        is_required:
+          type: boolean
+        options: {}
+        question_text:
+          type: string
+        question_type:
+          enum:
+            - short_answer
+            - long_answer
+            - multiple_choice
+            - checkbox
+            - dropdown
+            - url
+            - score
+          type: string
+        ranked:
+          description: Whether a score question counts toward its section's and the form's total
+          type: boolean
+        role_id:
+          type: string
+        score_max:
+          format: int64
+          type: integer
+        score_min:
+          format: int64
+          type: integer
+        section_id:
+          type: string
+      required:
+        - id
+        - cycle_id
+        - role_id
+        - question_text
+        - question_type
+        - is_required
+        - display_order
+        - ranked
+        - created_at
+      type: object
     InterviewReviewerDetail:
       additionalProperties: false
       properties:
@@ -2592,6 +2751,38 @@ components:
         - post_interview_checklist
         - created_at
         - updated_at
+      type: object
+    InterviewSection:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/InterviewSection.json
+          format: uri
+          readOnly: true
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        cycle_id:
+          type: string
+        display_order:
+          format: int64
+          type: integer
+        id:
+          type: string
+        name:
+          type: string
+        role_id:
+          type: string
+      required:
+        - id
+        - cycle_id
+        - role_id
+        - name
+        - display_order
+        - created_at
       type: object
     InterviewerDetail:
       additionalProperties: false
@@ -3035,6 +3226,7 @@ components:
             - review_progress
             - shortlist
             - interview_script
+            - interview_forms
             - assign_interviewers
             - interview_progress
             - preference_lists
@@ -4937,6 +5129,53 @@ components:
           description: setup, active, or complete
           type: string
       type: object
+    UpdateInterviewQuestionInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateInterviewQuestionInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        clear_description:
+          description: Set true to remove this question's help text
+          type: boolean
+        clear_section:
+          description: Set true to move the question out of its section
+          type: boolean
+        description:
+          type: string
+        display_order:
+          format: int64
+          type: integer
+        is_required:
+          type: boolean
+        options: {}
+        question_text:
+          type: string
+        question_type:
+          enum:
+            - short_answer
+            - long_answer
+            - multiple_choice
+            - checkbox
+            - dropdown
+            - url
+            - score
+          type: string
+        ranked:
+          type: boolean
+        score_max:
+          format: int64
+          type: integer
+        score_min:
+          format: int64
+          type: integer
+        section_id:
+          type: string
+      type: object
     UpdateInterviewScriptInputBody:
       additionalProperties: false
       properties:
@@ -4970,6 +5209,22 @@ components:
         - challenge_intro
         - challenge_tracks
         - post_interview_checklist
+      type: object
+    UpdateInterviewSectionInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateInterviewSectionInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        display_order:
+          format: int64
+          type: integer
+        name:
+          type: string
       type: object
     UpdatePreferenceListCommentInputBody:
       additionalProperties: false
@@ -9360,6 +9615,59 @@ paths:
       summary: Every applicant in interviews, with who interviews and reviews them
       tags:
         - Interview planning
+  /cycles/{id}/interview-form:
+    get:
+      description: Reviewer only. Optional ?role_id= narrows to one position's form.
+      operationId: get-interview-form
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+        - description: Optional role filter; omit for every position's form
+          explode: false
+          in: query
+          name: role_id
+          schema:
+            description: Optional role filter; omit for every position's form
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewForm"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Get a cycle's interview form sections and questions
+      tags:
+        - Interview forms
   /cycles/{id}/interview-panels:
     get:
       description: Chief or admin.
@@ -9864,6 +10172,64 @@ paths:
       summary: Plan interviewers (and optionally recording reviewers) for the openings
       tags:
         - Interview planning
+  /cycles/{id}/interview-questions:
+    post:
+      description: Chief only.
+      operationId: create-interview-question
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInterviewQuestionInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewQuestion"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Create an interview form question
+      tags:
+        - Interview forms
   /cycles/{id}/interview-reviewers:
     delete:
       description: Chief only. Skips reviewers who have already submitted.
@@ -10028,6 +10394,64 @@ paths:
       summary: Replace a cycle's per-role interview script
       tags:
         - Interview script
+  /cycles/{id}/interview-sections:
+    post:
+      description: Chief only.
+      operationId: create-interview-section
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInterviewSectionInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewSection"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Create an interview form section
+      tags:
+        - Interview forms
   /cycles/{id}/interviewers:
     delete:
       description: Chief only. Skips interviewers who have submitted notes and interviews that have been conducted.
@@ -14304,6 +14728,111 @@ paths:
       summary: Set the draft order
       tags:
         - Draft
+  /interview-questions/{id}:
+    delete:
+      description: Chief only.
+      operationId: delete-interview-question
+      parameters:
+        - description: Interview question ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Interview question ID
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Delete an interview form question
+      tags:
+        - Interview forms
+    patch:
+      description: Chief only.
+      operationId: update-interview-question
+      parameters:
+        - description: Interview question ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Interview question ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInterviewQuestionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewQuestion"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Update an interview form question
+      tags:
+        - Interview forms
   /interview-reviewers:
     get:
       description: "Reviewer only. Blind review applies: other reviewers' write-ups are omitted until a chief releases the cycle's recording reviews; chiefs always see them."
@@ -14400,6 +14929,118 @@ paths:
       summary: Remove a recording reviewer
       tags:
         - Interview assignments
+  /interview-sections/{id}:
+    delete:
+      description: Chief only. Its questions move out of the section unless delete_questions is set.
+      operationId: delete-interview-section
+      parameters:
+        - description: Interview section ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Interview section ID
+            type: string
+        - description: Delete the section's questions too; otherwise they move out of the section
+          explode: false
+          in: query
+          name: delete_questions
+          schema:
+            description: Delete the section's questions too; otherwise they move out of the section
+            type: boolean
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Delete an interview form section
+      tags:
+        - Interview forms
+    patch:
+      description: Chief only.
+      operationId: update-interview-section
+      parameters:
+        - description: Interview section ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Interview section ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInterviewSectionInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewSection"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Rename or reorder an interview form section
+      tags:
+        - Interview forms
   /interviewers/{id}:
     delete:
       description: Chief only. Not allowed once the interviewer has submitted notes or the interview has been conducted.

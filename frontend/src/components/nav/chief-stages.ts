@@ -52,6 +52,11 @@ const PAGES: Record<PageViewPage, StepPage> = {
     href: '/cycle/interview-script',
     label: 'Interview script',
   },
+  interview_forms: {
+    href: '/cycle/interview-forms',
+    label: 'Interview forms',
+    also: [{ path: '/admin/applications', when: 'from=interview-forms' }],
+  },
   assign_interviewers: {
     href: '/cycle/assign-interviewers',
     label: 'Assign interviewers',
