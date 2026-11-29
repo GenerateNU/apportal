@@ -509,6 +509,8 @@ export function InterviewConductClient({
                 <InterviewWriteupForm
                   key={interview.id}
                   applicationId={applicationId}
+                  cycleId={cycleId}
+                  role={role}
                   interview={interview}
                   interviewerNames={interviewerNames}
                   onDone={() => setEditingWriteup(false)}
@@ -517,6 +519,8 @@ export function InterviewConductClient({
                 <div className={scrollPane}>
                   <InterviewSummary
                     applicationId={applicationId}
+                    cycleId={cycleId}
+                    role={role}
                     interview={interview}
                     interviewerNames={interviewerNames}
                     isInterviewer={isInterviewer}

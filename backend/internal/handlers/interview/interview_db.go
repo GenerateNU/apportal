@@ -49,6 +49,16 @@ func (i *InterviewDB) SaveInterview(ctx context.Context, in InterviewUpsert, che
 		if err := check(tx, current); err != nil {
 			return err
 		}
+		var questions map[string]models.InterviewQuestion
+		if len(in.Answers) > 0 || in.Submit {
+			var err error
+			if questions, err = interviewQuestionsForApplication(tx, in.ApplicationID); err != nil {
+				return err
+			}
+			if err := validateAnswers(in.Answers, questions); err != nil {
+				return err
+			}
+		}
 		updates := map[string]any{}
 		utils.SetIf(updates, "scheduled_at", in.ScheduledAt)
 		utils.SetIf(updates, "conducted_at", in.ConductedAt)
@@ -60,7 +70,16 @@ func (i *InterviewDB) SaveInterview(ctx context.Context, in InterviewUpsert, che
 			updates["submitted_at"] = gorm.Expr("COALESCE(submitted_at, NOW())")
 		}
 		if current == nil {
-			if err := tx.Create(&models.Interview{ApplicationID: in.ApplicationID}).Error; err != nil {
+			current = &models.Interview{ApplicationID: in.ApplicationID}
+			if err := tx.Create(current).Error; err != nil {
+				return err
+			}
+		}
+		if err := saveAnswers(tx, current.ID, in.InterviewerNUID, in.Answers); err != nil {
+			return err
+		}
+		if in.Submit {
+			if err := requireAnswered(tx, current.ID, questions); err != nil {
 				return err
 			}
 		}
@@ -92,12 +111,21 @@ func (i *InterviewDB) ListInterviewDetails(ctx context.Context, applicationIDs [
 	for _, x := range interviewers {
 		byInterview[x.InterviewID] = append(byInterview[x.InterviewID], x)
 	}
+	ids := make([]string, len(interviews))
+	for n, iv := range interviews {
+		ids[n] = iv.ID
+	}
+	answers, err := listAnswers(i.db.WithContext(ctx), ids)
+	if err != nil {
+		return nil, err
+	}
 	for _, iv := range interviews {
-		list := byInterview[iv.ID]
-		if list == nil {
-			list = []models.InterviewerDetail{}
-		}
-		out = append(out, models.InterviewDetail{Interview: iv, StepRef: workflow.Ref(models.StepInterviews), Interviewers: list})
+		out = append(out, models.InterviewDetail{
+			Interview:    iv,
+			StepRef:      workflow.Ref(models.StepInterviews),
+			Interviewers: utils.NonNil(byInterview[iv.ID]),
+			Answers:      utils.NonNil(answers[iv.ID]),
+		})
 	}
 	return out, nil
 }

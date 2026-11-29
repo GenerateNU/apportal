@@ -17,6 +17,7 @@ import {
   REVIEWED_TEXT,
 } from '../../../my-reviews/constants'
 import { LinkValue, saveErrorMessage } from './interview-form-parts'
+import { InterviewFormAnswers } from './InterviewFormAnswers'
 
 function RatingOverride({
   applicationId,
@@ -105,6 +106,8 @@ function Row({
 
 export function InterviewSummary({
   applicationId,
+  cycleId,
+  role,
   interview,
   interviewerNames,
   isInterviewer,
@@ -112,6 +115,8 @@ export function InterviewSummary({
   onEdit,
 }: {
   applicationId: string
+  cycleId: string
+  role: string
   interview: Interview | null | undefined
   interviewerNames: string
   isInterviewer: boolean
@@ -189,6 +194,11 @@ export function InterviewSummary({
           )}
         </p>
       </div>
+      <InterviewFormAnswers
+        cycleId={cycleId}
+        role={role}
+        answers={interview.answers ?? []}
+      />
       {isChief && (
         <div className="flex flex-col gap-2 border-t border-gray-200 pt-4">
           <SectionLabel as="h3">Override rating</SectionLabel>

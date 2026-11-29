@@ -7,6 +7,7 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
+import type { InterviewDetailAnswers } from './interviewDetailAnswers';
 import type { InterviewDetailInterviewers } from './interviewDetailInterviewers';
 import type { InterviewDetailRating } from './interviewDetailRating';
 import type { InterviewDetailStep } from './interviewDetailStep';
@@ -14,6 +15,7 @@ import type { InterviewDetailStep } from './interviewDetailStep';
 export interface InterviewDetail {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
+  answers: InterviewDetailAnswers;
   application_id: string;
   conducted_at?: string;
   created_at: string;

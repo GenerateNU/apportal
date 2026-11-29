@@ -1,20 +1,41 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm, useSelector } from '@tanstack/react-form'
+import { useForm, useSelector, type AnyFieldApi } from '@tanstack/react-form'
 import { ExternalLink } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { PAGE_R } from '@/components/ui/page-shell'
 import { RatingScale } from '@/components/ui/rating-scale'
 import { PanelHeading } from '@/components/ui/panel-heading'
-import type { Interview, InterviewRating } from '@/lib/api/types'
+import { SectionLabel } from '@/components/ui/section-label'
+import type {
+  Interview,
+  InterviewQuestion,
+  InterviewRating,
+} from '@/lib/api/types'
+import {
+  answerSubmission,
+  answerValues,
+  interviewFormGroups,
+} from '@/lib/interview-form'
+import { useInterviewForm } from '@/lib/queries/interview-forms'
 import { useUpsertInterview } from '@/lib/queries/interviews'
 import { cn } from '@/lib/utils'
 import {
   normalizeUrl,
   urlError,
+  useSettledValue,
 } from '@/app/(portal)/applicant/applications/lib/url'
+import {
+  QuestionField,
+  type AnswerValue,
+} from '@/app/(portal)/applicant/applications/components/QuestionField'
+import {
+  isEmptyAnswer,
+  reviewAnswerError,
+  visibleError,
+} from '@/app/(portal)/applicant/applications/lib/validation'
 import {
   FormField,
   FormFooter,
@@ -49,24 +70,64 @@ function OpenLink({ href }: { href?: string | null }) {
   )
 }
 
+function FormAnswerField({
+  field,
+  question,
+  index,
+  disabled,
+}: {
+  field: AnyFieldApi
+  question: InterviewQuestion
+  index: number
+  disabled: boolean
+}) {
+  const value = (field.state.value ?? {}) as AnswerValue
+  const serialized = JSON.stringify(value)
+  const settled = useSettledValue(serialized) === serialized
+  return (
+    <QuestionField
+      question={question}
+      index={index}
+      value={value}
+      onChange={(next) => field.handleChange(next)}
+      onBlur={field.handleBlur}
+      error={visibleError(
+        field,
+        settled,
+        false,
+        !isEmptyAnswer(question, value)
+      )}
+      disabled={disabled}
+    />
+  )
+}
+
 export function InterviewWriteupForm({
   applicationId,
+  cycleId,
+  role,
   interview,
   interviewerNames,
   onDone,
 }: {
   applicationId: string
+  cycleId: string
+  role: string
   interview: Interview
   interviewerNames: string
   onDone?: () => void
 }) {
   const upsert = useUpsertInterview()
+  const { data: interviewForm } = useInterviewForm(cycleId, role)
+  const groups = interviewFormGroups(interviewForm)
+  const formQuestions = groups.flatMap((g) => g.questions)
   const form = useForm({
     defaultValues: {
       recordingUrl: interview.recording_url ?? '',
       notesUrl: interview.notes_url ?? '',
       writeup: interview.writeup ?? '',
       rating: interview.rating as InterviewRating | undefined,
+      answers: answerValues(interview.answers),
     },
   })
   const values = useSelector(form.store, (state) => state.values)
@@ -81,7 +142,14 @@ export function InterviewWriteupForm({
     values.writeup.trim(),
     values.rating,
   ].filter(Boolean).length
-  const invalid = badLink || answered < 4
+  const required = formQuestions.filter((q) => q.is_required)
+  const answeredForm = required.filter(
+    (q) => !reviewAnswerError(q, values.answers[q.id])
+  ).length
+  const formInvalid = formQuestions.some(
+    (q) => !!reviewAnswerError(q, values.answers[q.id])
+  )
+  const invalid = badLink || answered < 4 || formInvalid
 
   async function save(submit: boolean) {
     setSaved(false)
@@ -94,6 +162,9 @@ export function InterviewWriteupForm({
           notes_url: normalizeUrl(values.notesUrl) || undefined,
           writeup: values.writeup,
           rating: values.rating,
+          answers: formQuestions.map((q) =>
+            answerSubmission(q, values.answers[q.id])
+          ),
           submit,
         },
       })
@@ -232,11 +303,47 @@ export function InterviewWriteupForm({
             </form.Field>
           </Card>
         </section>
+
+        {groups.length > 0 && (
+          <section className="mt-8 flex flex-col gap-6">
+            <PanelHeading>Interview form</PanelHeading>
+            {groups.map((group) => (
+              <div
+                key={group.section?.id ?? 'none'}
+                className="flex flex-col gap-4"
+              >
+                {group.section && (
+                  <SectionLabel as="h3">{group.section.name}</SectionLabel>
+                )}
+                {group.questions.map((q) => (
+                  <form.Field
+                    key={q.id}
+                    name={`answers.${q.id}`}
+                    validators={{
+                      onMount: ({ value }) => reviewAnswerError(q, value),
+                      onChange: ({ value }) => reviewAnswerError(q, value),
+                      onBlur: ({ value }) => reviewAnswerError(q, value),
+                    }}
+                  >
+                    {(field) => (
+                      <FormAnswerField
+                        field={field}
+                        question={q}
+                        index={formQuestions.indexOf(q)}
+                        disabled={upsert.isPending}
+                      />
+                    )}
+                  </form.Field>
+                ))}
+              </div>
+            ))}
+          </section>
+        )}
       </div>
 
       <FormFooter
-        answered={answered}
-        total={4}
+        answered={answered + answeredForm}
+        total={4 + required.length}
         invalid={invalid}
         saved={saved}
         saveError={saveError}

@@ -29,6 +29,7 @@ import type {
   CodeChallenge as GenCodeChallenge,
   CodeSubmission as GenCodeSubmission,
   InterviewDetail as GenInterviewDetail,
+  InterviewAnswer as GenInterviewAnswer,
   InterviewerDetail as GenInterviewerDetail,
   InterviewReviewerDetail as GenInterviewReviewerDetail,
   ApplicationCommentDetail as GenInterviewCommentDetail,
@@ -196,8 +197,16 @@ export type Interviewer = Omit<GenInterviewerDetail, '$schema'>
 
 export type InterviewReviewer = Omit<GenInterviewReviewerDetail, '$schema'>
 
-export type Interview = Omit<GenInterviewDetail, '$schema' | 'interviewers'> & {
+export type InterviewAnswer = Omit<GenInterviewAnswer, 'answer_options'> & {
+  answer_options: string[] | null
+}
+
+export type Interview = Omit<
+  GenInterviewDetail,
+  '$schema' | 'interviewers' | 'answers'
+> & {
   interviewers: Interviewer[]
+  answers: InterviewAnswer[]
 }
 
 export type InterviewComment = Omit<GenInterviewCommentDetail, '$schema'>

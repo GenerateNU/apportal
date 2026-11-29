@@ -51,13 +51,18 @@ func (s *interviewService) upsert(ctx context.Context, in *UpsertInterviewInput)
 	if err := app.Can(access.EditInterview); err != nil {
 		return nil, err
 	}
-	if in.Body.Writeup != nil || in.Body.RecordingURL != nil || in.Body.NotesURL != nil || in.Body.Submit {
+	for _, a := range in.Body.Answers {
+		if err := utils.RequireUUIDs("question_id", a.QuestionID); err != nil {
+			return nil, err
+		}
+	}
+	if in.Body.Writeup != nil || in.Body.RecordingURL != nil || in.Body.NotesURL != nil || in.Body.Submit || len(in.Body.Answers) > 0 {
 		if err := app.Can(access.WriteInterviewNotes); err != nil {
 			return nil, err
 		}
 	}
 	work := workflow.WorkInterviewSchedule
-	if in.Body.Submit || in.Body.Writeup != nil || in.Body.Rating != nil {
+	if in.Body.Submit || in.Body.Writeup != nil || in.Body.Rating != nil || len(in.Body.Answers) > 0 {
 		work = workflow.WorkInterview
 	}
 	actor := utils.CurrentActor(ctx)
@@ -71,6 +76,7 @@ func (s *interviewService) upsert(ctx context.Context, in *UpsertInterviewInput)
 		Rating:          in.Body.Rating,
 		Writeup:         in.Body.Writeup,
 		Submit:          in.Body.Submit,
+		Answers:         in.Body.Answers,
 	}, func(tx *gorm.DB, current *models.Interview) error {
 		if err := s.workflow.In(tx).RequireWorkEditable(ctx, in.ID, work); err != nil {
 			return err

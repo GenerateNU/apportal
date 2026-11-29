@@ -4,7 +4,9 @@ import (
 	"context"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
+	"github.com/GenerateNU/apportal/backend/internal/handlers/reviewquestion"
 	"github.com/GenerateNU/apportal/backend/internal/models"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
 )
@@ -105,7 +107,31 @@ func (r *InterviewFormDB) UpdateQuestion(ctx context.Context, id string, in Inte
 		utils.SetIf(updates, "score_max", in.ScoreMax)
 	}
 	utils.SetIf(updates, "ranked", in.Ranked)
-	return utils.UpdateReturning[models.InterviewQuestion](r.db.WithContext(ctx), updates, "id = ?", id)
+	if !in.SetScale {
+		return utils.UpdateReturning[models.InterviewQuestion](r.db.WithContext(ctx), updates, "id = ?", id)
+	}
+	var out models.InterviewQuestion
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var cur models.InterviewQuestion
+		err := tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).Where("id = ?", id).Take(&cur).Error
+		if err != nil {
+			return utils.DBErr(err)
+		}
+		if !reviewquestion.SameInt(in.ScoreMin, cur.ScoreMin) || !reviewquestion.SameInt(in.ScoreMax, cur.ScoreMax) {
+			var scored bool
+			err := tx.Raw("SELECT EXISTS (SELECT 1 FROM interview_answers WHERE question_id = ? AND score IS NOT NULL)", id).
+				Scan(&scored).Error
+			if err != nil {
+				return err
+			}
+			if scored {
+				return reviewquestion.ErrScaleLocked
+			}
+		}
+		out, err = utils.UpdateReturning[models.InterviewQuestion](tx, updates, "id = ?", id)
+		return err
+	})
+	return out, err
 }
 
 func (r *InterviewFormDB) DeleteQuestion(ctx context.Context, id string) error {
