@@ -157,10 +157,10 @@ func (p *PreferenceListDB) ListPreferenceListDetails(ctx context.Context, cycleI
 	for i, l := range lists {
 		out[i] = models.PreferenceListDetail{
 			PreferenceList:  l,
-			Members:         membersByList[l.ID],
-			Entries:         entriesByList[l.ID],
-			PersonalEntries: personalByList[l.ID],
-			Comments:        commentsByList[l.ID],
+			Members:         utils.NonNil(membersByList[l.ID]),
+			Entries:         utils.NonNil(entriesByList[l.ID]),
+			PersonalEntries: utils.NonNil(personalByList[l.ID]),
+			Comments:        utils.NonNil(commentsByList[l.ID]),
 		}
 	}
 	return out, nil
