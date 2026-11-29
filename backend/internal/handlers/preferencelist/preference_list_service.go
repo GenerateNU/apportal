@@ -9,6 +9,7 @@ import (
 	"github.com/GenerateNU/apportal/backend/internal/handlers/application"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/role"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/user"
+	"github.com/GenerateNU/apportal/backend/internal/models"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
 
 	"github.com/GenerateNU/apportal/backend/internal/access"
@@ -128,8 +129,8 @@ func (s *preferenceListService) listDetails(ctx context.Context, in *ListPrefere
 	// chief/admin only — the side-by-side board never rendered them anyway.
 	if !cycle.Allows(access.ManageCycle) {
 		for i := range items {
-			items[i].PersonalEntries = nil
-			items[i].Comments = nil
+			items[i].PersonalEntries = []models.PreferenceListPersonalEntryDetail{}
+			items[i].Comments = []models.PreferenceListCommentDetail{}
 		}
 	}
 	return &PreferenceListDetailsOutput{Body: items}, nil
