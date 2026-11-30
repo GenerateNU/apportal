@@ -1,7 +1,11 @@
 package workflow
 
 import (
+	"errors"
+	"strings"
 	"time"
+
+	"github.com/danielgtaylor/huma/v2"
 
 	"gorm.io/gorm"
 
@@ -33,6 +37,7 @@ type OpeningView struct {
 	RoleName       string         `json:"role_name"`
 	State          State          `json:"state"`
 	ReleasedAt     *time.Time     `json:"released_at,omitempty"`
+	ReleaseBlocked *string        `json:"release_blocked,omitempty" doc:"Why a chief can't release this step for the opening yet"`
 	ApplicantCount int            `json:"applicant_count"`
 	Deadlines      []DeadlineView `json:"deadlines"`
 }
@@ -124,6 +129,8 @@ func (f *CycleState) Overview(c Caller, now time.Time, late LateCounts, counts [
 			ov := OpeningView{RoleID: o.RoleID, RoleName: o.Name, State: f.State(o.RoleID, s, now), ApplicantCount: f.Count(o.RoleID, s), Deadlines: []DeadlineView{}}
 			if at, ok := f.ReleasedAt(o.RoleID, s); ok {
 				ov.ReleasedAt = &at
+			} else if c.CanOverride() {
+				ov.ReleaseBlocked = blockReason(f.ReleaseBlock(o.RoleID, s, now))
 			}
 			t, _ := TypeOf(s)
 			for _, k := range t.DeadlineKinds {
@@ -142,6 +149,21 @@ func (f *CycleState) Overview(c Caller, now time.Time, late LateCounts, counts [
 		v.Steps = append(v.Steps, sv)
 	}
 	return v
+}
+
+func blockReason(err error) *string {
+	if err == nil {
+		return nil
+	}
+	msg := err.Error()
+	var em *huma.ErrorModel
+	if errors.As(err, &em) {
+		msg = em.Detail
+	}
+	if msg != "" {
+		msg = strings.ToUpper(msg[:1]) + msg[1:]
+	}
+	return &msg
 }
 
 func loadLate(db *gorm.DB, cycleID string) (LateCounts, error) {

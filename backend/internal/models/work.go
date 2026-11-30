@@ -241,6 +241,7 @@ type InterviewDetail struct {
 	Interview
 	StepRef
 	Interviewers []InterviewerDetail `json:"interviewers" gorm:"-"`
+	Answers      []InterviewAnswer   `json:"answers" gorm:"-"`
 }
 
 type ApplicationComment struct {

@@ -5,7 +5,6 @@ import { Fragment, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Eye, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { statusBlockedReason } from '../lib/status'
 import { Button } from '@/components/ui/button'
 import { StatusDot } from '@/components/ui/badge'
 import { cycleStatusDot } from '@/app/(portal)/admin/applications/components/constants'
@@ -39,7 +38,11 @@ import {
 } from '@dnd-kit/sortable'
 import type { CycleStatus, Question } from '@/lib/api/types'
 import { useApplicationTemplate } from '@/lib/queries/application-templates'
-import { useSetOpeningStep } from '@/lib/queries/workflow'
+import {
+  releaseBlocked,
+  useSetOpeningStep,
+  useWorkflow,
+} from '@/lib/queries/workflow'
 import {
   useDeleteQuestion,
   useQuestions,
@@ -98,6 +101,7 @@ function FormBuilder({
   const setOpeningStep = useSetOpeningStep()
   const save = useSave()
   const { data: cycle } = useCycle(cycleId)
+  const { data: workflow } = useWorkflow(cycleId)
   // The backend refuses every edit once a cycle closes.
   const readOnly = cycle?.status === 'closed' || cycle?.status === 'archived'
 
@@ -266,15 +270,10 @@ function FormBuilder({
                   </SelectTrigger>
                   <SelectContent>
                     {TEMPLATE_STATUS_ORDER.map((s) => {
-                      const blocked = statusBlockedReason(
-                        mode,
-                        s,
-                        template.status,
-                        {
-                          hasQuestions: questions.length > 0,
-                          hasDeadline: !!closesAt,
-                        }
-                      )
+                      const blocked =
+                        s === 'open' && status === 'draft'
+                          ? releaseBlocked(workflow, step, role)
+                          : null
                       return (
                         <SelectItem key={s} value={s} disabled={!!blocked}>
                           {blocked
@@ -288,7 +287,12 @@ function FormBuilder({
                 <DateTimePicker
                   value={closesAt ? new Date(closesAt) : undefined}
                   onValueChange={changeDeadline}
-                  placeholder="Set deadline"
+                  disabled={mode === 'application' && questions.length === 0}
+                  placeholder={
+                    mode === 'application' && questions.length === 0
+                      ? 'Add questions first'
+                      : 'Set deadline'
+                  }
                   className="h-8 max-w-60 truncate px-3"
                 />
               </fieldset>

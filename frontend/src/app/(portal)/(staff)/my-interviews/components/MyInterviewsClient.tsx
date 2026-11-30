@@ -125,7 +125,7 @@ export function MyInterviewsClient() {
         const interview = interviewByApplicationId?.[application.id]
         const state: ReviewState = interview?.submitted_at
           ? 'submitted'
-          : interview?.writeup
+          : interview?.answers?.length
             ? 'draft'
             : 'none'
         return { application, interview, state }

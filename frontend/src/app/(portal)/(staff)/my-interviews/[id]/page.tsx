@@ -15,6 +15,7 @@ import type { Application, Interview } from '@/lib/api/types'
 import { APIError } from '@/lib/api/client'
 import { getServerRequestOptions } from '@/lib/api/server-request-options'
 import { queryKeys } from '@/lib/queries/keys'
+import { fetchInterviewForm } from '@/lib/queries/interview-forms'
 import { InterviewConductClient } from './components/InterviewConductClient'
 
 // Auth-gated, live data fetched per request from the backend — never prerender
@@ -71,6 +72,11 @@ export default async function InterviewConductPage({
           { role_id: role },
           requestOptions
         ),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.interviewForms.detail(application.cycle_id, role),
+      queryFn: () =>
+        fetchInterviewForm(application.cycle_id, role, requestOptions),
     }),
     queryClient.prefetchQuery({
       queryKey: queryKeys.applicants.detail(application.user_nuid),

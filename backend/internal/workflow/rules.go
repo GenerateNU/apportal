@@ -104,6 +104,25 @@ var releaseNeeds = map[models.Step]string{
 	models.StepInterviews: "interviewers",
 }
 
+var releaseForms = map[models.Step]struct {
+	work Work
+	what string
+}{
+	models.StepApplications: {SetupApplicationForm, "application questions"},
+	models.StepInterviews:   {SetupInterviewForm, "interview questions"},
+}
+
+func (f *CycleState) waitingOn(role string, s models.Step, now time.Time) (models.Step, bool) {
+	prev, ok := f.Prev(s)
+	if !ok {
+		return "", false
+	}
+	if prev == models.StepDecisions {
+		return prev, !f.Done(prev)
+	}
+	return prev, !f.Ready(role, prev, now)
+}
+
 func (f *CycleState) ReleaseBlock(role string, s models.Step, now time.Time) error {
 	if !f.SetUp() {
 		return conflict("add a position and a recruitment team before releasing %s", Label(s))
@@ -117,14 +136,17 @@ func (f *CycleState) ReleaseBlock(role string, s models.Step, now time.Time) err
 			return invalid("set a future %s deadline before releasing %s", k, Label(s))
 		}
 	}
-	if s == models.StepApplications {
+	if form, ok := releaseForms[s]; ok {
 		for _, m := range f.Missing[key{role, s}] {
-			if m.work == SetupApplicationForm {
-				return conflict("add application questions for %s before releasing %s", f.RoleName(role), Label(s))
+			if m.work == form.work {
+				return conflict("add %s for %s before releasing %s", form.what, f.RoleName(role), Label(s))
 			}
 		}
 	}
-	if prev, ok := f.Prev(s); ok && !f.Ready(role, prev, now) {
+	if prev, waiting := f.waitingOn(role, s, now); waiting {
+		if prev == models.StepDecisions {
+			return conflict("finish drafting every position before releasing %s", Label(s))
+		}
 		return conflict("%s must close for %s before %s is released", Label(prev), f.RoleName(role), Label(s))
 	}
 	return nil

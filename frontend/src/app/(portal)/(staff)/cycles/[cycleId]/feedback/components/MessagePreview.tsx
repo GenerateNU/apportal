@@ -36,21 +36,21 @@ export function MessagePreview({
             }
             copied={copiedKey === `${copyKeyPrefix}-email`}
             icon={<Mail size={13} />}
-            label="Email"
+            label="Copy email"
           />
           <CopyButton
             onClick={() =>
               copy(rendered.subject, `${copyKeyPrefix}-subject`, 'subject')
             }
             copied={copiedKey === `${copyKeyPrefix}-subject`}
-            label="Subject"
+            label="Copy subject"
           />
           <CopyButton
             onClick={() =>
               copy(rendered.body, `${copyKeyPrefix}-body`, 'message')
             }
             copied={copiedKey === `${copyKeyPrefix}-body`}
-            label="Message"
+            label="Copy message"
           />
         </div>
       </div>

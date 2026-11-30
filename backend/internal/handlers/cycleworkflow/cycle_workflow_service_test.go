@@ -62,6 +62,8 @@ func newFixture(t *testing.T) *fixture {
 		f.roleA, f.cycleA, f.roleA2, f.cycleA, f.roleB, f.cycleB)
 	testutil.FillOutForm(t, db, f.cycleA, f.roleA, f.roleA2)
 	testutil.FillOutForm(t, db, f.cycleB, f.roleB)
+	testutil.FillOutInterviewForm(t, db, f.cycleA, f.roleA, f.roleA2)
+	testutil.FillOutInterviewForm(t, db, f.cycleB, f.roleB)
 	f.exec("INSERT INTO cycle_staff (cycle_id, user_nuid, role) VALUES (?, ?, 'chief'), (?, ?, 'chief'), (?, ?, 'lead'), (?, ?, 'lead')",
 		f.cycleA, f.chiefA.NUID, f.cycleB, f.chiefB.NUID, f.cycleA, f.leadA.NUID, f.cycleB, f.leadB.NUID)
 	for i := 0; i < 2; i++ {

@@ -13,6 +13,8 @@ import type { OpeningViewState } from './openingViewState';
 export interface OpeningView {
   applicant_count: number;
   deadlines: OpeningViewDeadlines;
+  /** Why a chief can't release this step for the opening yet */
+  release_blocked?: string;
   released_at?: string;
   role_id: string;
   role_name: string;

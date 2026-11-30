@@ -30,6 +30,7 @@ import { ChallengeCard } from './ChallengeCard'
 import { ORDERED_STAGES, stageBadge, stageLabel } from './constants'
 import { ResponseField } from './ResponseField'
 import { ReviewTeam } from './ReviewTeam'
+import { InterviewFormAnswers } from '@/app/(portal)/(staff)/my-interviews/[id]/components/InterviewFormAnswers'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { Fact } from '@/components/ui/facts'
 
@@ -274,7 +275,7 @@ export function ApplicantOverview({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="font-display text-text-subtle text-[11px] tracking-wider uppercase">
-                      Write-up
+                      Interview form
                     </span>
                     <Fact icon={Users} className="text-text-muted">
                       {interview.interviewers
@@ -295,11 +296,13 @@ export function ApplicantOverview({
                     <Badge size="sm">Not submitted</Badge>
                   )}
                 </div>
-                <p className="text-text-default mt-1 whitespace-pre-wrap">
-                  {interview.writeup || (
-                    <span className="text-text-faint">No write-up yet.</span>
-                  )}
-                </p>
+                <div className="mt-2">
+                  <InterviewFormAnswers
+                    cycleId={cycleId}
+                    role={role}
+                    answers={interview.answers ?? []}
+                  />
+                </div>
               </div>
 
               <div className="border-t border-gray-100 pt-4">

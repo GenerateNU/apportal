@@ -38,6 +38,7 @@ import {
   dueAt,
   perApplicant,
   released as isReleased,
+  releaseBlocked,
   useCycleSteps,
   useWorkflow,
   useWorkflowMutations,
@@ -151,7 +152,6 @@ function Board({
   const panelMode = usable.length > 0
   const { data: workflow, isLoading: workflowLoading } = useWorkflow(cycleId)
   const released = isReleased(workflow, 'interviews', roleId)
-  const interviewDue = dueAt(workflow, 'interviews', roleId, 'interviewer')
   const editable = !plan && !released
   const { data: days = new Map<string, string>() } = useStaffSlots(cycleId)
   const { cycle } = useCycleScope()
@@ -169,7 +169,7 @@ function Board({
   }
   const teams = usable.map((g) => ({
     id: g.id,
-    name: g.name,
+    name: panelName(g),
     members: (g.members ?? []).map((x) => x.user_nuid),
   }))
 
@@ -448,8 +448,7 @@ function Board({
                 roleId={roleId}
                 name={roleLabel(roleId)}
                 released={released}
-                hasDue={!!interviewDue}
-                assigned={rows.some((r) => r.interviewers.length > 0)}
+                blocked={releaseBlocked(workflow, 'interviews', roleId)}
                 withRecording={withRecording}
               />
             </div>
@@ -562,7 +561,7 @@ function Board({
                         )
                         .map((g) => ({
                           value: `panel:${g.id}`,
-                          label: g.name,
+                          label: panelName(g),
                           badge: {
                             label: 'Panel',
                             className: 'text-text-muted bg-gray-100',
@@ -741,6 +740,14 @@ export function interviewStatus(r: InterviewEntry) {
 }
 
 type Team = { id: string; name: string; members: string[] }
+
+function panelName(g: {
+  name: string
+  members?: { full_name?: string | null }[] | null
+}) {
+  const names = (g.members ?? []).map((x) => x.full_name).filter(Boolean)
+  return names.length ? names.join(' & ') : g.name
+}
 
 function grouped<T>(items: T[], nuidOf: (x: T) => string, teams: Team[]) {
   const left = [...items]
@@ -979,7 +986,7 @@ function PanelsButton({ cycleId }: { cycleId: string }) {
     try {
       await create.mutateAsync(
         chunks.map((members) => ({
-          name: members.map((n) => nameOf(n).split(' ')[0]).join(' & '),
+          name: members.map(nameOf).join(' & '),
           member_nuids: members,
         }))
       )
@@ -989,7 +996,7 @@ function PanelsButton({ cycleId }: { cycleId: string }) {
   }
 
   async function add() {
-    const name = picked.map((n) => nameOf(n).split(' ')[0]).join(' & ')
+    const name = picked.map(nameOf).join(' & ')
     try {
       await create.mutateAsync([{ name, member_nuids: picked }])
       setPicked([])
@@ -1022,14 +1029,11 @@ function PanelsButton({ cycleId }: { cycleId: string }) {
                 key={g.id}
                 className="flex items-center justify-between gap-3 border border-gray-200 px-3 py-2 text-sm"
               >
-                <span className="text-ink font-medium">{g.name}</span>
+                <span className="text-ink font-medium">{panelName(g)}</span>
                 <span className="flex items-center gap-2">
-                  <span className="text-text-muted text-xs">
-                    {(g.members ?? []).map((x) => x.full_name).join(', ')}
-                  </span>
                   <button
                     type="button"
-                    aria-label={`Delete ${g.name}`}
+                    aria-label={`Delete ${panelName(g)}`}
                     onClick={() =>
                       remove
                         .mutateAsync(g.id)
@@ -1107,16 +1111,14 @@ function ReleaseInterviews({
   roleId,
   name,
   released,
-  hasDue,
-  assigned,
+  blocked,
   withRecording,
 }: {
   cycleId: string
   roleId: string
   name: string
   released: boolean
-  hasDue: boolean
-  assigned: boolean
+  blocked: string | null
   withRecording: boolean
 }) {
   const { release: update } = useWorkflowMutations(cycleId)
@@ -1130,12 +1132,6 @@ function ReleaseInterviews({
         <span className="text-ink">Interviews released</span>
       </span>
     )
-
-  const blocked = !hasDue
-    ? 'Set the interview due date first'
-    : !assigned
-      ? 'Assign interviewers first'
-      : null
 
   async function release() {
     try {

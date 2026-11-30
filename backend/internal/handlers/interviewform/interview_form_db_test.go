@@ -2,11 +2,13 @@ package interviewform
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/GenerateNU/apportal/backend/internal/handlers/reviewquestion"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/role"
 	"github.com/GenerateNU/apportal/backend/internal/models"
 	"github.com/GenerateNU/apportal/backend/internal/testutil"
@@ -134,5 +136,40 @@ func TestDeleteRoleRemovesInterviewForm(t *testing.T) {
 	}
 	if len(form.Sections) != 0 || len(form.Questions) != 0 {
 		t.Fatalf("form = %+v, want empty after deleting the role", form)
+	}
+}
+
+func TestScaleLockedOnceScored(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	lo, hi := 1, 10
+	widen := InterviewQuestionUpdate{ScoreMin: &lo, ScoreMax: &hi, SetScale: true}
+	if _, err := f.store.UpdateQuestion(ctx, f.inSection.ID, widen); err != nil {
+		t.Fatal(err)
+	}
+
+	app, interview, nuid := uuid.NewString(), uuid.NewString(), "u-"+uuid.NewString()[:8]
+	for _, stmt := range []struct {
+		sql  string
+		args []any
+	}{
+		{"INSERT INTO users (nuid, email, full_name) VALUES (?, ?, 'A')", []any{nuid, nuid + "@test.example"}},
+		{"INSERT INTO applications (id, cycle_id, user_nuid, role_id, stage, submitted_at) VALUES (?, ?, ?, ?, 'interview', now())", []any{app, f.cycle, nuid, f.role}},
+		{"INSERT INTO interviews (id, application_id) VALUES (?, ?)", []any{interview, app}},
+		{"INSERT INTO interview_answers (interview_id, question_id, score, answered_by) VALUES (?, ?, 7, ?)", []any{interview, f.inSection.ID, nuid}},
+	} {
+		if err := f.db.Exec(stmt.sql, stmt.args...).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	lo, hi = 1, 5
+	narrow := InterviewQuestionUpdate{ScoreMin: &lo, ScoreMax: &hi, SetScale: true}
+	if _, err := f.store.UpdateQuestion(ctx, f.inSection.ID, narrow); !errors.Is(err, reviewquestion.ErrScaleLocked) {
+		t.Fatalf("got %v, want ErrScaleLocked", err)
+	}
+	text := "Renamed"
+	if _, err := f.store.UpdateQuestion(ctx, f.inSection.ID, InterviewQuestionUpdate{QuestionText: &text}); err != nil {
+		t.Fatalf("renaming a scored question: %v", err)
 	}
 }

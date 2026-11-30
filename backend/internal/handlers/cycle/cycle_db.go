@@ -131,7 +131,7 @@ func (c *CycleDB) CycleRoleSummaries(ctx context.Context, cycleIDs []string) ([]
 		Written   bool
 	}
 	if err := db.Raw(`SELECT cycle_id, role_id, jsonb_array_length(questions) AS questions,
-			(intro_speech <> '' OR jsonb_array_length(questions) > 0) AS written
+			(updated_by IS NOT NULL AND (intro_speech <> '' OR jsonb_array_length(questions) > 0)) AS written
 		FROM interview_script WHERE cycle_id IN ?`, cycleIDs).Scan(&scripts).Error; err != nil {
 		return nil, err
 	}

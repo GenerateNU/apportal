@@ -40,3 +40,17 @@ type InterviewForm struct {
 	Sections  []InterviewSection  `json:"sections"`
 	Questions []InterviewQuestion `json:"questions"`
 }
+
+type InterviewAnswer struct {
+	ID            string            `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	InterviewID   string            `json:"interview_id" gorm:"type:uuid;not null;uniqueIndex:interview_answers_interview_id_question_id_key,priority:1"`
+	QuestionID    string            `json:"question_id" gorm:"type:uuid;not null;uniqueIndex:interview_answers_interview_id_question_id_key,priority:2;index:idx_interview_answers_question"`
+	AnswerText    *string           `json:"answer_text,omitempty"`
+	AnswerOptions json.RawMessage   `json:"answer_options,omitempty" gorm:"serializer:jsonb;type:jsonb"`
+	Score         *int              `json:"score,omitempty" doc:"Within the question's score_min..score_max" gorm:"type:integer"`
+	AnsweredBy    string            `json:"answered_by" gorm:"not null"`
+	UpdatedAt     time.Time         `json:"updated_at" gorm:"not null;default:now()"`
+	Interview     Interview         `json:"-" gorm:"foreignKey:InterviewID;references:ID;constraint:OnDelete:CASCADE"`
+	Question      InterviewQuestion `json:"-" gorm:"foreignKey:QuestionID;references:ID;constraint:OnDelete:CASCADE"`
+	Answerer      User              `json:"-" gorm:"foreignKey:AnsweredBy;references:NUID"`
+}

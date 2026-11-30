@@ -15,7 +15,7 @@ export interface CycleRoleSummary {
   question_count: number;
   role_id: string;
   script_questions: number;
-  /** The interview script has an opening or a question */
+  /** A chief has saved the interview script, and it has an opening or a question */
   script_written: boolean;
   /** Whether the role's applications are open */
   status: CycleRoleSummaryStatus;

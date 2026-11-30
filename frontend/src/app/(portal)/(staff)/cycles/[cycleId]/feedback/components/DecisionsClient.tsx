@@ -118,7 +118,7 @@ export function DecisionsClient() {
                 Letter templates
               </Link>
             </Button>
-            <Button variant="outline" onClick={() => setClosing(true)}>
+            <Button onClick={() => setClosing(true)}>
               <Archive size={14} />
               Close cycle
             </Button>

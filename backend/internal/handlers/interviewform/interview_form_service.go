@@ -221,6 +221,9 @@ func (s *interviewFormService) updateQuestion(ctx context.Context, in *UpdateInt
 	}
 
 	q, err := s.formDB.UpdateQuestion(ctx, in.ID, upd)
+	if errors.Is(err, reviewquestion.ErrScaleLocked) {
+		return nil, huma.Error409Conflict("this question's scale can't change after interviews have scored it")
+	}
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}

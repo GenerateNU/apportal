@@ -22,14 +22,22 @@ type ListInterviewsBulkInput struct {
 type UpsertInterviewInput struct {
 	ID   string `path:"id" doc:"Application ID"`
 	Body struct {
-		ScheduledAt  *time.Time              `json:"scheduled_at,omitempty"`
-		ConductedAt  *time.Time              `json:"conducted_at,omitempty"`
-		RecordingURL *string                 `json:"recording_url,omitempty"`
-		NotesURL     *string                 `json:"notes_url,omitempty"`
-		Rating       *models.InterviewRating `json:"rating,omitempty"`
-		Writeup      *string                 `json:"writeup,omitempty"`
-		Submit       bool                    `json:"submit,omitempty" doc:"When true, submits your write-up"`
+		ScheduledAt  *time.Time                  `json:"scheduled_at,omitempty"`
+		ConductedAt  *time.Time                  `json:"conducted_at,omitempty"`
+		RecordingURL *string                     `json:"recording_url,omitempty"`
+		NotesURL     *string                     `json:"notes_url,omitempty"`
+		Rating       *models.InterviewRating     `json:"rating,omitempty"`
+		Writeup      *string                     `json:"writeup,omitempty"`
+		Submit       bool                        `json:"submit,omitempty" doc:"When true, submits your write-up"`
+		Answers      []InterviewAnswerSubmission `json:"answers,omitempty" doc:"Answers to the position's interview form; an empty answer clears it"`
 	}
+}
+
+type InterviewAnswerSubmission struct {
+	QuestionID    string          `json:"question_id"`
+	AnswerText    *string         `json:"answer_text,omitempty"`
+	AnswerOptions json.RawMessage `json:"answer_options,omitempty"`
+	Score         *int            `json:"score,omitempty"`
 }
 
 type InterviewUpsert struct {
@@ -42,6 +50,7 @@ type InterviewUpsert struct {
 	Rating          *models.InterviewRating
 	Writeup         *string
 	Submit          bool
+	Answers         []InterviewAnswerSubmission
 }
 
 // InterviewScriptUpdate replaces a whole (cycle, role) script; chiefs edit it
