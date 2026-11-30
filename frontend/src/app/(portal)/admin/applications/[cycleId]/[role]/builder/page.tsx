@@ -19,14 +19,12 @@ export default async function FormBuilderPage({
   params: Promise<{ cycleId: string; role: string }>
 }) {
   const { cycleId, role: roleId } = await params
-  await requireChief(cycleId)
   const queryClient = new QueryClient()
-  const loaded = await prefetchFormBuilder(
-    queryClient,
-    cycleId,
-    roleId,
-    await getServerRequestOptions()
-  )
+  const opts = await getServerRequestOptions()
+  const [, loaded] = await Promise.all([
+    requireChief(cycleId),
+    prefetchFormBuilder(queryClient, cycleId, roleId, opts),
+  ])
   // The [role] segment is a role ID, and must be one of the cycle's.
   if (!loaded) notFound()
 

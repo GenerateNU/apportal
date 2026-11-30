@@ -1,9 +1,25 @@
 import type { QueryClient } from '@tanstack/react-query'
+import {
+  getApplicationTemplate,
+  listCycleApplicationTemplates,
+} from '@/generated/application-templates/application-templates'
+import { cycleTemplateSummary } from '@/generated/cycles/cycles'
 import { getInterviewScript } from '@/generated/interview-script/interview-script'
+import { listCycleQuestions } from '@/generated/questions/questions'
+import { listCycleReviewQuestions } from '@/generated/review-questions/review-questions'
 import { listUsers } from '@/generated/users/users'
 import type { RequestOptions } from '@/lib/api/orval-mutator'
-import type { Cycle, InterviewScript, Role, User } from '@/lib/api/types'
+import type {
+  ApplicationTemplate,
+  Cycle,
+  CycleRoleSummary,
+  InterviewScript,
+  ReviewQuestion,
+  Role,
+  User,
+} from '@/lib/api/types'
 import { fetchCycles, pickDefaultCycleId } from './cycles'
+import { fetchInterviewForm } from './interview-forms'
 import { normalizeScript } from './interview-script'
 import { queryKeys } from './keys'
 import { fetchRoles } from './roles'
@@ -76,4 +92,79 @@ export function prefetchUsersByRole(
     queryFn: async () =>
       ((await listUsers({ role }, opts))?.users ?? []) as User[],
   })
+}
+
+export function prefetchInterviewForm(
+  queryClient: QueryClient,
+  cycleId: string,
+  roleId: string | undefined,
+  opts: RequestOptions
+) {
+  return queryClient.prefetchQuery({
+    queryKey: queryKeys.interviewForms.detail(cycleId, roleId),
+    queryFn: () => fetchInterviewForm(cycleId, roleId, opts),
+  })
+}
+
+export function prefetchReviewQuestions(
+  queryClient: QueryClient,
+  cycleId: string,
+  roleId: string | undefined,
+  opts: RequestOptions
+) {
+  return queryClient.prefetchQuery({
+    queryKey: queryKeys.reviewQuestions.list(cycleId, roleId),
+    queryFn: async () =>
+      ((await listCycleReviewQuestions(cycleId, { role_id: roleId }, opts)) ??
+        []) as ReviewQuestion[],
+  })
+}
+
+export function prefetchApplicationQuestions(
+  queryClient: QueryClient,
+  cycleId: string,
+  roleId: string,
+  opts: RequestOptions
+) {
+  return Promise.all([
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.questions.list(cycleId, roleId),
+      queryFn: () => listCycleQuestions(cycleId, { role_id: roleId }, opts),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.applicationTemplates.detail(cycleId, roleId),
+      queryFn: () => getApplicationTemplate(cycleId, { role_id: roleId }, opts),
+    }),
+  ])
+}
+
+export function prefetchApplicationHub(
+  queryClient: QueryClient,
+  cycleId: string,
+  opts: RequestOptions
+) {
+  return Promise.all([
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.cycles.templateSummary(cycleId),
+      queryFn: async () =>
+        ((await cycleTemplateSummary(cycleId, opts)) ??
+          []) as CycleRoleSummary[],
+    }),
+    queryClient.prefetchQuery({
+      queryKey: queryKeys.applicationTemplates.cycleList(cycleId),
+      queryFn: async () => {
+        const templates = ((await listCycleApplicationTemplates(
+          cycleId,
+          opts
+        )) ?? []) as ApplicationTemplate[]
+        for (const t of templates) {
+          queryClient.setQueryData(
+            queryKeys.applicationTemplates.detail(t.cycle_id, t.role_id),
+            t
+          )
+        }
+        return templates
+      },
+    }),
+  ])
 }
