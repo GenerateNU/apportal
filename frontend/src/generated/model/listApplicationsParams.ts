@@ -43,6 +43,10 @@ answer_filters?: string;
  */
 rating_filters?: string;
 /**
+ * JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form); separate filters are AND'd.
+ */
+score_filters?: string;
+/**
  * "true" for applicants who worked on a Generate project before, "false" for first-timers; omit for both
  */
 returner?: ListApplicationsReturner;

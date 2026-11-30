@@ -6224,6 +6224,13 @@ paths:
           schema:
             description: Comma-separated list of interview ratings, e.g. "must_hire,great"
             type: string
+        - description: JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form); separate filters are AND'd.
+          explode: false
+          in: query
+          name: score_filters
+          schema:
+            description: JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form); separate filters are AND'd.
+            type: string
         - description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
           explode: false
           in: query

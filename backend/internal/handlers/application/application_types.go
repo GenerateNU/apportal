@@ -69,6 +69,7 @@ type ListApplicationsInput struct {
 	// e.g. "must_hire,great". Applications match if their interview has any of
 	// these ratings.
 	RatingFilters string `query:"rating_filters" doc:"Comma-separated list of interview ratings, e.g. \"must_hire,great\""`
+	ScoreFilters  string `query:"score_filters" doc:"JSON array of interview score filters, e.g. [{\"section_ids\":[\"…\"],\"min\":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form); separate filters are AND'd."`
 	// Returner is a string rather than a bool so an omitted param stays
 	// distinguishable from an explicit "false" (show only first-timers).
 	Returner string `query:"returner" doc:"\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both" enum:"true,false"`
@@ -133,6 +134,7 @@ type ApplicationFilter struct {
 	// RecordingReviewerNUID keeps applications whose recording this lead reviews.
 	RecordingReviewerNUID string
 	InterviewRatings      []models.InterviewRating
+	ScoreFilters          []ScoreFilter
 	// Returner is a pointer so "first-timers only" differs from "no filter".
 	Returner *bool
 	// TagIDs keeps applications carrying any of these tags. Must be UUIDs.

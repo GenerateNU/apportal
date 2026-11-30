@@ -190,6 +190,9 @@ func applicationsFrom(db *gorm.DB, f ApplicationFilter, scope applicationFilterS
 		q = q.Where("EXISTS (?)", db.Table("interviews i").Select("1").
 			Where("i.application_id = a.id AND i.rating IN ?", f.InterviewRatings))
 	}
+	for _, sf := range f.ScoreFilters {
+		q = applyScoreFilter(db, q, sf, f.CycleID)
+	}
 	if f.Returner != nil {
 		q = q.Where("u.returner = ?", *f.Returner)
 	}
