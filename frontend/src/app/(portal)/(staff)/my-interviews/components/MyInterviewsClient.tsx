@@ -84,15 +84,12 @@ export function MyInterviewsClient() {
     useApplications(
       {
         ...(interviewerNuid && { interviewer_nuid: interviewerNuid }),
-        ...(cycleId !== 'all' && { cycle_id: cycleId }),
+        cycle_id: cycleId,
         ...(activeRole !== 'all' && { role_id: activeRole }),
         ...(debouncedSearch && { search: debouncedSearch }),
       },
       undefined,
-      // Hold the request until we know who "me" is. The backend skips empty
-      // filter values, so firing early reads as "every application" and flashes
-      // the whole pipeline before narrowing.
-      { enabled: !!interviewerNuid }
+      { enabled: !!interviewerNuid && !!cycleId }
     )
 
   // The same person's "assigned to review the recording" queue — a second
@@ -100,12 +97,12 @@ export function MyInterviewsClient() {
   const { data: reviewingApplications = [] } = useApplications(
     {
       ...(interviewerNuid && { recording_reviewer_nuid: interviewerNuid }),
-      ...(cycleId !== 'all' && { cycle_id: cycleId }),
+      cycle_id: cycleId,
       ...(activeRole !== 'all' && { role_id: activeRole }),
       ...(debouncedSearch && { search: debouncedSearch }),
     },
     undefined,
-    { enabled: !!interviewerNuid }
+    { enabled: !!interviewerNuid && !!cycleId }
   )
 
   // How far each interview write-up has got, in one request for both lists
@@ -278,7 +275,6 @@ export function MyInterviewsClient() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All cycles</SelectItem>
                 {filter.cycles.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}

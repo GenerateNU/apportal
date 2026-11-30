@@ -31,7 +31,9 @@ import type {
   ApplicationsOutputBody,
   CreateApplicationInputBody,
   ErrorModel,
-  ListApplicationsParams,
+  ListAssignmentsParams,
+  ListCycleApplicationsParams,
+  ListMyApplicationsParams,
   SummaryOutputBody,
   UpdateApplicationInputBody,
   UpdateApplicationStages200,
@@ -69,99 +71,6 @@ type NonReadonly<T> = [T] extends [UnionToIntersection<T>] ? {
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
-
-
-
-/**
- * Reviewer queue; filter by cycle_id, role/roles, stage, answer_filters, and rating_filters. Applicants may list their own by passing user_nuid.
- * @summary List applications
- */
-export const listApplications = (
-    params?: ListApplicationsParams,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
-) => {
-      
-      
-      return customInstance<ApplicationsOutputBody>(
-      {url: `/applications`, method: 'GET',
-        params, signal
-    },
-      options);
-    }
-  
-
-
-
-export const getListApplicationsQueryKey = (params?: ListApplicationsParams,) => {
-    return [
-    `/applications`, ...(params ? [params]: [])
-    ] as const;
-    }
-
-    
-export const getListApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListApplicationsQueryKey(params);
-
-  
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listApplications>>> = ({ signal }) => listApplications(params, requestOptions, signal);
-
-      
-
-      
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type ListApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listApplications>>>
-export type ListApplicationsQueryError = ErrorModel | ErrorModel | ErrorModel
-
-
-export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- params: undefined |  ListApplicationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listApplications>>,
-          TError,
-          Awaited<ReturnType<typeof listApplications>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listApplications>>,
-          TError,
-          Awaited<ReturnType<typeof listApplications>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List applications
- */
-
-export function useListApplications<TData = Awaited<ReturnType<typeof listApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- params?: ListApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient 
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getListApplicationsQueryOptions(params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey ;
-
-  return query;
-}
 
 
 
@@ -594,6 +503,299 @@ export function useGetApplicationSummary<TData = Awaited<ReturnType<typeof getAp
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetApplicationSummaryQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
+ * Reviewer only. Filter by position, stage, answers, ratings, tags, returner, search, interview form answers and interview scores.
+ * @summary List a cycle's applications
+ */
+export const listCycleApplications = (
+    id: string,
+    params?: ListCycleApplicationsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<ApplicationsOutputBody>(
+      {url: `/cycles/${id}/applications`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListCycleApplicationsQueryKey = (id?: string,
+    params?: ListCycleApplicationsParams,) => {
+    return [
+    `/cycles/${id}/applications`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListCycleApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listCycleApplications>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(id: string,
+    params?: ListCycleApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCycleApplicationsQueryKey(id,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCycleApplications>>> = ({ signal }) => listCycleApplications(id,params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCycleApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCycleApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listCycleApplications>>>
+export type ListCycleApplicationsQueryError = ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+
+export function useListCycleApplications<TData = Awaited<ReturnType<typeof listCycleApplications>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params: undefined |  ListCycleApplicationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleApplications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCycleApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listCycleApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCycleApplications<TData = Awaited<ReturnType<typeof listCycleApplications>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params?: ListCycleApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleApplications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCycleApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listCycleApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCycleApplications<TData = Awaited<ReturnType<typeof listCycleApplications>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params?: ListCycleApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List a cycle's applications
+ */
+
+export function useListCycleApplications<TData = Awaited<ReturnType<typeof listCycleApplications>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params?: ListCycleApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCycleApplicationsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
+ * Your own written reviews, interviews, or recording reviews in the cycle. Chiefs and admins may pass nuid to see someone else's.
+ * @summary List someone's assignments in a cycle
+ */
+export const listAssignments = (
+    id: string,
+    params: ListAssignmentsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<ApplicationsOutputBody>(
+      {url: `/cycles/${id}/assignments`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListAssignmentsQueryKey = (id?: string,
+    params?: ListAssignmentsParams,) => {
+    return [
+    `/cycles/${id}/assignments`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListAssignmentsQueryOptions = <TData = Awaited<ReturnType<typeof listAssignments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(id: string,
+    params: ListAssignmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssignments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAssignmentsQueryKey(id,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAssignments>>> = ({ signal }) => listAssignments(id,params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAssignments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAssignmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listAssignments>>>
+export type ListAssignmentsQueryError = ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+
+export function useListAssignments<TData = Awaited<ReturnType<typeof listAssignments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params: ListAssignmentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssignments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAssignments>>,
+          TError,
+          Awaited<ReturnType<typeof listAssignments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAssignments<TData = Awaited<ReturnType<typeof listAssignments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params: ListAssignmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssignments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAssignments>>,
+          TError,
+          Awaited<ReturnType<typeof listAssignments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAssignments<TData = Awaited<ReturnType<typeof listAssignments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params: ListAssignmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssignments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List someone's assignments in a cycle
+ */
+
+export function useListAssignments<TData = Awaited<ReturnType<typeof listAssignments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params: ListAssignmentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAssignments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAssignmentsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
+ * Across every cycle, drafts included, with the outcome and tags hidden until they're released to you.
+ * @summary List your own applications
+ */
+export const listMyApplications = (
+    params?: ListMyApplicationsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<ApplicationsOutputBody>(
+      {url: `/my-applications`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListMyApplicationsQueryKey = (params?: ListMyApplicationsParams,) => {
+    return [
+    `/my-applications`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListMyApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listMyApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(params?: ListMyApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMyApplicationsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyApplications>>> = ({ signal }) => listMyApplications(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMyApplications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMyApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listMyApplications>>>
+export type ListMyApplicationsQueryError = ErrorModel | ErrorModel | ErrorModel
+
+
+export function useListMyApplications<TData = Awaited<ReturnType<typeof listMyApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ params: undefined |  ListMyApplicationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyApplications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listMyApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyApplications<TData = Awaited<ReturnType<typeof listMyApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ params?: ListMyApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyApplications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMyApplications>>,
+          TError,
+          Awaited<ReturnType<typeof listMyApplications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMyApplications<TData = Awaited<ReturnType<typeof listMyApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ params?: ListMyApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List your own applications
+ */
+
+export function useListMyApplications<TData = Awaited<ReturnType<typeof listMyApplications>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ params?: ListMyApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMyApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMyApplicationsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

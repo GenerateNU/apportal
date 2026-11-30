@@ -23,7 +23,7 @@ func Route(api huma.API, db *gorm.DB) {
 	huma.Register(api, huma.Operation{
 		OperationID:   "create-preference-list",
 		Method:        http.MethodPost,
-		Path:          "/preference-lists",
+		Path:          "/cycles/{id}/preference-lists",
 		Summary:       "Create a preference list group for a cycle",
 		Description:   "Reviewer only. A lead who creates a group joins it; a chief or admin doesn't. Rejected once every role's preference-list deadline for the cycle has passed.",
 		Tags:          []string{"Preference lists"},
@@ -34,7 +34,7 @@ func Route(api huma.API, db *gorm.DB) {
 	huma.Register(api, huma.Operation{
 		OperationID: "list-preference-lists",
 		Method:      http.MethodGet,
-		Path:        "/preference-lists",
+		Path:        "/cycles/{id}/preference-lists",
 		Summary:     "List preference list groups for a cycle",
 		Description: "Reviewer only. Leads only see groups they're a member of; chiefs/admins see every group. Each group covers every role in the cycle.",
 		Tags:        []string{"Preference lists"},
@@ -44,7 +44,7 @@ func Route(api huma.API, db *gorm.DB) {
 	huma.Register(api, huma.Operation{
 		OperationID: "list-preference-list-details",
 		Method:      http.MethodGet,
-		Path:        "/preference-lists/details",
+		Path:        "/cycles/{id}/preference-lists/details",
 		Summary:     "List every preference list group's full detail for a cycle",
 		Description: "Reviewer only. Bundles every group's members and ranked entries in one call, for viewing every group side by side. Personal entries and comments are chief/admin only — a lead sees every group's picks, not other leads' private working notes.",
 		Tags:        []string{"Preference lists"},

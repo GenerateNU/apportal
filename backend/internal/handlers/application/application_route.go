@@ -49,14 +49,34 @@ func registerApplication(api huma.API, s *applicationService) {
 	}, s.get)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "list-applications",
+		OperationID: "list-cycle-applications",
 		Method:      http.MethodGet,
-		Path:        "/applications",
-		Summary:     "List applications",
-		Description: "Reviewer queue; filter by cycle_id, role/roles, stage, answer_filters, and rating_filters. Applicants may list their own by passing user_nuid.",
+		Path:        "/cycles/{id}/applications",
+		Summary:     "List a cycle's applications",
+		Description: "Reviewer only. Filter by position, stage, answers, ratings, tags, returner, search, interview form answers and interview scores.",
 		Tags:        []string{"Applications"},
-		Errors:      []int{http.StatusUnauthorized},
-	}, s.list)
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity},
+	}, s.listCycle)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "list-assignments",
+		Method:      http.MethodGet,
+		Path:        "/cycles/{id}/assignments",
+		Summary:     "List someone's assignments in a cycle",
+		Description: "Your own written reviews, interviews, or recording reviews in the cycle. Chiefs and admins may pass nuid to see someone else's.",
+		Tags:        []string{"Applications"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity},
+	}, s.listAssignments)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "list-my-applications",
+		Method:      http.MethodGet,
+		Path:        "/my-applications",
+		Summary:     "List your own applications",
+		Description: "Across every cycle, drafts included, with the outcome and tags hidden until they're released to you.",
+		Tags:        []string{"Applications"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
+	}, s.listMine)
 
 	huma.Register(api, huma.Operation{
 		OperationID: "update-application",

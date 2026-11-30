@@ -1,4 +1,5 @@
 import type { Crumb } from '@/components/ui/breadcrumbs'
+import { cycleHref } from '@/lib/cycle-paths'
 
 export type MyWorkPhase =
   | 'reviews'
@@ -17,10 +18,18 @@ export const PHASE_LABEL: Record<MyWorkPhase, string> = {
   feedback: 'Feedback',
 }
 
-export function myWorkCrumbs(phase: MyWorkPhase, current?: string): Crumb[] {
+export function myWorkHref(cycleId: string, phase: MyWorkPhase) {
+  return cycleHref(cycleId, `/cycle/my-work?phase=${phase}`)
+}
+
+export function myWorkCrumbs(
+  cycleId: string,
+  phase: MyWorkPhase,
+  current?: string
+): Crumb[] {
   if (current === undefined) return [{ label: PHASE_LABEL[phase] }]
   return [
-    { label: PHASE_LABEL[phase], href: `/my-work?phase=${phase}` },
+    { label: PHASE_LABEL[phase], href: myWorkHref(cycleId, phase) },
     { label: current },
   ]
 }

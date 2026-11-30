@@ -7,23 +7,9 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
-import type { ListApplicationsReturner } from './listApplicationsReturner';
+import type { ListCycleApplicationsReturner } from './listCycleApplicationsReturner';
 
-export type ListApplicationsParams = {
-cycle_id?: string;
-user_nuid?: string;
-/**
- * Limit to applications this lead is assigned to review
- */
-assigned_to?: string;
-/**
- * Limit to applications this reviewer is assigned to interview
- */
-interviewer_nuid?: string;
-/**
- * Limit to applications this lead is assigned to review the interview recording of
- */
-recording_reviewer_nuid?: string;
+export type ListCycleApplicationsParams = {
 role_id?: string;
 /**
  * Comma-separated list of applicant role IDs; an application matches any of them
@@ -45,7 +31,7 @@ rating_filters?: string;
 /**
  * "true" for applicants who worked on a Generate project before, "false" for first-timers; omit for both
  */
-returner?: ListApplicationsReturner;
+returner?: ListCycleApplicationsReturner;
 /**
  * Comma-separated cycle tag ids; an application matches any of them
  */
@@ -64,4 +50,20 @@ limit?: number;
  * next_cursor from the previous page; omit for the first page
  */
 cursor?: string;
+/**
+ * JSON array of interview form answer filters, e.g. [{"question_id":"…","values":["Backend"]}] or [{"question_id":"…","min":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd.
+ */
+interview_answer_filters?: string;
+/**
+ * Comma-separated extra values to return per row in columns: rating, teams_count, score_avg:<section id|total>, score_total:<section id|total>, interview_answer:<question id>, answer:<question id>, team_rank:<preference list id>
+ */
+columns?: string;
+/**
+ * A column, name, or submitted_at, then :asc or :desc (default desc), e.g. score_avg:total:desc. Applicants without a value sort last.
+ */
+sort?: string;
+/**
+ * JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form), or averages them with "average":true; min and max may be decimals; separate filters are AND'd.
+ */
+score_filters?: string;
 };

@@ -15,7 +15,7 @@ import { queryKeys } from './keys'
 // Every role across cycles — a small table, so one cached request serves
 // every page's labels and colours.
 export async function fetchRoles(opts?: RequestOptions) {
-  return ((await listRoles(undefined, opts)) ?? []) as Role[]
+  return ((await listRoles(opts)) ?? []) as Role[]
 }
 
 export function useRoles(opts?: RequestOptions) {
@@ -49,11 +49,17 @@ export function useCycleRoles(
 
 // Also creates the role's draft application: the backend makes the template
 // on first fetch. `draft` is null if that failed — the role itself still saved.
+type CreateRoleBody = { cycle_id: string; name: string }
+
 export async function createRoleWithDraft(
-  body: Parameters<typeof createRole>[0],
+  body: CreateRoleBody,
   opts?: RequestOptions
 ): Promise<{ role: Role; draft: ApplicationTemplate | null }> {
-  const role = (await createRole(body, opts)) as Role
+  const role = (await createRole(
+    body.cycle_id,
+    { name: body.name },
+    opts
+  )) as Role
   const draft = await (
     getApplicationTemplate(
       role.cycle_id,
@@ -67,10 +73,8 @@ export async function createRoleWithDraft(
 export function useCreateRole() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (vars: {
-      body: Parameters<typeof createRole>[0]
-      opts?: RequestOptions
-    }) => createRoleWithDraft(vars.body, vars.opts),
+    mutationFn: (vars: { body: CreateRoleBody; opts?: RequestOptions }) =>
+      createRoleWithDraft(vars.body, vars.opts),
     onSuccess: ({ role, draft }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.roles.all })
       queryClient.invalidateQueries({

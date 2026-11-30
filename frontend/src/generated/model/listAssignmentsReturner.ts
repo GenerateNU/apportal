@@ -8,9 +8,11 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 
-export type ListRolesParams = {
-/**
- * Optional cycle filter
- */
-cycle_id?: string;
-};
+export type ListAssignmentsReturner = typeof ListAssignmentsReturner[keyof typeof ListAssignmentsReturner];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ListAssignmentsReturner = {
+  true: 'true',
+  false: 'false',
+} as const;

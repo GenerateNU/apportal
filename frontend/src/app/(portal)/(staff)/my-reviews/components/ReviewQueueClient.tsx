@@ -61,15 +61,12 @@ export function ReviewQueueClient() {
     useApplications(
       {
         ...(assignedTo && { assigned_to: assignedTo }),
-        ...(cycleId !== 'all' && { cycle_id: cycleId }),
+        cycle_id: cycleId,
         ...(activeRole !== 'all' && { role_id: activeRole }),
         ...(debouncedSearch && { search: debouncedSearch }),
       },
       undefined,
-      // Hold the request until we know who "me" is. The backend skips empty
-      // filter values, so firing early with no assigned_to reads as "every
-      // application" and flashes the whole queue before narrowing.
-      { enabled: scope === 'all' || !!assignedTo }
+      { enabled: !!cycleId && (scope === 'all' || !!assignedTo) }
     )
 
   // How far *my* review of each application has got. A row with no
@@ -158,7 +155,6 @@ export function ReviewQueueClient() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All cycles</SelectItem>
                 {filter.cycles.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}

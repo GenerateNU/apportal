@@ -7,7 +7,7 @@ import {
   removeReviewConflict,
 } from '@/generated/assignment-planning/assignment-planning'
 import { listCycleStaff } from '@/generated/cycle-staff/cycle-staff'
-import { listRoles } from '@/generated/roles/roles'
+import { listCycleRoles } from '@/generated/roles/roles'
 import type { CycleStaffMember } from '@/generated/model/cycleStaffMember'
 import type { OpeningTeam } from '@/generated/model/openingTeam'
 import type { StaffGroup } from '@/generated/model/staffGroup'
@@ -59,7 +59,7 @@ async function fetchStaffing(cycleId: string): Promise<StaffingData> {
     listStaffGroups(cycleId).then((r) => (r ?? []) as StaffGroup[]),
     listOpeningTeams(cycleId).then((r) => (r ?? []) as OpeningTeam[]),
     listCycleStaff(cycleId).then((r) => (r ?? []) as CycleStaffMember[]),
-    listRoles({ cycle_id: cycleId }).then((r) => r ?? []),
+    listCycleRoles(cycleId).then((r) => r ?? []),
   ])
   const nuids = staff.map((m) => m.user_nuid)
   const team = (roleId: string, kind: OpeningTeam['kind']) =>

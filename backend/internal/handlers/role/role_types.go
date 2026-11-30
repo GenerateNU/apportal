@@ -10,8 +10,8 @@ type RolesOutput struct {
 	Body []models.Role
 }
 
-type ListRolesInput struct {
-	CycleID string `query:"cycle_id" doc:"Optional cycle filter"`
+type ListCycleRolesInput struct {
+	ID string `path:"id" doc:"Cycle ID"`
 }
 
 type RoleIDInput struct {
@@ -19,9 +19,9 @@ type RoleIDInput struct {
 }
 
 type CreateRoleInput struct {
+	ID   string `path:"id" doc:"Cycle ID"`
 	Body struct {
-		CycleID string `json:"cycle_id"`
-		Name    string `json:"name"`
+		Name string `json:"name"`
 	}
 }
 

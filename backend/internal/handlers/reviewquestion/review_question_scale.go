@@ -8,7 +8,7 @@ import (
 
 const (
 	defaultScoreMin = 1
-	defaultScoreMax = 10
+	defaultScoreMax = 5
 	maxScoreBound   = 100
 )
 

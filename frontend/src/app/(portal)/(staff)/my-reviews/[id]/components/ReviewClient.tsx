@@ -1,5 +1,6 @@
 'use client'
 
+import { myWorkHref } from '@/app/(portal)/(staff)/my-work/crumbs'
 import { scoreOutOf } from '@/lib/scores'
 import { useIsChief } from '@/lib/queries/cycle-staff'
 import { useMemo } from 'react'
@@ -62,9 +63,11 @@ export function ReviewClient({
   const { data: application } = useApplication(applicationId)
 
   const { data: assignedApplications = [], isFetched: queueFetched } =
-    useApplications({ assigned_to: currentUser?.nuid ?? '' }, undefined, {
-      enabled: !!currentUser?.nuid,
-    })
+    useApplications(
+      { assigned_to: currentUser?.nuid ?? '', cycle_id: cycleId },
+      undefined,
+      { enabled: !!currentUser?.nuid && !!cycleId }
+    )
   // All roles, in the same order the queue page groups them.
   const { roleIds, roleLabel, roleChipClass } = useRoleLookup()
   const orderedQueue = useMemo(
@@ -105,7 +108,7 @@ export function ReviewClient({
       <div className={cn('flex w-full flex-col gap-8 pb-12', PAGE_X, PAGE_TOP)}>
         <Breadcrumbs
           items={[
-            { label: 'My reviews', href: '/my-work?phase=reviews' },
+            { label: 'My reviews', href: myWorkHref(cycleId, 'reviews') },
             { label: 'Not assigned' },
           ]}
         />
@@ -132,7 +135,7 @@ export function ReviewClient({
                     }
                   : {
                       label: 'My reviews',
-                      href: '/my-work?phase=reviews',
+                      href: myWorkHref(cycleId, 'reviews'),
                     },
                 { label: applicant?.full_name ?? 'Applicant' },
               ]}

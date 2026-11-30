@@ -29,8 +29,8 @@ import type {
 import type {
   CreateRoleInputBody,
   ErrorModel,
+  ListCycleRoles200,
   ListRoles200,
-  ListRolesParams,
   Role,
   UpdateRoleInputBody
 } from '.././model';
@@ -70,18 +70,16 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
- * Optional ?cycle_id= filters to one cycle.
- * @summary List roles
+ * @summary List a cycle's positions
  */
-export const listRoles = (
-    params?: ListRolesParams,
+export const listCycleRoles = (
+    id: string,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customInstance<ListRoles200>(
-      {url: `/roles`, method: 'GET',
-        params, signal
+      return customInstance<ListCycleRoles200>(
+      {url: `/cycles/${id}/roles`, method: 'GET', signal
     },
       options);
     }
@@ -89,69 +87,69 @@ export const listRoles = (
 
 
 
-export const getListRolesQueryKey = (params?: ListRolesParams,) => {
+export const getListCycleRolesQueryKey = (id?: string,) => {
     return [
-    `/roles`, ...(params ? [params]: [])
+    `/cycles/${id}/roles`
     ] as const;
     }
 
     
-export const getListRolesQueryOptions = <TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>(params?: ListRolesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListCycleRolesQueryOptions = <TData = Awaited<ReturnType<typeof listCycleRoles>>, TError = ErrorModel>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleRoles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListRolesQueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getListCycleRolesQueryKey(id);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRoles>>> = ({ signal }) => listRoles(params, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCycleRoles>>> = ({ signal }) => listCycleRoles(id, requestOptions, signal);
 
       
 
       
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCycleRoles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type ListRolesQueryResult = NonNullable<Awaited<ReturnType<typeof listRoles>>>
-export type ListRolesQueryError = ErrorModel
+export type ListCycleRolesQueryResult = NonNullable<Awaited<ReturnType<typeof listCycleRoles>>>
+export type ListCycleRolesQueryError = ErrorModel
 
 
-export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>(
- params: undefined |  ListRolesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>> & Pick<
+export function useListCycleRoles<TData = Awaited<ReturnType<typeof listCycleRoles>>, TError = ErrorModel>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleRoles>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listRoles>>,
+          Awaited<ReturnType<typeof listCycleRoles>>,
           TError,
-          Awaited<ReturnType<typeof listRoles>>
+          Awaited<ReturnType<typeof listCycleRoles>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>(
- params?: ListRolesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>> & Pick<
+export function useListCycleRoles<TData = Awaited<ReturnType<typeof listCycleRoles>>, TError = ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleRoles>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof listRoles>>,
+          Awaited<ReturnType<typeof listCycleRoles>>,
           TError,
-          Awaited<ReturnType<typeof listRoles>>
+          Awaited<ReturnType<typeof listCycleRoles>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>(
- params?: ListRolesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useListCycleRoles<TData = Awaited<ReturnType<typeof listCycleRoles>>, TError = ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleRoles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary List roles
+ * @summary List a cycle's positions
  */
 
-export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>(
- params?: ListRolesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useListCycleRoles<TData = Awaited<ReturnType<typeof listCycleRoles>>, TError = ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCycleRoles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListRolesQueryOptions(params,options)
+  const queryOptions = getListCycleRolesQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -167,13 +165,14 @@ export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TErr
  * @summary Create a role in a cycle
  */
 export const createRole = (
+    id: string,
     createRoleInputBody: NonReadonly<CreateRoleInputBody>,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
       
       return customInstance<Role>(
-      {url: `/roles`, method: 'POST',
+      {url: `/cycles/${id}/roles`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createRoleInputBody, signal
     },
@@ -183,8 +182,8 @@ export const createRole = (
 
 
 export const getCreateRoleMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRole>>, TError,{data: NonReadonly<CreateRoleInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof createRole>>, TError,{data: NonReadonly<CreateRoleInputBody>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRole>>, TError,{id: string;data: NonReadonly<CreateRoleInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRole>>, TError,{id: string;data: NonReadonly<CreateRoleInputBody>}, TContext> => {
 
 const mutationKey = ['createRole'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -196,10 +195,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRole>>, {data: NonReadonly<CreateRoleInputBody>}> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRole>>, {id: string;data: NonReadonly<CreateRoleInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  createRole(data,requestOptions)
+          return  createRole(id,data,requestOptions)
         }
 
         
@@ -215,11 +214,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Create a role in a cycle
  */
 export const useCreateRole = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRole>>, TError,{data: NonReadonly<CreateRoleInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRole>>, TError,{id: string;data: NonReadonly<CreateRoleInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createRole>>,
         TError,
-        {data: NonReadonly<CreateRoleInputBody>},
+        {id: string;data: NonReadonly<CreateRoleInputBody>},
         TContext
       > => {
 
@@ -228,6 +227,98 @@ export const useCreateRole = <TError = ErrorModel | ErrorModel | ErrorModel | Er
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Optional ?cycle_id= filters to one cycle.
+ * @summary List roles
+ */
+export const listRoles = (
+    
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<ListRoles200>(
+      {url: `/roles`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListRolesQueryKey = () => {
+    return [
+    `/roles`
+    ] as const;
+    }
+
+    
+export const getListRolesQueryOptions = <TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRolesQueryKey();
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRoles>>> = ({ signal }) => listRoles(requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRolesQueryResult = NonNullable<Awaited<ReturnType<typeof listRoles>>>
+export type ListRolesQueryError = ErrorModel
+
+
+export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoles>>,
+          TError,
+          Awaited<ReturnType<typeof listRoles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoles>>,
+          TError,
+          Awaited<ReturnType<typeof listRoles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List roles
+ */
+
+export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = ErrorModel>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRolesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
  * Chief only. 409 while applications or cycle config still use it.
  * @summary Delete a role
  */

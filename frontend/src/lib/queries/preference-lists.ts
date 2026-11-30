@@ -45,7 +45,7 @@ export async function fetchPreferenceLists(
   cycleId: string,
   opts?: RequestOptions
 ) {
-  const lists = ((await listPreferenceLists({ cycle_id: cycleId }, opts)) ??
+  const lists = ((await listPreferenceLists(cycleId, opts)) ??
     []) as PreferenceListSummary[]
   return lists.map((list) => ({
     ...list,
@@ -85,7 +85,7 @@ export function usePreferenceListDetails(
   return useQuery({
     queryKey: queryKeys.preferenceLists.allDetails(cycleId),
     queryFn: async () =>
-      ((await listPreferenceListDetails({ cycle_id: cycleId }, opts)) ??
+      ((await listPreferenceListDetails(cycleId, opts)) ??
         []) as PreferenceListDetail[],
     enabled: !!cycleId,
     refetchInterval: poll ? PREFERENCE_LIST_POLL_MS : false,
@@ -118,14 +118,7 @@ export function useCreatePreferenceList() {
       cycleId: string
       name: string
       opts?: RequestOptions
-    }) =>
-      createPreferenceList(
-        {
-          cycle_id: vars.cycleId,
-          name: vars.name,
-        },
-        vars.opts
-      ),
+    }) => createPreferenceList(vars.cycleId, { name: vars.name }, vars.opts),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.preferenceLists.list(vars.cycleId),

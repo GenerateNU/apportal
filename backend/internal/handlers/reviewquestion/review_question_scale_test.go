@@ -12,7 +12,7 @@ func ip(v int) *int { return &v }
 
 func TestResolveScale(t *testing.T) {
 	lo, hi, err := ResolveScale(models.QuestionScore, nil, nil)
-	if err != nil || *lo != 1 || *hi != 10 {
+	if err != nil || *lo != 1 || *hi != 5 {
 		t.Fatalf("default scale: %v %v %v", lo, hi, err)
 	}
 	lo, hi, err = ResolveScale(models.QuestionScore, ip(1), ip(5))
@@ -57,7 +57,7 @@ func TestMergeScale(t *testing.T) {
 		{"keeps current scale", five, &score, nil, nil, ip(1), ip(5)},
 		{"changes only max", five, nil, nil, ip(7), ip(1), ip(7)},
 		{"to text clears scale", five, &long, nil, nil, nil, nil},
-		{"text to score defaults", text, &score, nil, nil, ip(1), ip(10)},
+		{"text to score defaults", text, &score, nil, nil, ip(1), ip(5)},
 		{"text to score with scale", text, &score, ip(0), ip(4), ip(0), ip(4)},
 	}
 	for _, tc := range cases {

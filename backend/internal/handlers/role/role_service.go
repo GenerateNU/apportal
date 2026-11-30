@@ -45,26 +45,34 @@ func ParseRoleID(roleID string) error {
 }
 
 func (s *roleService) create(ctx context.Context, in *CreateRoleInput) (*RoleOutput, error) {
-	if in.Body.CycleID == "" {
+	if in.ID == "" {
 		return nil, huma.Error422UnprocessableEntity("cycle_id is required")
 	}
 	name := strings.TrimSpace(in.Body.Name)
 	if name == "" {
 		return nil, huma.Error422UnprocessableEntity("name is required")
 	}
-	if err := s.access.CanCycle(ctx, access.ManageCycle, in.Body.CycleID); err != nil {
+	if err := s.access.CanCycle(ctx, access.ManageCycle, in.ID); err != nil {
 		return nil, err
 	}
 
-	role, err := s.roleDB.CreateRole(ctx, in.Body.CycleID, name)
+	role, err := s.roleDB.CreateRole(ctx, in.ID, name)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
 	return &RoleOutput{Body: role}, nil
 }
 
-func (s *roleService) list(ctx context.Context, in *ListRolesInput) (*RolesOutput, error) {
-	roles, err := s.roleDB.ListRoles(ctx, in.CycleID)
+func (s *roleService) list(ctx context.Context, _ *struct{}) (*RolesOutput, error) {
+	return s.listIn(ctx, "")
+}
+
+func (s *roleService) listCycle(ctx context.Context, in *ListCycleRolesInput) (*RolesOutput, error) {
+	return s.listIn(ctx, in.ID)
+}
+
+func (s *roleService) listIn(ctx context.Context, cycleID string) (*RolesOutput, error) {
+	roles, err := s.roleDB.ListRoles(ctx, cycleID)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}

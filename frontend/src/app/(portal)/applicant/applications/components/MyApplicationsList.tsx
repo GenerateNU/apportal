@@ -131,7 +131,7 @@ function ApplicationRows({
         const isDraft = application.stage === 'draft'
         const status = APPLICANT_STATUS[application.stage]
         const href = isDraft
-          ? `/applicant/applications/new?cycle=${application.cycle_id}&role=${application.role_id}&from=mine`
+          ? `/apply/${application.cycle_id}/${application.role_id}?from=mine`
           : `/applicant/applications/${application.id}?from=mine`
 
         return (

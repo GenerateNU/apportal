@@ -8,9 +8,12 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 
-export type ListPreferenceListsParams = {
-/**
- * Cycle ID
- */
-cycle_id?: string;
-};
+export type ListAssignmentsKind = typeof ListAssignmentsKind[keyof typeof ListAssignmentsKind];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ListAssignmentsKind = {
+  review: 'review',
+  interview: 'interview',
+  recording_review: 'recording_review',
+} as const;

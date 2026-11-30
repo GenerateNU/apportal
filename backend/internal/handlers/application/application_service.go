@@ -22,8 +22,6 @@ import (
 	"github.com/GenerateNU/apportal/backend/internal/workflow"
 
 	"github.com/GenerateNU/apportal/backend/internal/access"
-
-	"gorm.io/gorm"
 )
 
 type applicationService struct {
@@ -86,95 +84,148 @@ func (s *applicationService) get(ctx context.Context, in *ApplicationIDInput) (*
 	return &ApplicationOutput{Body: app}, nil
 }
 
-func (s *applicationService) list(ctx context.Context, in *ListApplicationsInput) (*ApplicationsOutput, error) {
-	// Anyone may list their own applications by passing their user_nuid;
-	// everything else is the staff queue, limited to the caller's cycles.
+func (s *applicationService) listCycle(ctx context.Context, in *ListCycleApplicationsInput) (*ApplicationsOutput, error) {
+	if err := s.access.CanCycle(ctx, access.ReviewCycle, in.ID); err != nil {
+		return nil, err
+	}
+	filter, err := listFilter(in.ID, in.ApplicationListQuery)
+	if err != nil {
+		return nil, err
+	}
+	if filter.ScoreFilters, err = parseScoreFilters(in.ScoreFilters); err != nil {
+		return nil, err
+	}
+	if filter.InterviewAnswers, err = parseInterviewAnswerFilters(in.InterviewAnswerFilters); err != nil {
+		return nil, err
+	}
+	if err := s.applicationDB.ResolveInterviewAnswerFilters(ctx, in.ID, filter.InterviewAnswers); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	if err := s.applicationDB.ResolveScoreFilters(ctx, in.ID, filter.ScoreFilters); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	columns, err := parseColumns(in.Columns)
+	if err != nil {
+		return nil, err
+	}
+	if filter.Sort, err = parseSort(in.Sort); err != nil {
+		return nil, err
+	}
+	resolve := make([]*ListColumn, 0, len(columns)+1)
+	for i := range columns {
+		resolve = append(resolve, &columns[i])
+	}
+	if filter.Sort != nil {
+		resolve = append(resolve, &filter.Sort.Column)
+	}
+	if err := s.applicationDB.ResolveColumns(ctx, in.ID, resolve); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	out, err := s.listPage(ctx, filter, false)
+	if err != nil || len(columns) == 0 {
+		return out, err
+	}
+	ids := make([]string, len(out.Body.Applications))
+	for i, a := range out.Body.Applications {
+		ids[i] = a.ID
+	}
+	if out.Body.Columns, err = s.applicationDB.ColumnValues(ctx, ids, columns); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return out, nil
+}
+
+func (s *applicationService) listAssignments(ctx context.Context, in *ListAssignmentsInput) (*ApplicationsOutput, error) {
+	if err := s.access.CanCycle(ctx, access.ReviewCycle, in.ID); err != nil {
+		return nil, err
+	}
+	actor, _ := middleware.ActorFrom(ctx)
+	nuid := in.NUID
+	if nuid == "" {
+		nuid = actor.NUID
+	}
+	if nuid != actor.NUID {
+		if err := s.access.CanCycle(ctx, access.ManageCycle, in.ID); err != nil {
+			return nil, err
+		}
+	}
+	filter, err := listFilter(in.ID, in.ApplicationListQuery)
+	if err != nil {
+		return nil, err
+	}
+	switch in.Kind {
+	case "review":
+		filter.AssignedTo = nuid
+	case "interview":
+		filter.InterviewerNUID = nuid
+	case "recording_review":
+		filter.RecordingReviewerNUID = nuid
+	default:
+		return nil, huma.Error422UnprocessableEntity("kind must be review, interview, or recording_review")
+	}
+	return s.listPage(ctx, filter, false)
+}
+
+func (s *applicationService) listMine(ctx context.Context, in *ListMyApplicationsInput) (*ApplicationsOutput, error) {
 	if err := access.RequireActor(ctx); err != nil {
 		return nil, err
 	}
 	actor, _ := middleware.ActorFrom(ctx)
-	own := in.UserNUID == actor.NUID
-	var visible *gorm.DB
-	if own {
-		if err := staffOnlyFilters(in); err != nil {
-			return nil, err
-		}
-	} else {
-		if err := s.access.RequireAnyCycle(ctx, access.Review); err != nil {
-			return nil, err
-		}
-		visible = s.access.VisibleCycleIDs(ctx, access.Review)
-	}
-	answerFilters, err := parseAnswerFilters(in.AnswerFilters)
-	if err != nil {
-		return nil, err
-	}
-	ratingFilters, err := parseRatingFilters(in.RatingFilters)
-	if err != nil {
-		return nil, err
-	}
-	stages, err := parseStages(in.Stages)
-	if err != nil {
-		return nil, err
-	}
-	roleIDs, err := parseRoleIDs(in.RoleIDs)
-	if err != nil {
-		return nil, err
-	}
-	returner, err := parseReturner(in.Returner)
-	if err != nil {
-		return nil, err
-	}
-	tagIDs, err := parseTagIDs(in.TagIDs)
-	if err != nil {
-		return nil, err
-	}
-
-	filter := ApplicationFilter{
-		CycleID:               in.CycleID,
-		UserNUID:              in.UserNUID,
-		AssignedTo:            in.AssignedTo,
-		InterviewerNUID:       in.InterviewerNUID,
-		RecordingReviewerNUID: in.RecordingReviewerNUID,
-		AnswerFilters:         answerFilters,
-		InterviewRatings:      ratingFilters,
-		RoleIDs:               roleIDs,
-		Stages:                stages,
-		Returner:              returner,
-		TagIDs:                tagIDs,
-		Search:                in.Search,
-		VisibleCycles:         visible,
-		// Only a user listing their own applications by their own identity
-		// ever sees their own draft — the reviewer queue and lookups of
-		// someone else's user_nuid never do.
-		IncludeDraft: own,
-	}
+	filter := ApplicationFilter{CycleID: in.CycleID, UserNUID: actor.NUID, IncludeDraft: true}
 	if in.RoleID != "" {
 		if err := role.ParseRoleID(in.RoleID); err != nil {
 			return nil, err
 		}
 		filter.RoleID = &in.RoleID
 	}
-	if in.Stage != "" {
-		parsed := models.ApplicationStage(in.Stage)
+	return s.listPage(ctx, filter, true)
+}
+
+func listFilter(cycleID string, q ApplicationListQuery) (ApplicationFilter, error) {
+	filter := ApplicationFilter{CycleID: cycleID, Search: q.Search}
+	var err error
+	if filter.AnswerFilters, err = parseAnswerFilters(q.AnswerFilters); err != nil {
+		return filter, err
+	}
+	if filter.InterviewRatings, err = parseRatingFilters(q.RatingFilters); err != nil {
+		return filter, err
+	}
+	if filter.Stages, err = parseStages(q.Stages); err != nil {
+		return filter, err
+	}
+	if filter.RoleIDs, err = parseRoleIDs(q.RoleIDs); err != nil {
+		return filter, err
+	}
+	if filter.Returner, err = parseReturner(q.Returner); err != nil {
+		return filter, err
+	}
+	if filter.TagIDs, err = parseTagIDs(q.TagIDs); err != nil {
+		return filter, err
+	}
+	if q.RoleID != "" {
+		if err := role.ParseRoleID(q.RoleID); err != nil {
+			return filter, err
+		}
+		filter.RoleID = &q.RoleID
+	}
+	if q.Stage != "" {
+		parsed := models.ApplicationStage(q.Stage)
 		if !parsed.Valid() {
-			return nil, huma.Error422UnprocessableEntity("invalid stage")
+			return filter, huma.Error422UnprocessableEntity("invalid stage")
 		}
 		filter.Stage = &parsed
 	}
-
-	if in.Limit > 0 {
-		filter.Limit = &in.Limit
+	if q.Limit > 0 {
+		filter.Limit = &q.Limit
 	}
-	after, err := utils.ParseCursor(in.Cursor)
-	if err != nil {
-		return nil, err
+	if filter.After, err = utils.ParseCursor(q.Cursor); err != nil {
+		return filter, err
 	}
-	filter.After = after
+	return filter, nil
+}
 
-	// The totals cost a full scan each and are invariant for a given filter, so
-	// only the first page pays for them; later pages reuse what it returned.
-	page, err := s.applicationDB.ListApplicationsPage(ctx, filter, after == nil)
+func (s *applicationService) listPage(ctx context.Context, filter ApplicationFilter, own bool) (*ApplicationsOutput, error) {
+	page, err := s.applicationDB.ListApplicationsPage(ctx, filter, filter.After == nil)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}

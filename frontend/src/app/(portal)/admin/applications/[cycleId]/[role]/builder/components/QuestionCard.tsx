@@ -5,7 +5,6 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, Info, Plus, Trash2, X } from 'lucide-react'
 import { Tooltip } from '@/components/Tooltip'
-import { cn } from '@/lib/utils'
 import type { QuestionType } from '@/lib/api/types'
 import { Card } from '@/components/ui/card'
 import { QUESTION_TYPE_META } from './constants'
@@ -383,11 +382,6 @@ export function QuestionCard({
   )
 }
 
-const SCALES = [
-  { min: 1, max: 5 },
-  { min: 1, max: 10 },
-]
-
 function ScoreScaleEditor({
   min,
   max,
@@ -403,34 +397,10 @@ function ScoreScaleEditor({
   rankedHint?: string
   onUpdate: (body: QuestionCardUpdateBody) => void
 }) {
-  const custom = !SCALES.some((sc) => sc.min === min && sc.max === max)
-  const chip = (active: boolean) =>
-    cn(
-      'px-2.5 py-1 text-sm transition-colors not-last:border-r not-last:border-gray-300',
-      active ? 'bg-ink text-white' : 'text-ink hover:bg-gray-100'
-    )
   return (
     <div className="text-text-subtle flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-      <span className="flex items-center gap-2">
-        Scale
-        <span className="inline-flex border border-gray-300 bg-white">
-          {SCALES.map((sc) => (
-            <button
-              key={sc.max}
-              type="button"
-              aria-pressed={sc.min === min && sc.max === max}
-              onClick={() => onUpdate({ score_min: sc.min, score_max: sc.max })}
-              className={chip(sc.min === min && sc.max === max)}
-            >
-              {sc.min}–{sc.max}
-            </button>
-          ))}
-          {custom && (
-            <span className={chip(true)}>
-              {min}–{max}
-            </span>
-          )}
-        </span>
+      <span>
+        Scale {min}–{max}
       </span>
       <label className="flex items-center gap-1.5">
         <input

@@ -17,14 +17,14 @@ type PreferenceListsOutput struct {
 }
 
 type CreatePreferenceListInput struct {
+	ID   string `path:"id" doc:"Cycle ID"`
 	Body struct {
-		CycleID string `json:"cycle_id"`
-		Name    string `json:"name"`
+		Name string `json:"name"`
 	}
 }
 
 type ListPreferenceListsInput struct {
-	CycleID string `query:"cycle_id" doc:"Cycle ID"`
+	ID string `path:"id" doc:"Cycle ID"`
 }
 
 type PreferenceListDetailsOutput struct {

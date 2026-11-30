@@ -19,6 +19,8 @@ import { LeadPhaseNav } from './LeadPhaseNav'
 import { withApplyItems } from './nav-sections'
 import { SectionCaret } from './SectionHeader'
 import NavItem, { isNavItemActive } from './NavItem'
+import { useCycleScope } from '@/hooks/useCycleScope'
+import { cycleHref } from '@/lib/cycle-paths'
 import { Avatar } from '@/components/ui/avatar'
 import { Tooltip } from '@/components/Tooltip'
 import { useAuth } from '@/lib/auth/auth-context'
@@ -75,13 +77,15 @@ const sectionsByRole: Record<Role, NavSection[]> = {
       id: 'my-work',
       items: [
         {
-          href: '/my-work',
+          href: '/cycle/my-work',
           label: 'My work',
           icon: LayoutList,
           forLeads: true,
           also: [
             '/my-reviews',
             '/my-interviews',
+            '/cycle/my-reviews',
+            '/cycle/my-interviews',
             '/cycle/teams',
             '/cycle/feedback',
           ],
@@ -158,6 +162,9 @@ function NavSectionGroup({
   sectionCollapsed: boolean
   onToggle: () => void
 }) {
+  const { cycleId } = useCycleScope('lead')
+  const resolve = (href: string) =>
+    cycleId ? cycleHref(cycleId, href) : href.replace(/^\/cycle(?=\/)/, '')
   const contentId = `nav-section-${section.id}`
   // The icon-only rail hides section headers, leaving nothing to click to
   // expand a section again — so show every item there regardless.
@@ -184,7 +191,7 @@ function NavSectionGroup({
         {section.items.map(({ href, label, icon, also }) => (
           <NavItem
             key={href}
-            href={href}
+            href={resolve(href)}
             label={label}
             icon={icon}
             also={also}

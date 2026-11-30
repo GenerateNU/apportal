@@ -445,6 +445,12 @@ components:
           type:
             - array
             - "null"
+        columns:
+          additionalProperties:
+            additionalProperties: {}
+            type: object
+          description: Requested columns per application id
+          type: object
         next_cursor:
           type: string
         stage_counts:
@@ -777,6 +783,48 @@ components:
         - id
         - name
         - created_at
+      type: object
+    CandidateView:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CandidateView.json
+          format: uri
+          readOnly: true
+          type: string
+        config:
+          description: Filters, layout and sort, as the frontend defines them
+        created_at:
+          format: date-time
+          type: string
+        created_by:
+          type: string
+        cycle_id:
+          type: string
+        display_order:
+          format: int64
+          type: integer
+        id:
+          type: string
+        name:
+          type: string
+        role_id:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - cycle_id
+        - role_id
+        - name
+        - config
+        - display_order
+        - created_by
+        - created_at
+        - updated_at
       type: object
     ChallengeAttempt:
       additionalProperties: false
@@ -1224,6 +1272,29 @@ components:
       required:
         - name
       type: object
+    CreateInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        config: {}
+        display_order:
+          format: int64
+          type: integer
+        name:
+          type: string
+        role_id:
+          type: string
+      required:
+        - role_id
+        - name
+        - config
+      type: object
     CreateInterviewQuestionInputBody:
       additionalProperties: false
       properties:
@@ -1365,12 +1436,9 @@ components:
           format: uri
           readOnly: true
           type: string
-        cycle_id:
-          type: string
         name:
           type: string
       required:
-        - cycle_id
         - name
       type: object
     CreateQuestionInputBody:
@@ -1468,12 +1536,9 @@ components:
           format: uri
           readOnly: true
           type: string
-        cycle_id:
-          type: string
         name:
           type: string
       required:
-        - cycle_id
         - name
       type: object
     CreateSlotInputBody:
@@ -5181,6 +5246,23 @@ components:
           description: setup, active, or complete
           type: string
       type: object
+    UpdateInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        config: {}
+        display_order:
+          format: int64
+          type: integer
+        name:
+          type: string
+      type: object
     UpdateInterviewQuestionInputBody:
       additionalProperties: false
       properties:
@@ -6151,148 +6233,6 @@ paths:
       tags:
         - Application Templates
   /applications:
-    get:
-      description: Reviewer queue; filter by cycle_id, role/roles, stage, answer_filters, and rating_filters. Applicants may list their own by passing user_nuid.
-      operationId: list-applications
-      parameters:
-        - explode: false
-          in: query
-          name: cycle_id
-          schema:
-            type: string
-        - explode: false
-          in: query
-          name: user_nuid
-          schema:
-            type: string
-        - description: Limit to applications this lead is assigned to review
-          explode: false
-          in: query
-          name: assigned_to
-          schema:
-            description: Limit to applications this lead is assigned to review
-            type: string
-        - description: Limit to applications this reviewer is assigned to interview
-          explode: false
-          in: query
-          name: interviewer_nuid
-          schema:
-            description: Limit to applications this reviewer is assigned to interview
-            type: string
-        - description: Limit to applications this lead is assigned to review the interview recording of
-          explode: false
-          in: query
-          name: recording_reviewer_nuid
-          schema:
-            description: Limit to applications this lead is assigned to review the interview recording of
-            type: string
-        - explode: false
-          in: query
-          name: role_id
-          schema:
-            type: string
-        - description: Comma-separated list of applicant role IDs; an application matches any of them
-          explode: false
-          in: query
-          name: role_ids
-          schema:
-            description: Comma-separated list of applicant role IDs; an application matches any of them
-            type: string
-        - explode: false
-          in: query
-          name: stage
-          schema:
-            type: string
-        - description: Comma-separated list of stages, e.g. "accepted,rejected"; an application matches any of them
-          explode: false
-          in: query
-          name: stages
-          schema:
-            description: Comma-separated list of stages, e.g. "accepted,rejected"; an application matches any of them
-            type: string
-        - description: JSON array of answer filters, e.g. [{"question_id":"…","question_type":"checkbox","values":["Yes"]}]. Use question_ids for a question authored once per applicant role. Values may be a string or an array of strings; a filter matches any of them, and separate filters are AND'd.
-          explode: false
-          in: query
-          name: answer_filters
-          schema:
-            description: JSON array of answer filters, e.g. [{"question_id":"…","question_type":"checkbox","values":["Yes"]}]. Use question_ids for a question authored once per applicant role. Values may be a string or an array of strings; a filter matches any of them, and separate filters are AND'd.
-            type: string
-        - description: Comma-separated list of interview ratings, e.g. "must_hire,great"
-          explode: false
-          in: query
-          name: rating_filters
-          schema:
-            description: Comma-separated list of interview ratings, e.g. "must_hire,great"
-            type: string
-        - description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
-          explode: false
-          in: query
-          name: returner
-          schema:
-            description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
-            enum:
-              - "true"
-              - "false"
-            type: string
-        - description: Comma-separated cycle tag ids; an application matches any of them
-          explode: false
-          in: query
-          name: tag_ids
-          schema:
-            description: Comma-separated cycle tag ids; an application matches any of them
-            type: string
-        - description: Case-insensitive substring match on the applicant's name, NUID, or email
-          explode: false
-          in: query
-          name: search
-          schema:
-            description: Case-insensitive substring match on the applicant's name, NUID, or email
-            type: string
-        - description: Max results per page; omit (or 0) to return every match
-          explode: false
-          in: query
-          name: limit
-          schema:
-            description: Max results per page; omit (or 0) to return every match
-            format: int64
-            maximum: 200
-            minimum: 0
-            type: integer
-        - description: next_cursor from the previous page; omit for the first page
-          explode: false
-          in: query
-          name: cursor
-          schema:
-            description: next_cursor from the previous page; omit for the first page
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApplicationsOutputBody"
-          description: OK
-        "401":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Unauthorized
-        "422":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Unprocessable Entity
-        "500":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Internal Server Error
-      summary: List applications
-      tags:
-        - Applications
     patch:
       description: Moves several submitted applications at once, all or none, under the same workflow rules as a single stage change.
       operationId: update-application-stages
@@ -8443,6 +8383,109 @@ paths:
       summary: Rename a branch
       tags:
         - Branches
+  /candidate-views/{id}:
+    delete:
+      description: Chief only.
+      operationId: delete-candidate-view
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Delete a candidate view
+      tags:
+        - Candidate views
+    patch:
+      description: Chief only.
+      operationId: update-candidate-view
+      parameters:
+        - description: Candidate view ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Candidate view ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateView"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Update a candidate view
+      tags:
+        - Candidate views
   /chief-reviews:
     get:
       description: Chief only. One request for a page of applications, instead of one per application.
@@ -8801,6 +8844,159 @@ paths:
       summary: How applications are going, per position
       tags:
         - Applications
+  /cycles/{id}/applications:
+    get:
+      description: Reviewer only. Filter by position, stage, answers, ratings, tags, returner, search, interview form answers and interview scores.
+      operationId: list-cycle-applications
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+        - explode: false
+          in: query
+          name: role_id
+          schema:
+            type: string
+        - description: Comma-separated list of applicant role IDs; an application matches any of them
+          explode: false
+          in: query
+          name: role_ids
+          schema:
+            description: Comma-separated list of applicant role IDs; an application matches any of them
+            type: string
+        - explode: false
+          in: query
+          name: stage
+          schema:
+            type: string
+        - description: Comma-separated list of stages, e.g. "accepted,rejected"; an application matches any of them
+          explode: false
+          in: query
+          name: stages
+          schema:
+            description: Comma-separated list of stages, e.g. "accepted,rejected"; an application matches any of them
+            type: string
+        - description: JSON array of answer filters, e.g. [{"question_id":"…","question_type":"checkbox","values":["Yes"]}]. Use question_ids for a question authored once per applicant role. Values may be a string or an array of strings; a filter matches any of them, and separate filters are AND'd.
+          explode: false
+          in: query
+          name: answer_filters
+          schema:
+            description: JSON array of answer filters, e.g. [{"question_id":"…","question_type":"checkbox","values":["Yes"]}]. Use question_ids for a question authored once per applicant role. Values may be a string or an array of strings; a filter matches any of them, and separate filters are AND'd.
+            type: string
+        - description: Comma-separated list of interview ratings, e.g. "must_hire,great"
+          explode: false
+          in: query
+          name: rating_filters
+          schema:
+            description: Comma-separated list of interview ratings, e.g. "must_hire,great"
+            type: string
+        - description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+          explode: false
+          in: query
+          name: returner
+          schema:
+            description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+            enum:
+              - "true"
+              - "false"
+            type: string
+        - description: Comma-separated cycle tag ids; an application matches any of them
+          explode: false
+          in: query
+          name: tag_ids
+          schema:
+            description: Comma-separated cycle tag ids; an application matches any of them
+            type: string
+        - description: Case-insensitive substring match on the applicant's name, NUID, or email
+          explode: false
+          in: query
+          name: search
+          schema:
+            description: Case-insensitive substring match on the applicant's name, NUID, or email
+            type: string
+        - description: Max results per page; omit (or 0) to return every match
+          explode: false
+          in: query
+          name: limit
+          schema:
+            description: Max results per page; omit (or 0) to return every match
+            format: int64
+            maximum: 200
+            minimum: 0
+            type: integer
+        - description: next_cursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: next_cursor from the previous page; omit for the first page
+            type: string
+        - description: "JSON array of interview form answer filters, e.g. [{\"question_id\":\"…\",\"values\":[\"Backend\"]}] or [{\"question_id\":\"…\",\"min\":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd."
+          explode: false
+          in: query
+          name: interview_answer_filters
+          schema:
+            description: "JSON array of interview form answer filters, e.g. [{\"question_id\":\"…\",\"values\":[\"Backend\"]}] or [{\"question_id\":\"…\",\"min\":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd."
+            type: string
+        - description: "Comma-separated extra values to return per row in columns: rating, teams_count, score_avg:<section id|total>, score_total:<section id|total>, interview_answer:<question id>, answer:<question id>, team_rank:<preference list id>"
+          explode: false
+          in: query
+          name: columns
+          schema:
+            description: "Comma-separated extra values to return per row in columns: rating, teams_count, score_avg:<section id|total>, score_total:<section id|total>, interview_answer:<question id>, answer:<question id>, team_rank:<preference list id>"
+            type: string
+        - description: A column, name, or submitted_at, then :asc or :desc (default desc), e.g. score_avg:total:desc. Applicants without a value sort last.
+          explode: false
+          in: query
+          name: sort
+          schema:
+            description: A column, name, or submitted_at, then :asc or :desc (default desc), e.g. score_avg:total:desc. Applicants without a value sort last.
+            type: string
+        - description: JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form), or averages them with "average":true; min and max may be decimals; separate filters are AND'd.
+          explode: false
+          in: query
+          name: score_filters
+          schema:
+            description: JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form), or averages them with "average":true; min and max may be decimals; separate filters are AND'd.
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List a cycle's applications
+      tags:
+        - Applications
   /cycles/{id}/assignable-staff:
     get:
       description: "Chief or admin. Every cycle staff member with their name for each application, marked available or with the reason they can't be added: already assigned, not on the opening's team, conflicted, interviewing when adding a recording reviewer (or the reverse), or the applicant is full. locked is set when the opening takes no adds right now."
@@ -8946,6 +9142,264 @@ paths:
       summary: Assign reviewers across openings
       tags:
         - Assignment planning
+  /cycles/{id}/assignments:
+    get:
+      description: Your own written reviews, interviews, or recording reviews in the cycle. Chiefs and admins may pass nuid to see someone else's.
+      operationId: list-assignments
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+        - description: "Which assignments: written reviews, interviews, or interview recording reviews"
+          explode: false
+          in: query
+          name: kind
+          required: true
+          schema:
+            description: "Which assignments: written reviews, interviews, or interview recording reviews"
+            enum:
+              - review
+              - interview
+              - recording_review
+            type: string
+        - description: Whose assignments; omit for your own. Another person's needs a chief or admin on this cycle
+          explode: false
+          in: query
+          name: nuid
+          schema:
+            description: Whose assignments; omit for your own. Another person's needs a chief or admin on this cycle
+            type: string
+        - explode: false
+          in: query
+          name: role_id
+          schema:
+            type: string
+        - description: Comma-separated list of applicant role IDs; an application matches any of them
+          explode: false
+          in: query
+          name: role_ids
+          schema:
+            description: Comma-separated list of applicant role IDs; an application matches any of them
+            type: string
+        - explode: false
+          in: query
+          name: stage
+          schema:
+            type: string
+        - description: Comma-separated list of stages, e.g. "accepted,rejected"; an application matches any of them
+          explode: false
+          in: query
+          name: stages
+          schema:
+            description: Comma-separated list of stages, e.g. "accepted,rejected"; an application matches any of them
+            type: string
+        - description: JSON array of answer filters, e.g. [{"question_id":"…","question_type":"checkbox","values":["Yes"]}]. Use question_ids for a question authored once per applicant role. Values may be a string or an array of strings; a filter matches any of them, and separate filters are AND'd.
+          explode: false
+          in: query
+          name: answer_filters
+          schema:
+            description: JSON array of answer filters, e.g. [{"question_id":"…","question_type":"checkbox","values":["Yes"]}]. Use question_ids for a question authored once per applicant role. Values may be a string or an array of strings; a filter matches any of them, and separate filters are AND'd.
+            type: string
+        - description: Comma-separated list of interview ratings, e.g. "must_hire,great"
+          explode: false
+          in: query
+          name: rating_filters
+          schema:
+            description: Comma-separated list of interview ratings, e.g. "must_hire,great"
+            type: string
+        - description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+          explode: false
+          in: query
+          name: returner
+          schema:
+            description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+            enum:
+              - "true"
+              - "false"
+            type: string
+        - description: Comma-separated cycle tag ids; an application matches any of them
+          explode: false
+          in: query
+          name: tag_ids
+          schema:
+            description: Comma-separated cycle tag ids; an application matches any of them
+            type: string
+        - description: Case-insensitive substring match on the applicant's name, NUID, or email
+          explode: false
+          in: query
+          name: search
+          schema:
+            description: Case-insensitive substring match on the applicant's name, NUID, or email
+            type: string
+        - description: Max results per page; omit (or 0) to return every match
+          explode: false
+          in: query
+          name: limit
+          schema:
+            description: Max results per page; omit (or 0) to return every match
+            format: int64
+            maximum: 200
+            minimum: 0
+            type: integer
+        - description: next_cursor from the previous page; omit for the first page
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: next_cursor from the previous page; omit for the first page
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List someone's assignments in a cycle
+      tags:
+        - Applications
+  /cycles/{id}/candidate-views:
+    get:
+      description: Reviewer only. Everyone reviewing the cycle sees every view.
+      operationId: list-candidate-views
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+        - description: The position whose views to list
+          explode: false
+          in: query
+          name: role_id
+          schema:
+            description: The position whose views to list
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/CandidateView"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List a position's saved candidate views
+      tags:
+        - Candidate views
+    post:
+      description: Chief only.
+      operationId: create-candidate-view
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateView"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Save a candidate view
+      tags:
+        - Candidate views
   /cycles/{id}/challenges:
     get:
       operationId: list-cycle-challenges
@@ -11489,6 +11943,151 @@ paths:
       summary: Release a step for one opening
       tags:
         - Workflow
+  /cycles/{id}/preference-lists:
+    get:
+      description: Reviewer only. Leads only see groups they're a member of; chiefs/admins see every group. Each group covers every role in the cycle.
+      operationId: list-preference-lists
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/PreferenceListSummary"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List preference list groups for a cycle
+      tags:
+        - Preference lists
+    post:
+      description: Reviewer only. A lead who creates a group joins it; a chief or admin doesn't. Rejected once every role's preference-list deadline for the cycle has passed.
+      operationId: create-preference-list
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePreferenceListInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreferenceList"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Create a preference list group for a cycle
+      tags:
+        - Preference lists
+  /cycles/{id}/preference-lists/details:
+    get:
+      description: Reviewer only. Bundles every group's members and ranked entries in one call, for viewing every group side by side. Personal entries and comments are chief/admin only — a lead sees every group's picks, not other leads' private working notes.
+      operationId: list-preference-list-details
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/PreferenceListDetail"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List every preference list group's full detail for a cycle
+      tags:
+        - Preference lists
   /cycles/{id}/questions:
     get:
       description: Optional ?role_id= returns that role's questions plus global ones.
@@ -12482,6 +13081,94 @@ paths:
       summary: Per-reviewer written-review progress for a cycle
       tags:
         - Review releases
+  /cycles/{id}/roles:
+    get:
+      operationId: list-cycle-roles
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/Role"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Error
+      summary: List a cycle's positions
+      tags:
+        - Roles
+    post:
+      description: Chief only. Names are unique within a cycle.
+      operationId: create-role
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoleInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Role"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Create a role in a cycle
+      tags:
+        - Roles
   /cycles/{id}/selections:
     get:
       description: Optional ?lead_nuid= filters to one lead.
@@ -15248,28 +15935,31 @@ paths:
       summary: Remove a lead assignment
       tags:
         - Lead assignments
-  /preference-lists:
+  /my-applications:
     get:
-      description: Reviewer only. Leads only see groups they're a member of; chiefs/admins see every group. Each group covers every role in the cycle.
-      operationId: list-preference-lists
+      description: Across every cycle, drafts included, with the outcome and tags hidden until they're released to you.
+      operationId: list-my-applications
       parameters:
-        - description: Cycle ID
+        - description: Only your applications in this cycle
           explode: false
           in: query
           name: cycle_id
           schema:
-            description: Cycle ID
+            description: Only your applications in this cycle
+            type: string
+        - description: Only your application for this position
+          explode: false
+          in: query
+          name: role_id
+          schema:
+            description: Only your application for this position
             type: string
       responses:
         "200":
           content:
             application/json:
               schema:
-                items:
-                  $ref: "#/components/schemas/PreferenceListSummary"
-                type:
-                  - array
-                  - "null"
+                $ref: "#/components/schemas/ApplicationsOutputBody"
           description: OK
         "401":
           content:
@@ -15289,102 +15979,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Internal Server Error
-      summary: List preference list groups for a cycle
+      summary: List your own applications
       tags:
-        - Preference lists
-    post:
-      description: Reviewer only. A lead who creates a group joins it; a chief or admin doesn't. Rejected once every role's preference-list deadline for the cycle has passed.
-      operationId: create-preference-list
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreatePreferenceListInputBody"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PreferenceList"
-          description: Created
-        "401":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Unauthorized
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Forbidden
-        "422":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Unprocessable Entity
-        "500":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Internal Server Error
-      summary: Create a preference list group for a cycle
-      tags:
-        - Preference lists
-  /preference-lists/details:
-    get:
-      description: Reviewer only. Bundles every group's members and ranked entries in one call, for viewing every group side by side. Personal entries and comments are chief/admin only — a lead sees every group's picks, not other leads' private working notes.
-      operationId: list-preference-list-details
-      parameters:
-        - description: Cycle ID
-          explode: false
-          in: query
-          name: cycle_id
-          schema:
-            description: Cycle ID
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/PreferenceListDetail"
-                type:
-                  - array
-                  - "null"
-          description: OK
-        "401":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Unauthorized
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Forbidden
-        "422":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Unprocessable Entity
-        "500":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Internal Server Error
-      summary: List every preference list group's full detail for a cycle
-      tags:
-        - Preference lists
+        - Applications
   /preference-lists/{id}:
     delete:
       description: Chief only. Deletes every member and entry. Allowed even after every role's deadline has passed, for administrative cleanup.
@@ -16401,14 +16998,6 @@ paths:
     get:
       description: Optional ?cycle_id= filters to one cycle.
       operationId: list-roles
-      parameters:
-        - description: Optional cycle filter
-          explode: false
-          in: query
-          name: cycle_id
-          schema:
-            description: Optional cycle filter
-            type: string
       responses:
         "200":
           content:
@@ -16427,55 +17016,6 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Error
       summary: List roles
-      tags:
-        - Roles
-    post:
-      description: Chief only. Names are unique within a cycle.
-      operationId: create-role
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateRoleInputBody"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Role"
-          description: Created
-        "401":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Unauthorized
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Forbidden
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Conflict
-        "422":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Unprocessable Entity
-        "500":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Internal Server Error
-      summary: Create a role in a cycle
       tags:
         - Roles
   /roles/{id}:

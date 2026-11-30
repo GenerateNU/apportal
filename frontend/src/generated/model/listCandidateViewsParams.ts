@@ -8,11 +8,9 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 
-export type ListApplicationsReturner = typeof ListApplicationsReturner[keyof typeof ListApplicationsReturner];
-
-
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-export const ListApplicationsReturner = {
-  true: 'true',
-  false: 'false',
-} as const;
+export type ListCandidateViewsParams = {
+/**
+ * The position whose views to list
+ */
+role_id?: string;
+};

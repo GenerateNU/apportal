@@ -45,7 +45,7 @@ const PAGES: Record<PageViewPage, StepPage> = {
   review_progress: {
     href: '/cycle/reviews',
     label: 'Reviews & progress',
-    also: ['/my-reviews'],
+    also: ['/my-reviews', '/cycle/my-reviews'],
   },
   shortlist: { href: '/cycle/shortlist', label: 'Shortlist' },
   interview_script: {
@@ -64,7 +64,7 @@ const PAGES: Record<PageViewPage, StepPage> = {
   interview_progress: {
     href: '/cycle/interviews',
     label: 'Interviews & progress',
-    also: ['/my-interviews'],
+    also: ['/my-interviews', '/cycle/my-interviews'],
   },
   preference_lists: {
     href: '/cycle/teams',

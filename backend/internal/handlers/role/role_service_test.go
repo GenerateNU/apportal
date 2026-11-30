@@ -22,7 +22,7 @@ func strPtr(s string) *string { return &s }
 func TestRoleCreateRequiresActor(t *testing.T) {
 	s := &roleService{}
 	in := &CreateRoleInput{}
-	in.Body.CycleID = cycleID
+	in.ID = cycleID
 	in.Body.Name = "Software Engineer"
 
 	_, err := s.create(context.Background(), in)
@@ -32,7 +32,7 @@ func TestRoleCreateRequiresActor(t *testing.T) {
 func TestRoleCreateRequiresName(t *testing.T) {
 	s := &roleService{}
 	in := &CreateRoleInput{}
-	in.Body.CycleID = cycleID
+	in.ID = cycleID
 	in.Body.Name = "  "
 
 	_, err := s.create(testutil.WithActor(chief), in)
