@@ -1456,6 +1456,12 @@ components:
           type: integer
         is_required:
           type: boolean
+        max_words:
+          description: Word limit for a short or long answer
+          format: int64
+          maximum: 5000
+          minimum: 1
+          type: integer
         options: {}
         page_title:
           description: Set to start a new page at this question. Role-specific questions only.
@@ -4006,6 +4012,10 @@ components:
           type: string
         is_required:
           type: boolean
+        max_words:
+          description: Word limit for a short or long answer
+          format: int64
+          type: integer
         options: {}
         page_title:
           type: string
@@ -5401,6 +5411,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        clear_max_words:
+          description: Set true to remove the word limit
+          type: boolean
         clear_page_title:
           description: Set true to stop this question from starting a page
           type: boolean
@@ -5409,6 +5422,12 @@ components:
           type: integer
         is_required:
           type: boolean
+        max_words:
+          description: Set a word limit on a short or long answer
+          format: int64
+          maximum: 5000
+          minimum: 1
+          type: integer
         options: {}
         page_title:
           description: Set to start (or rename) a page at this question

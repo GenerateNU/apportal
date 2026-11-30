@@ -107,9 +107,14 @@ type Question struct {
 	// potentially different relative positions, so a page boundary on one
 	// wouldn't mean the same thing for another.
 	PageTitle *string   `json:"page_title,omitempty"`
+	MaxWords  *int      `json:"max_words,omitempty" doc:"Word limit for a short or long answer" gorm:"type:integer;check:questions_max_words_check,max_words IS NULL OR max_words > 0"`
 	CreatedAt time.Time `json:"created_at" gorm:"not null;default:now()"`
 	Cycle     Cycle     `json:"-" gorm:"foreignKey:CycleID;references:ID;constraint:OnDelete:CASCADE"`
 	Role      *Role     `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:RESTRICT"`
+}
+
+func (q Question) TakesWordLimit() bool {
+	return q.QuestionType == QuestionShortAnswer || q.QuestionType == QuestionLongAnswer
 }
 
 type CodeChallenge struct {

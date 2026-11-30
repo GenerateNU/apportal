@@ -17,6 +17,8 @@ export interface Question {
   display_order: number;
   id: string;
   is_required: boolean;
+  /** Word limit for a short or long answer */
+  max_words?: number;
   options?: unknown;
   page_title?: string;
   question_text: string;

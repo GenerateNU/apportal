@@ -1,5 +1,6 @@
 'use client'
 
+import { wordCount } from '../lib/validation'
 import { useRef, useState } from 'react'
 import { Loader2, Paperclip, X } from 'lucide-react'
 import { FileAnswerLink } from '@/components/FileAnswerLink'
@@ -173,6 +174,22 @@ export type FieldQuestion = {
   description?: string | null
   score_min?: number
   score_max?: number
+  max_words?: number | null
+}
+
+function WordCount({ text, max }: { text: string; max?: number | null }) {
+  const n = wordCount(text)
+  const over = !!max && n > max
+  return (
+    <span
+      className={cn(
+        'self-end text-xs tabular-nums',
+        over ? 'text-destructive font-medium' : 'text-text-subtle'
+      )}
+    >
+      {max ? `${n} / ${max} words` : `${n} ${n === 1 ? 'word' : 'words'}`}
+    </span>
+  )
 }
 
 const TEXTAREA_CLASS =
@@ -285,14 +302,19 @@ export function QuestionField({
 
       <div className="flex flex-col gap-2 sm:pl-9">
         {question.question_type === 'short_answer' && (
-          <Input
-            className="h-11 text-base md:text-base"
-            value={value.text ?? ''}
-            onChange={(e) => onChange({ text: e.target.value })}
-            aria-invalid={!!error}
-            placeholder="Your answer"
-            disabled={disabled}
-          />
+          <div className="flex flex-col gap-1">
+            <Input
+              className="h-11 text-base md:text-base"
+              value={value.text ?? ''}
+              onChange={(e) => onChange({ text: e.target.value })}
+              aria-invalid={!!error}
+              placeholder="Your answer"
+              disabled={disabled}
+            />
+            {!disabled && !!question.max_words && (
+              <WordCount text={value.text ?? ''} max={question.max_words} />
+            )}
+          </div>
         )}
 
         {question.question_type === 'long_answer' && (
@@ -306,9 +328,7 @@ export function QuestionField({
               disabled={disabled}
             />
             {!disabled && (
-              <span className="text-text-subtle self-end text-xs">
-                {(value.text ?? '').length} characters
-              </span>
+              <WordCount text={value.text ?? ''} max={question.max_words} />
             )}
           </div>
         )}

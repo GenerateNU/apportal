@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -444,7 +445,11 @@ func (s *applicationService) requireComplete(ctx context.Context, app models.App
 		return utils.StoreErr(err)
 	}
 	answered := make(map[string]bool, len(answers))
+	text := make(map[string]string, len(answers))
 	for _, a := range answers {
+		if a.AnswerText != nil {
+			text[a.QuestionID] = *a.AnswerText
+		}
 		hasText := a.AnswerText != nil && strings.TrimSpace(*a.AnswerText) != ""
 		hasFilePath := a.AnswerFilePath != nil && strings.TrimSpace(*a.AnswerFilePath) != ""
 		var opts []string
@@ -457,6 +462,11 @@ func (s *applicationService) requireComplete(ctx context.Context, app models.App
 	for _, q := range questions {
 		if q.IsRequired && !answered[q.ID] {
 			return huma.Error422UnprocessableEntity("all required questions must be answered before submitting")
+		}
+		if q.MaxWords != nil && q.TakesWordLimit() {
+			if n := len(strings.Fields(text[q.ID])); n > *q.MaxWords {
+				return huma.Error422UnprocessableEntity(fmt.Sprintf("%q is %d words; keep it to %d or fewer", q.QuestionText, n, *q.MaxWords))
+			}
 		}
 	}
 

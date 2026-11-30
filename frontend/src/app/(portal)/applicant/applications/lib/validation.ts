@@ -6,6 +6,14 @@ import { urlError } from './url'
 export const REQUIRED_MESSAGE = 'This question is required.'
 export const OTHER_MESSAGE = 'Tell us more about your answer.'
 
+export function wordCount(text: string) {
+  return text.trim().split(/\s+/).filter(Boolean).length
+}
+
+export function wordLimitMessage(max: number) {
+  return `Keep it to ${max} words or fewer.`
+}
+
 export function isEmptyAnswer(
   question: FieldQuestion,
   value: AnswerValue | undefined
@@ -26,6 +34,13 @@ export function answerError(
   }
   if (question.question_type === 'url' && value?.text?.trim()) {
     return urlError(value.text) ?? undefined
+  }
+  if (
+    question.max_words &&
+    ['short_answer', 'long_answer'].includes(question.question_type) &&
+    wordCount(value?.text ?? '') > question.max_words
+  ) {
+    return wordLimitMessage(question.max_words)
   }
   const picked =
     question.question_type === 'checkbox'

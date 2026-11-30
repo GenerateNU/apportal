@@ -24,6 +24,7 @@ type CreateQuestionInput struct {
 		DisplayOrder int                 `json:"display_order,omitempty"`
 		Options      json.RawMessage     `json:"options,omitempty"`
 		PageTitle    *string             `json:"page_title,omitempty" doc:"Set to start a new page at this question. Role-specific questions only."`
+		MaxWords     *int                `json:"max_words,omitempty" minimum:"1" maximum:"5000" doc:"Word limit for a short or long answer"`
 	}
 }
 
@@ -42,6 +43,8 @@ type UpdateQuestionInput struct {
 		Options        json.RawMessage      `json:"options,omitempty"`
 		PageTitle      *string              `json:"page_title,omitempty" doc:"Set to start (or rename) a page at this question"`
 		ClearPageTitle bool                 `json:"clear_page_title,omitempty" doc:"Set true to stop this question from starting a page"`
+		MaxWords       *int                 `json:"max_words,omitempty" minimum:"1" maximum:"5000" doc:"Set a word limit on a short or long answer"`
+		ClearMaxWords  bool                 `json:"clear_max_words,omitempty" doc:"Set true to remove the word limit"`
 	}
 }
 
@@ -58,6 +61,7 @@ type QuestionCreate struct {
 	DisplayOrder int
 	Options      json.RawMessage
 	PageTitle    *string
+	MaxWords     *int
 }
 
 type QuestionUpdate struct {
@@ -69,4 +73,6 @@ type QuestionUpdate struct {
 	// A nil PageTitle can't mean "clear", so clearing needs its own flag.
 	PageTitle      *string
 	ClearPageTitle bool
+	MaxWords       *int
+	ClearMaxWords  bool
 }
