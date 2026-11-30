@@ -40,7 +40,6 @@ import {
   FormField,
   FormFooter,
   SubmitConfirmDialog,
-  TEXTAREA_CLASS,
   saveErrorMessage,
 } from './interview-form-parts'
 
@@ -50,8 +49,6 @@ const linkError =
     value.trim() ? (urlError(value) ?? undefined) : missing
 const recordingError = linkError('Add the recording link.')
 const notesError = linkError('Add your notes link.')
-const writeupError = ({ value }: { value: string }) =>
-  value.trim() ? undefined : 'Add a write-up.'
 const ratingError = ({ value }: { value: InterviewRating | undefined }) =>
   value ? undefined : 'Choose a rating.'
 
@@ -121,11 +118,11 @@ export function InterviewWriteupForm({
   const { data: interviewForm } = useInterviewForm(cycleId, role)
   const groups = interviewFormGroups(interviewForm)
   const formQuestions = groups.flatMap((g) => g.questions)
+  const hasForm = formQuestions.length > 0
   const form = useForm({
     defaultValues: {
       recordingUrl: interview.recording_url ?? '',
       notesUrl: interview.notes_url ?? '',
-      writeup: interview.writeup ?? '',
       rating: interview.rating as InterviewRating | undefined,
       answers: answerValues(interview.answers),
     },
@@ -136,12 +133,12 @@ export function InterviewWriteupForm({
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const badLink = !!urlError(values.recordingUrl) || !!urlError(values.notesUrl)
-  const answered = [
+  const core = [
     values.recordingUrl.trim(),
     values.notesUrl.trim(),
-    values.writeup.trim(),
     values.rating,
-  ].filter(Boolean).length
+  ]
+  const answered = core.filter(Boolean).length
   const required = formQuestions.filter((q) => q.is_required)
   const answeredForm = required.filter(
     (q) => !reviewAnswerError(q, values.answers[q.id])
@@ -149,7 +146,7 @@ export function InterviewWriteupForm({
   const formInvalid = formQuestions.some(
     (q) => !!reviewAnswerError(q, values.answers[q.id])
   )
-  const invalid = badLink || answered < 4 || formInvalid
+  const invalid = badLink || answered < core.length || formInvalid
 
   async function save(submit: boolean) {
     setSaved(false)
@@ -160,7 +157,6 @@ export function InterviewWriteupForm({
         body: {
           recording_url: normalizeUrl(values.recordingUrl) || undefined,
           notes_url: normalizeUrl(values.notesUrl) || undefined,
-          writeup: values.writeup,
           rating: values.rating,
           answers: formQuestions.map((q) =>
             answerSubmission(q, values.answers[q.id])
@@ -253,31 +249,6 @@ export function InterviewWriteupForm({
             </form.Field>
 
             <form.Field
-              name="writeup"
-              validators={{
-                onMount: writeupError,
-                onChange: writeupError,
-                onBlur: writeupError,
-              }}
-            >
-              {(field) => (
-                <FormField field={field} label="Write-up" required>
-                  {(invalidField) => (
-                    <textarea
-                      className={TEXTAREA_CLASS}
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      onBlur={field.handleBlur}
-                      aria-invalid={invalidField}
-                      placeholder="Summarize how the interview went…"
-                      disabled={upsert.isPending}
-                    />
-                  )}
-                </FormField>
-              )}
-            </form.Field>
-
-            <form.Field
               name="rating"
               validators={{
                 onMount: ratingError,
@@ -304,7 +275,7 @@ export function InterviewWriteupForm({
           </Card>
         </section>
 
-        {groups.length > 0 && (
+        {hasForm && (
           <section className="mt-8 flex flex-col gap-6">
             <PanelHeading>Interview form</PanelHeading>
             {groups.map((group) => (
@@ -343,7 +314,7 @@ export function InterviewWriteupForm({
 
       <FormFooter
         answered={answered + answeredForm}
-        total={4 + required.length}
+        total={core.length + required.length}
         invalid={invalid}
         saved={saved}
         saveError={saveError}

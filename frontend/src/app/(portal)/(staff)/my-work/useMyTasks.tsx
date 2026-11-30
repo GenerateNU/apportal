@@ -161,7 +161,7 @@ export function useMyTasks() {
       const interview = interviews[app.id]
       const state = interviewSubmitted(interview)
         ? 'done'
-        : interview?.writeup
+        : interview?.answers?.length
           ? 'draft'
           : 'todo'
       return {

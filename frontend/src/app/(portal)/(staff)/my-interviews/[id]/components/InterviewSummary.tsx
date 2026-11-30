@@ -186,14 +186,6 @@ export function InterviewSummary({
           <LinkValue href={interview.notes_url} />
         </Row>
       </dl>
-      <div className="flex flex-col gap-1.5">
-        <SectionLabel as="h3">Write-up</SectionLabel>
-        <p className="text-text-default text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
-          {interview.writeup || (
-            <span className="text-text-faint">Not added yet.</span>
-          )}
-        </p>
-      </div>
       <InterviewFormAnswers
         cycleId={cycleId}
         role={role}
