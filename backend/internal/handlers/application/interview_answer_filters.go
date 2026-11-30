@@ -61,9 +61,12 @@ func parseInterviewAnswerFilters(raw string) ([]InterviewAnswerFilter, error) {
 	return out, nil
 }
 
-func (a *ApplicationDB) ResolveInterviewAnswerFilters(ctx context.Context, filters []InterviewAnswerFilter) error {
+func (a *ApplicationDB) ResolveInterviewAnswerFilters(ctx context.Context, cycleID string, filters []InterviewAnswerFilter) error {
 	if len(filters) == 0 {
 		return nil
+	}
+	if cycleID == "" {
+		return huma.Error422UnprocessableEntity("interview_answer_filters need a cycle_id")
 	}
 	ids := make([]string, len(filters))
 	for i, f := range filters {
@@ -73,7 +76,7 @@ func (a *ApplicationDB) ResolveInterviewAnswerFilters(ctx context.Context, filte
 		ID           string
 		QuestionType models.QuestionType
 	}
-	if err := a.db.WithContext(ctx).Table("interview_questions").Select("id, question_type").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
+	if err := a.db.WithContext(ctx).Table("interview_questions").Select("id, question_type").Where("id IN ? AND cycle_id = ?", ids, cycleID).Scan(&rows).Error; err != nil {
 		return err
 	}
 	types := make(map[string]models.QuestionType, len(rows))
@@ -83,7 +86,7 @@ func (a *ApplicationDB) ResolveInterviewAnswerFilters(ctx context.Context, filte
 	for i := range filters {
 		t, ok := types[filters[i].QuestionID]
 		if !ok {
-			return huma.Error422UnprocessableEntity("interview_answer_filters names a question that doesn't exist")
+			return huma.Error422UnprocessableEntity("interview_answer_filters names a question that isn't on this cycle's interview form")
 		}
 		filters[i].Type = t
 	}

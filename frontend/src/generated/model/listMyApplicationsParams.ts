@@ -8,9 +8,13 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 
-export type ListRolesParams = {
+export type ListMyApplicationsParams = {
 /**
- * Optional cycle filter
+ * Only your applications in this cycle
  */
 cycle_id?: string;
+/**
+ * Only your application for this position
+ */
+role_id?: string;
 };

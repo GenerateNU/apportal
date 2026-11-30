@@ -8,13 +8,16 @@ import {
   createApplication,
   getApplication,
   getApplicationSummary,
-  listApplications,
+  listAssignments,
+  listCycleApplications,
+  listMyApplications,
   updateApplication,
 } from '@/generated/applications/applications'
 import type { RequestOptions } from '@/lib/api/orval-mutator'
 import type {
   ApplicationsOutputBody,
-  ListApplicationsParams,
+  ListAssignmentsKind,
+  ListCycleApplicationsParams,
 } from '@/generated/model'
 import type {
   AnswerFilterParam,
@@ -61,11 +64,42 @@ export interface ApplicationListParams {
 // only want the rows unwrap it on the way out, which leaves the cached shape
 // (and so the server prefetch in each page.tsx) identical for both.
 export async function fetchApplicationPage(
-  params?: ApplicationListParams,
+  params: ApplicationListParams = {},
   opts?: RequestOptions
 ): Promise<ApplicationsOutputBody> {
-  return (await listApplications(
-    toListParams(params),
+  const {
+    cycle_id,
+    user_nuid,
+    assigned_to,
+    interviewer_nuid,
+    recording_reviewer_nuid,
+    ...filters
+  } = params
+  if (user_nuid) {
+    return (await listMyApplications(
+      { cycle_id, role_id: filters.role_id },
+      opts
+    )) as ApplicationsOutputBody
+  }
+  if (!cycle_id) throw new Error('Listing applications needs a cycle')
+  const assignment: [ListAssignmentsKind, string] | null = assigned_to
+    ? ['review', assigned_to]
+    : interviewer_nuid
+      ? ['interview', interviewer_nuid]
+      : recording_reviewer_nuid
+        ? ['recording_review', recording_reviewer_nuid]
+        : null
+  const query = toListParams(filters)
+  if (assignment) {
+    return (await listAssignments(
+      cycle_id,
+      { ...query, kind: assignment[0], nuid: assignment[1] },
+      opts
+    )) as ApplicationsOutputBody
+  }
+  return (await listCycleApplications(
+    cycle_id,
+    query,
     opts
   )) as ApplicationsOutputBody
 }
@@ -136,9 +170,15 @@ export function useApplicationSummary(cycleId: string, enabled: boolean) {
 // param stays distinguishable from an explicit false. Everything else passes
 // through untouched.
 function toListParams(
-  params?: ApplicationListParams
-): ListApplicationsParams | undefined {
-  if (!params) return undefined
+  params: Omit<
+    ApplicationListParams,
+    | 'cycle_id'
+    | 'user_nuid'
+    | 'assigned_to'
+    | 'interviewer_nuid'
+    | 'recording_reviewer_nuid'
+  >
+): ListCycleApplicationsParams {
   const { answer_filters, returner, ...rest } = params
   return {
     ...rest,

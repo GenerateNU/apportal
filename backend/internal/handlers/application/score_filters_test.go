@@ -99,6 +99,7 @@ func TestScoreFilterMatchesSectionTotals(t *testing.T) {
 		return names
 	}
 	n := func(v float64) *float64 { return &v }
+	testutil.WantStatus(t, NewApplicationDB(db).ResolveScoreFilters(context.Background(), "", []ScoreFilter{{Min: n(1)}}), http.StatusUnprocessableEntity)
 
 	if got := list(ScoreFilter{SectionIDs: []string{tech}, Min: n(8)}); !slices.Equal(got, []string{"strong"}) {
 		t.Errorf("technical >= 8: got %v, want [strong] (the uncounted question must not add)", got)

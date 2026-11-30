@@ -32,9 +32,7 @@ import type {
   CreatePreferenceListInputBody,
   ErrorModel,
   ListPreferenceListDetails200,
-  ListPreferenceListDetailsParams,
   ListPreferenceLists200,
-  ListPreferenceListsParams,
   PreferenceList,
   PreferenceListCommentDetail,
   PreferenceListDetail,
@@ -91,14 +89,13 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
  * @summary List preference list groups for a cycle
  */
 export const listPreferenceLists = (
-    params?: ListPreferenceListsParams,
+    id: string,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
       
       return customInstance<ListPreferenceLists200>(
-      {url: `/preference-lists`, method: 'GET',
-        params, signal
+      {url: `/cycles/${id}/preference-lists`, method: 'GET', signal
     },
       options);
     }
@@ -106,29 +103,29 @@ export const listPreferenceLists = (
 
 
 
-export const getListPreferenceListsQueryKey = (params?: ListPreferenceListsParams,) => {
+export const getListPreferenceListsQueryKey = (id?: string,) => {
     return [
-    `/preference-lists`, ...(params ? [params]: [])
+    `/cycles/${id}/preference-lists`
     ] as const;
     }
 
     
-export const getListPreferenceListsQueryOptions = <TData = Awaited<ReturnType<typeof listPreferenceLists>>, TError = ErrorModel | ErrorModel | ErrorModel>(params?: ListPreferenceListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListPreferenceListsQueryOptions = <TData = Awaited<ReturnType<typeof listPreferenceLists>>, TError = ErrorModel | ErrorModel | ErrorModel>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListPreferenceListsQueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getListPreferenceListsQueryKey(id);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPreferenceLists>>> = ({ signal }) => listPreferenceLists(params, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPreferenceLists>>> = ({ signal }) => listPreferenceLists(id, requestOptions, signal);
 
       
 
       
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListPreferenceListsQueryResult = NonNullable<Awaited<ReturnType<typeof listPreferenceLists>>>
@@ -136,7 +133,7 @@ export type ListPreferenceListsQueryError = ErrorModel | ErrorModel | ErrorModel
 
 
 export function useListPreferenceLists<TData = Awaited<ReturnType<typeof listPreferenceLists>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- params: undefined |  ListPreferenceListsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>> & Pick<
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPreferenceLists>>,
           TError,
@@ -146,7 +143,7 @@ export function useListPreferenceLists<TData = Awaited<ReturnType<typeof listPre
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPreferenceLists<TData = Awaited<ReturnType<typeof listPreferenceLists>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- params?: ListPreferenceListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>> & Pick<
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPreferenceLists>>,
           TError,
@@ -156,7 +153,7 @@ export function useListPreferenceLists<TData = Awaited<ReturnType<typeof listPre
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPreferenceLists<TData = Awaited<ReturnType<typeof listPreferenceLists>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- params?: ListPreferenceListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -164,11 +161,11 @@ export function useListPreferenceLists<TData = Awaited<ReturnType<typeof listPre
  */
 
 export function useListPreferenceLists<TData = Awaited<ReturnType<typeof listPreferenceLists>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- params?: ListPreferenceListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceLists>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListPreferenceListsQueryOptions(params,options)
+  const queryOptions = getListPreferenceListsQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -184,13 +181,14 @@ export function useListPreferenceLists<TData = Awaited<ReturnType<typeof listPre
  * @summary Create a preference list group for a cycle
  */
 export const createPreferenceList = (
+    id: string,
     createPreferenceListInputBody: NonReadonly<CreatePreferenceListInputBody>,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
       
       return customInstance<PreferenceList>(
-      {url: `/preference-lists`, method: 'POST',
+      {url: `/cycles/${id}/preference-lists`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createPreferenceListInputBody, signal
     },
@@ -200,8 +198,8 @@ export const createPreferenceList = (
 
 
 export const getCreatePreferenceListMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPreferenceList>>, TError,{data: NonReadonly<CreatePreferenceListInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof createPreferenceList>>, TError,{data: NonReadonly<CreatePreferenceListInputBody>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPreferenceList>>, TError,{id: string;data: NonReadonly<CreatePreferenceListInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPreferenceList>>, TError,{id: string;data: NonReadonly<CreatePreferenceListInputBody>}, TContext> => {
 
 const mutationKey = ['createPreferenceList'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -213,10 +211,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPreferenceList>>, {data: NonReadonly<CreatePreferenceListInputBody>}> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPreferenceList>>, {id: string;data: NonReadonly<CreatePreferenceListInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  createPreferenceList(data,requestOptions)
+          return  createPreferenceList(id,data,requestOptions)
         }
 
         
@@ -232,11 +230,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Create a preference list group for a cycle
  */
 export const useCreatePreferenceList = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPreferenceList>>, TError,{data: NonReadonly<CreatePreferenceListInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPreferenceList>>, TError,{id: string;data: NonReadonly<CreatePreferenceListInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createPreferenceList>>,
         TError,
-        {data: NonReadonly<CreatePreferenceListInputBody>},
+        {id: string;data: NonReadonly<CreatePreferenceListInputBody>},
         TContext
       > => {
 
@@ -249,14 +247,13 @@ export const useCreatePreferenceList = <TError = ErrorModel | ErrorModel | Error
  * @summary List every preference list group's full detail for a cycle
  */
 export const listPreferenceListDetails = (
-    params?: ListPreferenceListDetailsParams,
+    id: string,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
       
       return customInstance<ListPreferenceListDetails200>(
-      {url: `/preference-lists/details`, method: 'GET',
-        params, signal
+      {url: `/cycles/${id}/preference-lists/details`, method: 'GET', signal
     },
       options);
     }
@@ -264,29 +261,29 @@ export const listPreferenceListDetails = (
 
 
 
-export const getListPreferenceListDetailsQueryKey = (params?: ListPreferenceListDetailsParams,) => {
+export const getListPreferenceListDetailsQueryKey = (id?: string,) => {
     return [
-    `/preference-lists/details`, ...(params ? [params]: [])
+    `/cycles/${id}/preference-lists/details`
     ] as const;
     }
 
     
-export const getListPreferenceListDetailsQueryOptions = <TData = Awaited<ReturnType<typeof listPreferenceListDetails>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(params?: ListPreferenceListDetailsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getListPreferenceListDetailsQueryOptions = <TData = Awaited<ReturnType<typeof listPreferenceListDetails>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListPreferenceListDetailsQueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getListPreferenceListDetailsQueryKey(id);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPreferenceListDetails>>> = ({ signal }) => listPreferenceListDetails(params, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPreferenceListDetails>>> = ({ signal }) => listPreferenceListDetails(id, requestOptions, signal);
 
       
 
       
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
 export type ListPreferenceListDetailsQueryResult = NonNullable<Awaited<ReturnType<typeof listPreferenceListDetails>>>
@@ -294,7 +291,7 @@ export type ListPreferenceListDetailsQueryError = ErrorModel | ErrorModel | Erro
 
 
 export function useListPreferenceListDetails<TData = Awaited<ReturnType<typeof listPreferenceListDetails>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
- params: undefined |  ListPreferenceListDetailsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>> & Pick<
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPreferenceListDetails>>,
           TError,
@@ -304,7 +301,7 @@ export function useListPreferenceListDetails<TData = Awaited<ReturnType<typeof l
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPreferenceListDetails<TData = Awaited<ReturnType<typeof listPreferenceListDetails>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
- params?: ListPreferenceListDetailsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>> & Pick<
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listPreferenceListDetails>>,
           TError,
@@ -314,7 +311,7 @@ export function useListPreferenceListDetails<TData = Awaited<ReturnType<typeof l
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListPreferenceListDetails<TData = Awaited<ReturnType<typeof listPreferenceListDetails>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
- params?: ListPreferenceListDetailsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -322,11 +319,11 @@ export function useListPreferenceListDetails<TData = Awaited<ReturnType<typeof l
  */
 
 export function useListPreferenceListDetails<TData = Awaited<ReturnType<typeof listPreferenceListDetails>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
- params?: ListPreferenceListDetailsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPreferenceListDetails>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListPreferenceListDetailsQueryOptions(params,options)
+  const queryOptions = getListPreferenceListDetailsQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

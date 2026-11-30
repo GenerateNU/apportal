@@ -40,8 +40,6 @@ import { Fact, Facts } from '@/components/ui/facts'
 import { useDraftRealtime } from '@/lib/realtime/useDraftRealtime'
 import { LiveIndicator } from '@/components/LiveIndicator'
 
-const CRUMBS = myWorkCrumbs('draft')
-
 type RoleBoard = { roleId: string; board?: DraftBoard }
 
 const isOpen = (b?: DraftBoard): b is DraftBoard =>
@@ -91,7 +89,7 @@ export function MyDraftClient() {
     <div className={PAGE_SHELL}>
       <div className="flex flex-col gap-3">
         <PageHeader
-          back={<Breadcrumbs items={CRUMBS} />}
+          back={<Breadcrumbs items={myWorkCrumbs(cycleId, 'draft')} />}
           title={
             <span className="inline-flex items-center gap-3">
               Draft

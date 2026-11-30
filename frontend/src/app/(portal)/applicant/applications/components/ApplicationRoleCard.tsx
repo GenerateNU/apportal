@@ -41,11 +41,11 @@ export function ApplicationRoleCard({
   // NewApplicationForm), which is the only trustworthy clock.
   const handleClick = () => {
     if (isDraft) {
-      router.push(`/applicant/applications/new?cycle=${cycle.id}&role=${role}`)
+      router.push(`/apply/${cycle.id}/${role}`)
     } else if (application) {
       router.push(`/applicant/applications/${application.id}`)
     } else {
-      router.push(`/applicant/applications/new?cycle=${cycle.id}&role=${role}`)
+      router.push(`/apply/${cycle.id}/${role}`)
     }
   }
 

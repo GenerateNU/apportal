@@ -22,6 +22,14 @@ func Route(api huma.API, db *gorm.DB) {
 	}, s.list)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "list-cycle-roles",
+		Method:      http.MethodGet,
+		Path:        "/cycles/{id}/roles",
+		Summary:     "List a cycle's positions",
+		Tags:        []string{"Roles"},
+	}, s.listCycle)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "get-role",
 		Method:      http.MethodGet,
 		Path:        "/roles/{id}",
@@ -33,7 +41,7 @@ func Route(api huma.API, db *gorm.DB) {
 	huma.Register(api, huma.Operation{
 		OperationID:   "create-role",
 		Method:        http.MethodPost,
-		Path:          "/roles",
+		Path:          "/cycles/{id}/roles",
 		Summary:       "Create a role in a cycle",
 		Description:   "Chief only. Names are unique within a cycle.",
 		Tags:          []string{"Roles"},

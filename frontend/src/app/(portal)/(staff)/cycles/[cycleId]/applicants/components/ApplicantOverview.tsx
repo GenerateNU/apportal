@@ -122,9 +122,9 @@ export function ApplicantOverview({
   const { data: comments = [] } = useInterviewComments(applicationId)
   const { data: me } = useCurrentUser()
   const { data: myReviewQueue = [] } = useApplications(
-    { assigned_to: me?.nuid ?? '' },
+    { assigned_to: me?.nuid ?? '', cycle_id: cycleId },
     undefined,
-    { enabled: !!me?.nuid }
+    { enabled: !!me?.nuid && !!cycleId }
   )
   const isChief = useIsChief()
   const canOpenInterview =

@@ -78,18 +78,18 @@ func (s *preferenceListService) reviewableCycle(ctx context.Context, cycleID str
 }
 
 func (s *preferenceListService) create(ctx context.Context, in *CreatePreferenceListInput) (*PreferenceListOutput, error) {
-	if in.Body.CycleID == "" || strings.TrimSpace(in.Body.Name) == "" {
+	if in.ID == "" || strings.TrimSpace(in.Body.Name) == "" {
 		return nil, huma.Error422UnprocessableEntity("cycle_id and name are required")
 	}
-	cycle, err := s.reviewableCycle(ctx, in.Body.CycleID)
+	cycle, err := s.reviewableCycle(ctx, in.ID)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkGroupNotLocked(ctx, in.Body.CycleID); err != nil {
+	if err := s.checkGroupNotLocked(ctx, in.ID); err != nil {
 		return nil, err
 	}
 	list, err := s.preferenceListDB.CreatePreferenceList(ctx, PreferenceListCreate{
-		CycleID:   in.Body.CycleID,
+		CycleID:   in.ID,
 		Name:      strings.TrimSpace(in.Body.Name),
 		CreatedBy: utils.CurrentActor(ctx).NUID,
 		Join:      !cycle.Allows(access.ManageCycle),
@@ -101,13 +101,13 @@ func (s *preferenceListService) create(ctx context.Context, in *CreatePreference
 }
 
 func (s *preferenceListService) list(ctx context.Context, in *ListPreferenceListsInput) (*PreferenceListsOutput, error) {
-	cycle, err := s.reviewableCycle(ctx, in.CycleID)
+	cycle, err := s.reviewableCycle(ctx, in.ID)
 	if err != nil {
 		return nil, err
 	}
 	actor := utils.CurrentActor(ctx)
 	includeAll := cycle.Allows(access.ManageCycle)
-	items, err := s.preferenceListDB.ListPreferenceLists(ctx, in.CycleID, actor.NUID, includeAll)
+	items, err := s.preferenceListDB.ListPreferenceLists(ctx, in.ID, actor.NUID, includeAll)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
@@ -115,11 +115,11 @@ func (s *preferenceListService) list(ctx context.Context, in *ListPreferenceList
 }
 
 func (s *preferenceListService) listDetails(ctx context.Context, in *ListPreferenceListsInput) (*PreferenceListDetailsOutput, error) {
-	cycle, err := s.reviewableCycle(ctx, in.CycleID)
+	cycle, err := s.reviewableCycle(ctx, in.ID)
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.preferenceListDB.ListPreferenceListDetails(ctx, in.CycleID)
+	items, err := s.preferenceListDB.ListPreferenceListDetails(ctx, in.ID)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}

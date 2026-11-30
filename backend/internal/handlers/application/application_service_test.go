@@ -45,10 +45,9 @@ func TestApplicationCreateValidatesRole(t *testing.T) {
 func TestApplicationListAuthorization(t *testing.T) {
 	// Every path needs a caller; past that, listing someone else's
 	// applications is checked against the database.
-	for _, nuid := range []string{"", "a1"} {
-		_, err := (&applicationService{}).list(context.Background(), &ListApplicationsInput{UserNUID: nuid})
-		testutil.WantStatus(t, err, http.StatusUnauthorized)
-	}
+	s := &applicationService{}
+	_, err := s.listMine(context.Background(), &ListMyApplicationsInput{})
+	testutil.WantStatus(t, err, http.StatusUnauthorized)
 }
 
 func TestApplicationGetRequiresActor(t *testing.T) {

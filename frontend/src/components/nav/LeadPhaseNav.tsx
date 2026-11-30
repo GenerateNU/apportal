@@ -13,16 +13,20 @@ import {
 import { cn } from '@/lib/utils'
 import { isNavItemActive } from './NavItem'
 import { CycleSwitcher } from './CycleSwitcher'
-import { cycleHref } from '@/lib/cycle-paths'
+import { cycleHref, toCycleTemplate } from '@/lib/cycle-paths'
 
-const MY_WORK = '/my-work'
+const MY_WORK = '/cycle/my-work'
 
 const ALSO: Record<MyWorkPhase['id'], string[]> = {
-  reviews: ['/my-reviews'],
-  interviews: ['/my-interviews', '/cycle/interview-script'],
+  reviews: ['/my-reviews', '/cycle/my-reviews'],
+  interviews: [
+    '/my-interviews',
+    '/cycle/my-interviews',
+    '/cycle/interview-script',
+  ],
   interviewReviews: [],
   preference: ['/cycle/teams'],
-  draft: ['/my-work/draft', '/cycle/draft'],
+  draft: ['/cycle/my-work/draft', '/cycle/draft'],
   feedback: ['/cycle/feedback'],
 }
 
@@ -34,7 +38,7 @@ export function LeadPhaseNav({ collapsed }: { collapsed?: boolean }) {
   const current = currentPhase(phases)
 
   function isActive(phase: MyWorkPhase) {
-    if (pathname === MY_WORK) {
+    if (toCycleTemplate(pathname) === MY_WORK) {
       return requested ? requested === phase.id : current?.id === phase.id
     }
     return ALSO[phase.id].some((h) => isNavItemActive(pathname, h))
@@ -72,7 +76,9 @@ export function LeadPhaseNav({ collapsed }: { collapsed?: boolean }) {
               label={locked ? (p.locked_reason ?? p.label) : p.label}
             >
               <Link
-                href={locked ? '#' : `${MY_WORK}?phase=${p.id}`}
+                href={
+                  locked ? '#' : cycleHref(cycleId, `${MY_WORK}?phase=${p.id}`)
+                }
                 aria-disabled={locked}
                 className={cn(
                   'flex size-9 items-center justify-center text-xs font-bold',
@@ -162,7 +168,10 @@ export function LeadPhaseNav({ collapsed }: { collapsed?: boolean }) {
                     <span className="block cursor-not-allowed">{row}</span>
                   </Tooltip>
                 ) : (
-                  <Link href={`${MY_WORK}?phase=${p.id}`} className="block">
+                  <Link
+                    href={cycleHref(cycleId, `${MY_WORK}?phase=${p.id}`)}
+                    className="block"
+                  >
                     {row}
                   </Link>
                 )}

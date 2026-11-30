@@ -1,5 +1,6 @@
 'use client'
 
+import { myWorkHref } from '@/app/(portal)/(staff)/my-work/crumbs'
 import { scoreOutOf } from '@/lib/scores'
 import { useIsChief } from '@/lib/queries/cycle-staff'
 import { useCallback, useMemo, useState } from 'react'
@@ -143,12 +144,13 @@ export function InterviewConductClient({
   const asRecordingReviewer = canReview && !isInterviewer
   const { data: assignedApplications = [] } = useApplications(
     asRecordingReviewer
-      ? { recording_reviewer_nuid: currentUser?.nuid ?? '' }
-      : { interviewer_nuid: currentUser?.nuid ?? '' },
+      ? { recording_reviewer_nuid: currentUser?.nuid ?? '', cycle_id: cycleId }
+      : { interviewer_nuid: currentUser?.nuid ?? '', cycle_id: cycleId },
     undefined,
     {
       enabled:
         !!currentUser?.nuid &&
+        !!cycleId &&
         !interviewLoading &&
         (!interview || recordingFetched),
     }
@@ -245,12 +247,12 @@ export function InterviewConductClient({
 
   const crumbs =
     !isChief && isInterviewer
-      ? [{ label: 'Interviews', href: '/my-work?phase=interviews' }]
+      ? [{ label: 'Interviews', href: myWorkHref(cycleId, 'interviews') }]
       : !isChief && canReview
         ? [
             {
               label: 'Interview reviews',
-              href: '/my-work?phase=interviewReviews',
+              href: myWorkHref(cycleId, 'interviewReviews'),
             },
           ]
         : [backLink]
@@ -269,7 +271,7 @@ export function InterviewConductClient({
       <div className={cn('flex w-full flex-col gap-8 pb-12', PAGE_X, PAGE_TOP)}>
         <Breadcrumbs
           items={[
-            { label: 'Interviews', href: '/my-work?phase=interviews' },
+            { label: 'Interviews', href: myWorkHref(cycleId, 'interviews') },
             { label: 'Not assigned' },
           ]}
         />

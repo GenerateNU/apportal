@@ -297,7 +297,13 @@ function Crumbs({ name }: { name?: string }) {
               { label: 'Decision feedback', href: toCycle('/cycle/feedback') },
               current,
             ]
-          : [{ label: 'Feedback', href: '/my-work?phase=feedback' }, current]
+          : [
+              {
+                label: 'Feedback',
+                href: toCycle('/cycle/my-work?phase=feedback'),
+              },
+              current,
+            ]
       }
     />
   )

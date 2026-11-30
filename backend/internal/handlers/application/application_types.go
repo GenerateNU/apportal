@@ -42,42 +42,37 @@ type ApplicationIDInput struct {
 	ID string `path:"id"`
 }
 
-type ListApplicationsInput struct {
-	CycleID    string `query:"cycle_id"`
-	UserNUID   string `query:"user_nuid"`
-	AssignedTo string `query:"assigned_to" doc:"Limit to applications this lead is assigned to review"`
-	// InterviewerNUID is the interview-side counterpart of AssignedTo: the
-	// reviewer's own "interviews assigned to me" queue.
-	InterviewerNUID string `query:"interviewer_nuid" doc:"Limit to applications this reviewer is assigned to interview"`
-	// RecordingReviewerNUID is the recording-review counterpart of
-	// InterviewerNUID: the lead's own "interviews assigned to me to review" queue.
-	RecordingReviewerNUID string `query:"recording_reviewer_nuid" doc:"Limit to applications this lead is assigned to review the interview recording of"`
-	RoleID                string `query:"role_id"`
-	// RoleIDs is the any-of counterpart of RoleID, for the filter menu's
-	// multi-select. Comma-separated for the same reason as RatingFilters.
-	RoleIDs string `query:"role_ids" doc:"Comma-separated list of applicant role IDs; an application matches any of them"`
-	Stage   string `query:"stage"`
-	// Stages is the any-of counterpart of Stage, for the filter menu's
-	// multi-select. Comma-separated for the same reason as RatingFilters.
-	Stages string `query:"stages" doc:"Comma-separated list of stages, e.g. \"accepted,rejected\"; an application matches any of them"`
-	// AnswerFilters is a JSON-encoded []AnswerFilterInput rather than a
-	// structured param because huma can only bind primitives from a query
-	// string — a []AnswerFilterInput field silently binds nothing (or panics,
-	// depending on how the client serializes it).
+type ApplicationListQuery struct {
+	RoleID        string `query:"role_id"`
+	RoleIDs       string `query:"role_ids" doc:"Comma-separated list of applicant role IDs; an application matches any of them"`
+	Stage         string `query:"stage"`
+	Stages        string `query:"stages" doc:"Comma-separated list of stages, e.g. \"accepted,rejected\"; an application matches any of them"`
 	AnswerFilters string `query:"answer_filters" doc:"JSON array of answer filters, e.g. [{\"question_id\":\"…\",\"question_type\":\"checkbox\",\"values\":[\"Yes\"]}]. Use question_ids for a question authored once per applicant role. Values may be a string or an array of strings; a filter matches any of them, and separate filters are AND'd."`
-	// RatingFilters is a comma-separated list of interview ratings to filter by,
-	// e.g. "must_hire,great". Applications match if their interview has any of
-	// these ratings.
-	RatingFilters          string `query:"rating_filters" doc:"Comma-separated list of interview ratings, e.g. \"must_hire,great\""`
+	RatingFilters string `query:"rating_filters" doc:"Comma-separated list of interview ratings, e.g. \"must_hire,great\""`
+	Returner      string `query:"returner" doc:"\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both" enum:"true,false"`
+	TagIDs        string `query:"tag_ids" doc:"Comma-separated cycle tag ids; an application matches any of them"`
+	Search        string `query:"search" doc:"Case-insensitive substring match on the applicant's name, NUID, or email"`
+	Limit         int    `query:"limit" doc:"Max results per page; omit (or 0) to return every match" minimum:"0" maximum:"200"`
+	Cursor        string `query:"cursor" doc:"next_cursor from the previous page; omit for the first page"`
+}
+
+type ListCycleApplicationsInput struct {
+	ID string `path:"id" doc:"Cycle ID"`
+	ApplicationListQuery
 	InterviewAnswerFilters string `query:"interview_answer_filters" doc:"JSON array of interview form answer filters, e.g. [{\"question_id\":\"…\",\"values\":[\"Backend\"]}] or [{\"question_id\":\"…\",\"min\":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd."`
 	ScoreFilters           string `query:"score_filters" doc:"JSON array of interview score filters, e.g. [{\"section_ids\":[\"…\"],\"min\":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form), or averages them with \"average\":true; min and max may be decimals; separate filters are AND'd."`
-	// Returner is a string rather than a bool so an omitted param stays
-	// distinguishable from an explicit "false" (show only first-timers).
-	Returner string `query:"returner" doc:"\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both" enum:"true,false"`
-	TagIDs   string `query:"tag_ids" doc:"Comma-separated cycle tag ids; an application matches any of them"`
-	Search   string `query:"search" doc:"Case-insensitive substring match on the applicant's name, NUID, or email"`
-	Limit    int    `query:"limit" doc:"Max results per page; omit (or 0) to return every match" minimum:"0" maximum:"200"`
-	Cursor   string `query:"cursor" doc:"next_cursor from the previous page; omit for the first page"`
+}
+
+type ListAssignmentsInput struct {
+	ID   string `path:"id" doc:"Cycle ID"`
+	Kind string `query:"kind" required:"true" enum:"review,interview,recording_review" doc:"Which assignments: written reviews, interviews, or interview recording reviews"`
+	NUID string `query:"nuid" doc:"Whose assignments; omit for your own. Another person's needs a chief or admin on this cycle"`
+	ApplicationListQuery
+}
+
+type ListMyApplicationsInput struct {
+	CycleID string `query:"cycle_id" doc:"Only your applications in this cycle"`
+	RoleID  string `query:"role_id" doc:"Only your application for this position"`
 }
 
 type UpdateApplicationInput struct {

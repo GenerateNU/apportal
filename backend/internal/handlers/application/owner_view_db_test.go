@@ -52,7 +52,7 @@ func TestApplicantsDontSeeHiddenState(t *testing.T) {
 	if got.Body.Stage != models.StageSubmitted || len(got.Body.TagIDs) != 0 {
 		t.Fatalf("while the cycle runs the applicant only sees submitted and no tags: %s %v", got.Body.Stage, got.Body.TagIDs)
 	}
-	list, err := s.list(me, &ListApplicationsInput{UserNUID: owner})
+	list, err := s.listMine(me, &ListMyApplicationsInput{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,17 +60,34 @@ func TestApplicantsDontSeeHiddenState(t *testing.T) {
 		len(list.Body.Applications[0].TagIDs) != 0 || len(list.Body.StageCounts) != 0 {
 		t.Fatalf("own list hides the outcome, tags and counts: %+v", list.Body)
 	}
-	for name, in := range map[string]*ListApplicationsInput{
-		"rating":      {UserNUID: owner, RatingFilters: "must_hire"},
-		"stage":       {UserNUID: owner, Stage: "rejected"},
-		"assigned_to": {UserNUID: owner, AssignedTo: assigned},
-		"tags":        {UserNUID: owner, TagIDs: tag},
-	} {
-		_, err := s.list(me, in)
-		if err == nil {
-			t.Fatalf("filtering your own list by %s answers a hidden question", name)
+	_, err = s.listCycle(me, &ListCycleApplicationsInput{ID: cycle})
+	testutil.WantStatus(t, err, http.StatusNotFound)
+
+	queue := func(viewer, of string) ([]string, error) {
+		out, err := s.listAssignments(testutil.WithActor(as(viewer)), &ListAssignmentsInput{ID: cycle, Kind: "review", NUID: of})
+		if err != nil {
+			return nil, err
 		}
-		testutil.WantStatus(t, err, http.StatusUnprocessableEntity)
+		ids := []string{}
+		for _, a := range out.Body.Applications {
+			ids = append(ids, a.ID)
+		}
+		return ids, nil
+	}
+	if ids, err := queue(assigned, ""); err != nil || len(ids) != 1 || ids[0] != app {
+		t.Fatalf("a lead sees their own review queue: %v %v", ids, err)
+	}
+	if ids, err := queue(lead, ""); err != nil || len(ids) != 0 {
+		t.Fatalf("an unassigned lead's queue is empty: %v %v", ids, err)
+	}
+	_, err = queue(lead, assigned)
+	testutil.WantStatus(t, err, http.StatusForbidden)
+	if ids, err := queue(chief, assigned); err != nil || len(ids) != 1 {
+		t.Fatalf("a chief can view another lead's queue: %v %v", ids, err)
+	}
+	staffList, err := s.listCycle(testutil.WithActor(as(lead)), &ListCycleApplicationsInput{ID: cycle})
+	if err != nil || len(staffList.Body.Applications) != 1 || staffList.Body.Applications[0].Stage != models.StageRejected {
+		t.Fatalf("staff list the cycle with the real stage: %v %+v", err, staffList)
 	}
 
 	staff, err := s.get(testutil.WithActor(as(chief)), &ApplicationIDInput{ID: app})

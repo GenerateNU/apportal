@@ -7,23 +7,18 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
-import type { ListApplicationsReturner } from './listApplicationsReturner';
+import type { ListAssignmentsKind } from './listAssignmentsKind';
+import type { ListAssignmentsReturner } from './listAssignmentsReturner';
 
-export type ListApplicationsParams = {
-cycle_id?: string;
-user_nuid?: string;
+export type ListAssignmentsParams = {
 /**
- * Limit to applications this lead is assigned to review
+ * Which assignments: written reviews, interviews, or interview recording reviews
  */
-assigned_to?: string;
+kind: ListAssignmentsKind;
 /**
- * Limit to applications this reviewer is assigned to interview
+ * Whose assignments; omit for your own. Another person's needs a chief or admin on this cycle
  */
-interviewer_nuid?: string;
-/**
- * Limit to applications this lead is assigned to review the interview recording of
- */
-recording_reviewer_nuid?: string;
+nuid?: string;
 role_id?: string;
 /**
  * Comma-separated list of applicant role IDs; an application matches any of them
@@ -43,17 +38,9 @@ answer_filters?: string;
  */
 rating_filters?: string;
 /**
- * JSON array of interview form answer filters, e.g. [{"question_id":"…","values":["Backend"]}] or [{"question_id":"…","min":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd.
- */
-interview_answer_filters?: string;
-/**
- * JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form), or averages them with "average":true; min and max may be decimals; separate filters are AND'd.
- */
-score_filters?: string;
-/**
  * "true" for applicants who worked on a Generate project before, "false" for first-timers; omit for both
  */
-returner?: ListApplicationsReturner;
+returner?: ListAssignmentsReturner;
 /**
  * Comma-separated cycle tag ids; an application matches any of them
  */

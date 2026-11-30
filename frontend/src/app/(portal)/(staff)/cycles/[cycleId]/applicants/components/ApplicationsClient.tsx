@@ -191,7 +191,9 @@ export function ApplicationsClient({
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useInfiniteApplications(listParams)
+  } = useInfiniteApplications(listParams, undefined, {
+    enabled: !!listParams,
+  })
 
   // One request per loaded page rather than one per row.
   const answerQueries = useAnswersByApplicationIdBatches(applicationIdPages)

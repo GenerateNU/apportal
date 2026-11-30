@@ -11,6 +11,5 @@ A write the workflow flags as an override or destructive answers 409 with an err
 export interface CreatePreferenceListInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  cycle_id: string;
   name: string;
 }

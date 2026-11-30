@@ -113,7 +113,7 @@ export function LeadPreferenceListClient({
     const missing = error instanceof APIError && error.status === 404
     return (
       <div className={PAGE_SHELL}>
-        <Breadcrumbs items={myWorkCrumbs('preference', 'Group')} />
+        <Breadcrumbs items={myWorkCrumbs(cycleId, 'preference', 'Group')} />
         <EmptyState
           title={missing ? 'Preference list not found' : 'Something went wrong'}
           description={
@@ -175,7 +175,9 @@ export function LeadPreferenceListClient({
         <PageHeader
           back={
             embedded ? undefined : (
-              <Breadcrumbs items={myWorkCrumbs('preference', list.name)} />
+              <Breadcrumbs
+                items={myWorkCrumbs(cycleId, 'preference', list.name)}
+              />
             )
           }
           title="Preference list"

@@ -25,6 +25,7 @@ describe('createRoleWithDraft', () => {
 
     const result = await createRoleWithDraft({ cycle_id: 'c1', name: 'Web' })
 
+    expect(createRole).toHaveBeenCalledWith('c1', { name: 'Web' }, undefined)
     expect(getApplicationTemplate).toHaveBeenCalledWith(
       'c1',
       { role_id: 'r1' },
