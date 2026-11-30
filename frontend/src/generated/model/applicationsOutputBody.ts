@@ -8,12 +8,15 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 import type { ApplicationsOutputBodyApplications } from './applicationsOutputBodyApplications';
+import type { ApplicationsOutputBodyColumns } from './applicationsOutputBodyColumns';
 import type { ApplicationsOutputBodyStageCounts } from './applicationsOutputBodyStageCounts';
 
 export interface ApplicationsOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   applications: ApplicationsOutputBodyApplications;
+  /** Requested columns per application id */
+  columns?: ApplicationsOutputBodyColumns;
   next_cursor?: string;
   stage_counts: ApplicationsOutputBodyStageCounts;
   total: number;

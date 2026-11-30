@@ -24,8 +24,9 @@ type ApplicationsOutput struct {
 		Total int `json:"total"`
 		// StageCounts is the same match broken down by stage, ignoring any
 		// stage filter, so each tab can show a live count.
-		StageCounts map[string]int `json:"stage_counts"`
-		NextCursor  string         `json:"next_cursor,omitempty"`
+		StageCounts map[string]int            `json:"stage_counts"`
+		NextCursor  string                    `json:"next_cursor,omitempty"`
+		Columns     map[string]map[string]any `json:"columns,omitempty" doc:"Requested columns per application id"`
 	}
 }
 
@@ -60,6 +61,8 @@ type ListCycleApplicationsInput struct {
 	ID string `path:"id" doc:"Cycle ID"`
 	ApplicationListQuery
 	InterviewAnswerFilters string `query:"interview_answer_filters" doc:"JSON array of interview form answer filters, e.g. [{\"question_id\":\"…\",\"values\":[\"Backend\"]}] or [{\"question_id\":\"…\",\"min\":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd."`
+	Columns                string `query:"columns" doc:"Comma-separated extra values to return per row in columns: rating, teams_count, score_avg:<section id|total>, score_total:<section id|total>, interview_answer:<question id>, answer:<question id>, team_rank:<preference list id>"`
+	Sort                   string `query:"sort" doc:"A column, name, or submitted_at, then :asc or :desc (default desc), e.g. score_avg:total:desc. Applicants without a value sort last."`
 	ScoreFilters           string `query:"score_filters" doc:"JSON array of interview score filters, e.g. [{\"section_ids\":[\"…\"],\"min\":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form), or averages them with \"average\":true; min and max may be decimals; separate filters are AND'd."`
 }
 
@@ -132,6 +135,7 @@ type ApplicationFilter struct {
 	InterviewRatings      []models.InterviewRating
 	ScoreFilters          []ScoreFilter
 	InterviewAnswers      []InterviewAnswerFilter
+	Sort                  *ListSort
 	// Returner is a pointer so "first-timers only" differs from "no filter".
 	Returner *bool
 	// TagIDs keeps applications carrying any of these tags. Must be UUIDs.

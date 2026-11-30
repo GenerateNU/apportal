@@ -77,7 +77,15 @@ func (a *ApplicationDB) ListApplicationsPage(ctx context.Context, f ApplicationF
 	if f.Limit != nil && len(page.Items) > *f.Limit {
 		page.Items = page.Items[:*f.Limit]
 		last := page.Items[len(page.Items)-1]
-		page.NextCursor = utils.Cursor{At: last.SubmittedAt, ID: last.ID}.Encode()
+		if f.Sort != nil {
+			offset := *f.Limit
+			if f.After != nil {
+				offset += f.After.Rank
+			}
+			page.NextCursor = utils.Cursor{Rank: offset, ID: last.ID}.Encode()
+		} else {
+			page.NextCursor = utils.Cursor{At: last.SubmittedAt, ID: last.ID}.Encode()
+		}
 	}
 	if !withCounts {
 		return page, nil
@@ -102,10 +110,27 @@ func (a *ApplicationDB) ListApplicationsPage(ctx context.Context, f ApplicationF
 	return page, err
 }
 
+const listedColumns = "a.id, a.cycle_id, a.user_nuid, a.role_id, a.stage, a.availability, a.resume_url, a.submitted_at, a.updated_at, a.tag_ids, u.full_name, u.email, u.returner"
+
 func listApplicationsQuery(db *gorm.DB, f ApplicationFilter) *gorm.DB {
+	if f.Sort != nil {
+		dir := "ASC"
+		if f.Sort.Desc {
+			dir = "DESC"
+		}
+		q := applicationsFrom(db, f, applicationFilterAll).
+			Select("DISTINCT "+listedColumns+", (?) AS sort_key", sortExpr(db, f.Sort.Column)).
+			Order("sort_key " + dir + " NULLS LAST").Order("a.id DESC")
+		if f.Limit == nil {
+			return q
+		}
+		if f.After != nil {
+			q = q.Offset(f.After.Rank)
+		}
+		return q.Limit(*f.Limit + 1)
+	}
 	q := applicationsFrom(db, f, applicationFilterAll).
-		Distinct("a.id", "a.cycle_id", "a.user_nuid", "a.role_id", "a.stage", "a.availability",
-			"a.resume_url", "a.submitted_at", "a.updated_at", "a.tag_ids", "u.full_name", "u.email", "u.returner").
+		Select("DISTINCT " + listedColumns).
 		Order("a.submitted_at DESC NULLS LAST").Order("a.id DESC")
 	if f.Limit == nil {
 		return q

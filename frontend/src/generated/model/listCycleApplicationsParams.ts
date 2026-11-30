@@ -55,6 +55,14 @@ cursor?: string;
  */
 interview_answer_filters?: string;
 /**
+ * Comma-separated extra values to return per row in columns: rating, teams_count, score_avg:<section id|total>, score_total:<section id|total>, interview_answer:<question id>, answer:<question id>, team_rank:<preference list id>
+ */
+columns?: string;
+/**
+ * A column, name, or submitted_at, then :asc or :desc (default desc), e.g. score_avg:total:desc. Applicants without a value sort last.
+ */
+sort?: string;
+/**
  * JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form), or averages them with "average":true; min and max may be decimals; separate filters are AND'd.
  */
 score_filters?: string;

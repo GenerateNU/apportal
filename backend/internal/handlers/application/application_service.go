@@ -104,7 +104,35 @@ func (s *applicationService) listCycle(ctx context.Context, in *ListCycleApplica
 	if err := s.applicationDB.ResolveScoreFilters(ctx, in.ID, filter.ScoreFilters); err != nil {
 		return nil, utils.StoreErr(err)
 	}
-	return s.listPage(ctx, filter, false)
+	columns, err := parseColumns(in.Columns)
+	if err != nil {
+		return nil, err
+	}
+	if filter.Sort, err = parseSort(in.Sort); err != nil {
+		return nil, err
+	}
+	resolve := make([]*ListColumn, 0, len(columns)+1)
+	for i := range columns {
+		resolve = append(resolve, &columns[i])
+	}
+	if filter.Sort != nil {
+		resolve = append(resolve, &filter.Sort.Column)
+	}
+	if err := s.applicationDB.ResolveColumns(ctx, in.ID, resolve); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	out, err := s.listPage(ctx, filter, false)
+	if err != nil || len(columns) == 0 {
+		return out, err
+	}
+	ids := make([]string, len(out.Body.Applications))
+	for i, a := range out.Body.Applications {
+		ids[i] = a.ID
+	}
+	if out.Body.Columns, err = s.applicationDB.ColumnValues(ctx, ids, columns); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return out, nil
 }
 
 func (s *applicationService) listAssignments(ctx context.Context, in *ListAssignmentsInput) (*ApplicationsOutput, error) {
