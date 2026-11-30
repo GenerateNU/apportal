@@ -20,36 +20,36 @@ export function FileAnswerLink({
   fileName?: string | null
   className?: string
 }) {
-  const { data, isLoading } = useAnswerFileUrl(applicationId, questionId, true)
+  const { data, isError } = useAnswerFileUrl(applicationId, questionId, true)
+  const label = (
+    <>
+      <FileText className="size-4 shrink-0" />
+      <span className="truncate">{fileName ?? 'View file'}</span>
+    </>
+  )
+  const classes = cn(
+    'text-text-muted inline-flex items-center gap-1 truncate text-sm',
+    className
+  )
 
-  if (isLoading) {
+  if (!data?.url) {
     return (
-      <span
-        className={cn(
-          'text-text-muted inline-flex items-center gap-1 text-sm',
-          className
-        )}
-      >
-        <Loader2 className="size-4 shrink-0 animate-spin" />
+      <span className={classes} title={fileName ?? undefined}>
+        {label}
+        {!isError && <Loader2 className="size-3.5 shrink-0 animate-spin" />}
       </span>
     )
   }
-
-  if (!data?.url) return null
 
   return (
     <a
       href={data.url}
       target="_blank"
       rel="noopener noreferrer"
-      className={cn(
-        'text-text-muted hover:text-text-default inline-flex items-center gap-1 truncate text-sm transition-colors',
-        className
-      )}
+      className={cn(classes, 'hover:text-text-default transition-colors')}
       title={fileName ?? undefined}
     >
-      <FileText className="size-4 shrink-0" />
-      <span className="truncate">{fileName ?? 'View file'}</span>
+      {label}
     </a>
   )
 }

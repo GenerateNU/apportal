@@ -60,6 +60,8 @@ function UrlOrFileAnswer({
   invalid: boolean
 }) {
   const [uploading, setUploading] = useState(false)
+  const [createdId, setCreatedId] = useState<string>()
+  const appId = applicationId ?? createdId
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const requestUploadUrl = useRequestUploadUrl()
@@ -79,6 +81,7 @@ function UrlOrFileAnswer({
     try {
       const id = applicationId ?? (await ensureApplicationId?.())
       if (!id) throw new Error('no application')
+      setCreatedId(id)
       const { path, upload_url } = await requestUploadUrl.mutateAsync({
         applicationId: id,
         questionId,
@@ -93,11 +96,11 @@ function UrlOrFileAnswer({
     }
   }
 
-  if (value.filePath && applicationId) {
+  if (value.filePath && appId) {
     return (
       <div className="flex min-w-0 items-center gap-3">
         <FileAnswerLink
-          applicationId={applicationId}
+          applicationId={appId}
           questionId={questionId}
           fileName={value.fileName}
         />
