@@ -411,7 +411,7 @@ export default function Sidebar({
         ))}
       </nav>
 
-      {!collapsed && <HelpContact variant="card" className="mx-4 mb-3" />}
+      {!collapsed && <HelpContact className="mx-4 mb-3" />}
       {/* User */}
       {fullName && <SidebarUser fullName={fullName} collapsed={collapsed} />}
     </aside>
