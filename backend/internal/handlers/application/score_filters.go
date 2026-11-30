@@ -16,14 +16,16 @@ const maxScoreFilters = 20
 
 type ScoreFilterInput struct {
 	SectionIDs []string `json:"section_ids,omitempty"`
-	Min        *int     `json:"min,omitempty"`
-	Max        *int     `json:"max,omitempty"`
+	Min        *float64 `json:"min,omitempty"`
+	Max        *float64 `json:"max,omitempty"`
+	Average    bool     `json:"average,omitempty"`
 }
 
 type ScoreFilter struct {
 	SectionIDs  []string
 	QuestionIDs []string
-	Min, Max    *int
+	Min, Max    *float64
+	Average     bool
 }
 
 func parseScoreFilters(raw string) ([]ScoreFilter, error) {
@@ -49,7 +51,7 @@ func parseScoreFilters(raw string) ([]ScoreFilter, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ScoreFilter{SectionIDs: ids, Min: f.Min, Max: f.Max})
+		out = append(out, ScoreFilter{SectionIDs: ids, Min: f.Min, Max: f.Max, Average: f.Average})
 	}
 	return out, nil
 }
@@ -86,7 +88,11 @@ func applyScoreFilter(db, q *gorm.DB, f ScoreFilter) *gorm.DB {
 	if len(f.QuestionIDs) == 0 {
 		return q.Where("false")
 	}
-	total := db.Table("interviews i").Select("SUM(ans.score)").
+	measure := "SUM(ans.score)"
+	if f.Average {
+		measure = "AVG(ans.score)"
+	}
+	total := db.Table("interviews i").Select(measure).
 		Joins("JOIN interview_answers ans ON ans.interview_id = i.id AND ans.question_id IN ?", f.QuestionIDs).
 		Where("i.application_id = a.id")
 	if f.Min != nil {

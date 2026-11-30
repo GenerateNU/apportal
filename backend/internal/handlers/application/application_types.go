@@ -70,7 +70,7 @@ type ListApplicationsInput struct {
 	// these ratings.
 	RatingFilters          string `query:"rating_filters" doc:"Comma-separated list of interview ratings, e.g. \"must_hire,great\""`
 	InterviewAnswerFilters string `query:"interview_answer_filters" doc:"JSON array of interview form answer filters, e.g. [{\"question_id\":\"…\",\"values\":[\"Backend\"]}] or [{\"question_id\":\"…\",\"min\":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd."`
-	ScoreFilters           string `query:"score_filters" doc:"JSON array of interview score filters, e.g. [{\"section_ids\":[\"…\"],\"min\":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form); separate filters are AND'd."`
+	ScoreFilters           string `query:"score_filters" doc:"JSON array of interview score filters, e.g. [{\"section_ids\":[\"…\"],\"min\":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form), or averages them with \"average\":true; min and max may be decimals; separate filters are AND'd."`
 	// Returner is a string rather than a bool so an omitted param stays
 	// distinguishable from an explicit "false" (show only first-timers).
 	Returner string `query:"returner" doc:"\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both" enum:"true,false"`

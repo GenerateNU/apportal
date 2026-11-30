@@ -47,7 +47,7 @@ rating_filters?: string;
  */
 interview_answer_filters?: string;
 /**
- * JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form); separate filters are AND'd.
+ * JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form), or averages them with "average":true; min and max may be decimals; separate filters are AND'd.
  */
 score_filters?: string;
 /**

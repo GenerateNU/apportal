@@ -12,8 +12,8 @@ import (
 )
 
 func TestParseScoreFilters(t *testing.T) {
-	got, err := parseScoreFilters(`[{"section_ids":["` + tagA + `"],"min":8},{"max":20}]`)
-	if err != nil || len(got) != 2 || !slices.Equal(got[0].SectionIDs, []string{tagA}) || *got[0].Min != 8 || *got[1].Max != 20 {
+	got, err := parseScoreFilters(`[{"section_ids":["` + tagA + `"],"min":8},{"max":4.5,"average":true}]`)
+	if err != nil || len(got) != 2 || !slices.Equal(got[0].SectionIDs, []string{tagA}) || *got[0].Min != 8 || got[0].Average || *got[1].Max != 4.5 || !got[1].Average {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 	if got, err := parseScoreFilters(" "); err != nil || got != nil {
@@ -36,7 +36,7 @@ func TestParseScoreFiltersRejectsMalformed(t *testing.T) {
 }
 
 func TestScoreFilterInSharedWhere(t *testing.T) {
-	min := 3
+	min := 3.0
 	f := ApplicationFilter{CycleID: tagB, ScoreFilters: []ScoreFilter{{SectionIDs: []string{tagA}, QuestionIDs: []string{tagA}, Min: &min}}}
 	for _, sql := range []func(*testing.T, ApplicationFilter) (string, []any){listSQL, countSQL, stageCountsSQL} {
 		query, _ := sql(t, f)
@@ -98,7 +98,7 @@ func TestScoreFilterMatchesSectionTotals(t *testing.T) {
 		slices.Sort(names)
 		return names
 	}
-	n := func(v int) *int { return &v }
+	n := func(v float64) *float64 { return &v }
 
 	if got := list(ScoreFilter{SectionIDs: []string{tech}, Min: n(8)}); !slices.Equal(got, []string{"strong"}) {
 		t.Errorf("technical >= 8: got %v, want [strong] (the uncounted question must not add)", got)
@@ -114,5 +114,14 @@ func TestScoreFilterMatchesSectionTotals(t *testing.T) {
 	}
 	if got := list(ScoreFilter{SectionIDs: []string{tech}, Min: n(8)}, ScoreFilter{SectionIDs: []string{behav}, Min: n(4)}); len(got) != 0 {
 		t.Errorf("two filters must both hold: got %v", got)
+	}
+	if got := list(ScoreFilter{SectionIDs: []string{tech}, Min: n(4.5), Average: true}); !slices.Equal(got, []string{"strong"}) {
+		t.Errorf("technical average >= 4.5: got %v, want [strong] (5 and 4, not the uncounted 5)", got)
+	}
+	if got := list(ScoreFilter{SectionIDs: []string{behav}, Min: n(4), Average: true}, ScoreFilter{SectionIDs: []string{tech}, Max: n(2), Average: true}); !slices.Equal(got, []string{"weak"}) {
+		t.Errorf("behavioral avg >= 4 and technical avg <= 2: got %v, want [weak]", got)
+	}
+	if got := list(ScoreFilter{Min: n(2.5), Max: n(3.5), Average: true}); !slices.Equal(got, []string{"strong", "weak"}) {
+		t.Errorf("whole-form average 2.5..3.5: got %v, want [strong weak]", got)
 	}
 }
