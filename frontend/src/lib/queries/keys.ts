@@ -127,6 +127,12 @@ export const queryKeys = {
       [...queryKeys.reviewQuestions.lists(), cycleId, roleId ?? 'any'] as const,
   },
 
+  interviewForms: {
+    all: ['interview-forms'] as const,
+    detail: (cycleId: string, roleId?: string) =>
+      [...queryKeys.interviewForms.all, cycleId, roleId ?? 'any'] as const,
+  },
+
   challenges: {
     all: ['challenges'] as const,
     lists: () => [...queryKeys.challenges.all, 'list'] as const,

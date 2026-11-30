@@ -47,6 +47,9 @@ export function QuestionCard({
   question,
   allowPageBreak = true,
   allowDescription = false,
+  rankedLabel,
+  rankedHint,
+  footer,
   onUpdate,
   onDelete,
 }: {
@@ -60,6 +63,9 @@ export function QuestionCard({
   // Only review questions carry help text; the applicant form's builder
   // leaves this off.
   allowDescription?: boolean
+  rankedLabel?: string
+  rankedHint?: string
+  footer?: React.ReactNode
   onUpdate: (body: QuestionCardUpdateBody) => void
   onDelete: () => void
 }) {
@@ -278,6 +284,8 @@ export function QuestionCard({
                 min={question.score_min}
                 max={question.score_max}
                 ranked={question.ranked ?? true}
+                rankedLabel={rankedLabel}
+                rankedHint={rankedHint}
                 onUpdate={onUpdate}
               />
             )}
@@ -337,6 +345,7 @@ export function QuestionCard({
               All roles
             </span>
           )}
+          {footer}
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
@@ -383,11 +392,15 @@ function ScoreScaleEditor({
   min,
   max,
   ranked,
+  rankedLabel = 'Use for ranking',
+  rankedHint = 'Applicants are ranked by the average of these scores when you choose who advances.',
   onUpdate,
 }: {
   min: number
   max: number
   ranked: boolean
+  rankedLabel?: string
+  rankedHint?: string
   onUpdate: (body: QuestionCardUpdateBody) => void
 }) {
   const custom = !SCALES.some((sc) => sc.min === min && sc.max === max)
@@ -426,8 +439,8 @@ function ScoreScaleEditor({
           onChange={(e) => onUpdate({ ranked: e.target.checked })}
           className="accent-ink h-3.5 w-3.5"
         />
-        Use for ranking
-        <Tooltip label="Applicants are ranked by the average of these scores when you choose who advances.">
+        {rankedLabel}
+        <Tooltip label={rankedHint}>
           <Info size={13} className="text-text-faint" />
         </Tooltip>
       </label>

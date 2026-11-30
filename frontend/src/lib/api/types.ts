@@ -47,6 +47,8 @@ import type {
   Role as GenRole,
   ReviewerProgress as GenReviewerProgress,
   ReviewQuestion as GenReviewQuestion,
+  InterviewQuestion as GenInterviewQuestion,
+  InterviewSection as GenInterviewSection,
   ReviewQuestionAverage as GenReviewQuestionAverage,
   User as GenUser,
   WrittenAnswer as GenWrittenAnswer,
@@ -116,6 +118,21 @@ export type ReviewQuestion = Omit<
 > & {
   options: string[] | null
   role_id: string | null
+}
+
+export type InterviewSection = Omit<GenInterviewSection, '$schema'>
+
+export type InterviewQuestion = Omit<
+  GenInterviewQuestion,
+  '$schema' | 'options' | 'section_id'
+> & {
+  options: string[] | null
+  section_id: string | null
+}
+
+export type InterviewForm = {
+  sections: InterviewSection[]
+  questions: InterviewQuestion[]
 }
 
 export type CodeChallenge = Omit<GenCodeChallenge, '$schema'>

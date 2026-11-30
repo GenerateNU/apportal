@@ -32,6 +32,7 @@ const (
 	SetupApplicationForm    Work = "application_form"
 	SetupReviewRubric       Work = "review_rubric"
 	SetupInterviewScript    Work = "interview_script"
+	SetupInterviewForm      Work = "interview_form"
 	SetupInterviewLogistics Work = "interview_logistics"
 	SetupDecisionLetters    Work = "decision_letters"
 	SetupReviewTeam         Work = "review_team"
@@ -61,6 +62,7 @@ var works = map[Work]workRule{
 	SetupApplicationForm:    {models.StepApplications, ""},
 	SetupReviewRubric:       {models.StepReviews, ""},
 	SetupInterviewScript:    {models.StepInterviews, ""},
+	SetupInterviewForm:      {models.StepInterviews, ""},
 	SetupInterviewLogistics: {models.StepInterviews, ""},
 	SetupDecisionLetters:    {models.StepFeedback, ""},
 	SetupReviewTeam:         {models.StepReviews, ""},

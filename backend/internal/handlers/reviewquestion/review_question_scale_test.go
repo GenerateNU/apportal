@@ -11,15 +11,15 @@ import (
 func ip(v int) *int { return &v }
 
 func TestResolveScale(t *testing.T) {
-	lo, hi, err := resolveScale(models.QuestionScore, nil, nil)
+	lo, hi, err := ResolveScale(models.QuestionScore, nil, nil)
 	if err != nil || *lo != 1 || *hi != 10 {
 		t.Fatalf("default scale: %v %v %v", lo, hi, err)
 	}
-	lo, hi, err = resolveScale(models.QuestionScore, ip(1), ip(5))
+	lo, hi, err = ResolveScale(models.QuestionScore, ip(1), ip(5))
 	if err != nil || *lo != 1 || *hi != 5 {
 		t.Fatalf("1-5 scale: %v %v %v", lo, hi, err)
 	}
-	lo, hi, err = resolveScale(models.QuestionLongAnswer, nil, nil)
+	lo, hi, err = ResolveScale(models.QuestionLongAnswer, nil, nil)
 	if err != nil || lo != nil || hi != nil {
 		t.Fatalf("non-score question: %v %v %v", lo, hi, err)
 	}
@@ -37,7 +37,7 @@ func TestResolveScale(t *testing.T) {
 		{models.QuestionScore, ip(0), ip(101)},
 	}
 	for _, c := range bad {
-		_, _, err := resolveScale(c.qType, c.min, c.max)
+		_, _, err := ResolveScale(c.qType, c.min, c.max)
 		testutil.WantStatus(t, err, http.StatusUnprocessableEntity)
 	}
 }
@@ -63,7 +63,7 @@ func TestMergeScale(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			lo, hi, err := mergeScale(tc.cur, tc.qType, tc.min, tc.max)
-			if err != nil || !sameInt(lo, tc.wantMin) || !sameInt(hi, tc.wantMax) {
+			if err != nil || !SameInt(lo, tc.wantMin) || !SameInt(hi, tc.wantMax) {
 				t.Fatalf("got %v %v %v", lo, hi, err)
 			}
 		})

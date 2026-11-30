@@ -73,7 +73,7 @@ func (s *reviewQuestionService) create(ctx context.Context, in *CreateReviewQues
 	if in.Body.IsRequired != nil {
 		required = *in.Body.IsRequired
 	}
-	scoreMin, scoreMax, err := resolveScale(qType, in.Body.ScoreMin, in.Body.ScoreMax)
+	scoreMin, scoreMax, err := ResolveScale(qType, in.Body.ScoreMin, in.Body.ScoreMax)
 	if err != nil {
 		return nil, err
 	}

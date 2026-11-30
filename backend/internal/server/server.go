@@ -31,6 +31,7 @@ import (
 	"github.com/GenerateNU/apportal/backend/internal/handlers/interview"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/interviewassignment"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/interviewboard"
+	"github.com/GenerateNU/apportal/backend/internal/handlers/interviewform"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/interviewpanel"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/leadassignment"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/meetingslot"
@@ -145,6 +146,7 @@ func CreateRoutes(api huma.API, db *gorm.DB, storageClient *storage.Client, chal
 	reviewranking.Route(api, db)
 	interviewassignment.Route(api, db)
 	interview.Route(api, db)
+	interviewform.Route(api, db)
 	recordingreview.Route(api, db)
 	preferencelist.Route(api, db)
 	selection.Route(api, db)

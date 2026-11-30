@@ -20,6 +20,7 @@ const (
 	PageReviewProgress     Page = "review_progress"
 	PageShortlist          Page = "shortlist"
 	PageInterviewScript    Page = "interview_script"
+	PageInterviewForms     Page = "interview_forms"
 	PageAssignInterviewers Page = "assign_interviewers"
 	PageInterviewProgress  Page = "interview_progress"
 	PagePreferenceLists    Page = "preference_lists"
@@ -28,7 +29,7 @@ const (
 )
 
 var allPages = []Page{PagePositions, PageTeam, PageApplicationForms, PageReviewForms, PageApplicants,
-	PageAssignReviewers, PageReviewProgress, PageShortlist, PageInterviewScript, PageAssignInterviewers,
+	PageAssignReviewers, PageReviewProgress, PageShortlist, PageInterviewScript, PageInterviewForms, PageAssignInterviewers,
 	PageInterviewProgress, PagePreferenceLists, PageDraft, PageFeedback}
 
 func (Page) Schema(huma.Registry) *huma.Schema {
@@ -45,7 +46,7 @@ const PhaseSetup = "setup"
 var stepPages = map[models.Step][]Page{
 	models.StepApplications: {PageApplicationForms, PageReviewForms, PageApplicants},
 	models.StepReviews:      {PageAssignReviewers, PageReviewProgress, PageShortlist},
-	models.StepInterviews:   {PageInterviewScript, PageAssignInterviewers, PageInterviewProgress},
+	models.StepInterviews:   {PageInterviewScript, PageInterviewForms, PageAssignInterviewers, PageInterviewProgress},
 	models.StepDecisions:    {PagePreferenceLists, PageDraft},
 	models.StepFeedback:     {PageFeedback},
 }

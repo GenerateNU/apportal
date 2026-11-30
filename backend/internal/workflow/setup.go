@@ -26,6 +26,7 @@ var setupChecks = []setupCheck{
 		AND EXISTS (SELECT 1 FROM review_questions q WHERE q.cycle_id = r.cycle_id AND (q.role_id = r.id OR q.role_id IS NULL))`},
 	{SetupInterviewScript, "Write the interview script", `SELECT role_id FROM interview_script WHERE cycle_id = ?
 		AND CASE WHEN jsonb_typeof(questions) = 'array' THEN jsonb_array_length(questions) > 0 ELSE false END`},
+	{SetupInterviewForm, "Add interview questions", `SELECT DISTINCT role_id FROM interview_questions WHERE cycle_id = ?`},
 }
 
 type missingSetup struct {

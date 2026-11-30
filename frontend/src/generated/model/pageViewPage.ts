@@ -22,6 +22,7 @@ export const PageViewPage = {
   review_progress: 'review_progress',
   shortlist: 'shortlist',
   interview_script: 'interview_script',
+  interview_forms: 'interview_forms',
   assign_interviewers: 'assign_interviewers',
   interview_progress: 'interview_progress',
   preference_lists: 'preference_lists',

@@ -105,7 +105,7 @@ var ErrHasApplications = errors.New("role has applications")
 
 var roleSetupTables = []string{
 	"questions", "review_questions", "code_challenges", "decision_templates", "drafts",
-	"interview_script", "review_releases", "review_cutoffs", "application_templates",
+	"interview_questions", "interview_sections", "interview_script", "review_releases", "review_cutoffs", "application_templates",
 }
 
 func (r *RoleDB) DeleteRole(ctx context.Context, id string) error {

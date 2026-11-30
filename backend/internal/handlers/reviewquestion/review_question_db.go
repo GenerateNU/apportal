@@ -83,7 +83,7 @@ func (r *ReviewQuestionDB) UpdateReviewQuestion(ctx context.Context, id string, 
 		if err != nil {
 			return err
 		}
-		if !sameInt(scoreMin, cur.ScoreMin) || !sameInt(scoreMax, cur.ScoreMax) {
+		if !SameInt(scoreMin, cur.ScoreMin) || !SameInt(scoreMax, cur.ScoreMax) {
 			var scored bool
 			err := tx.Raw("SELECT EXISTS (SELECT 1 FROM written_review_answers WHERE review_question_id = ? AND score IS NOT NULL)", id).
 				Scan(&scored).Error
