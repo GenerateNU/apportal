@@ -185,7 +185,6 @@ export function ReviewForm({
                 validators={{
                   onMount: ({ value }) => reviewAnswerError(q, value),
                   onChange: ({ value }) => reviewAnswerError(q, value),
-                  onBlur: ({ value }) => reviewAnswerError(q, value),
                 }}
               >
                 {(field) => (

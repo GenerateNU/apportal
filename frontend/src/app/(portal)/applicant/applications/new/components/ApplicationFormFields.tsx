@@ -138,7 +138,6 @@ export function ApplicationFormFields({
               validators={{
                 onMount: ({ value }) => answerError(question, value),
                 onChange: ({ value }) => answerError(question, value),
-                onBlur: ({ value }) => answerError(question, value),
               }}
             >
               {(field) => (
@@ -164,7 +163,6 @@ export function ApplicationFormFields({
             validators={{
               onMount: ({ value }) => challengeLinkError(value),
               onChange: ({ value }) => challengeLinkError(value),
-              onBlur: ({ value }) => challengeLinkError(value),
             }}
           >
             {(field) => (
