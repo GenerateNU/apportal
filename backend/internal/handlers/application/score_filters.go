@@ -1,7 +1,9 @@
 package application
 
 import (
+	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -19,8 +21,9 @@ type ScoreFilterInput struct {
 }
 
 type ScoreFilter struct {
-	SectionIDs []string
-	Min, Max   *int
+	SectionIDs  []string
+	QuestionIDs []string
+	Min, Max    *int
 }
 
 func parseScoreFilters(raw string) ([]ScoreFilter, error) {
@@ -51,24 +54,46 @@ func parseScoreFilters(raw string) ([]ScoreFilter, error) {
 	return out, nil
 }
 
-// An application without any counted score never matches, whatever the bounds.
-func applyScoreFilter(db, q *gorm.DB, f ScoreFilter, cycleID string) *gorm.DB {
-	totals := db.Table("interview_questions iq").Select("i.application_id").
-		Joins("JOIN interview_answers ans ON ans.question_id = iq.id").
-		Joins("JOIN interviews i ON i.id = ans.interview_id").
-		Where("iq.question_type = 'score' AND iq.ranked AND ans.score IS NOT NULL").
-		Group("i.application_id")
-	if len(f.SectionIDs) > 0 {
-		totals = totals.Where("iq.section_id IN ?", f.SectionIDs)
+func (a *ApplicationDB) ResolveScoreFilters(ctx context.Context, cycleID string, filters []ScoreFilter) error {
+	if len(filters) == 0 {
+		return nil
 	}
-	if cycleID != "" {
-		totals = totals.Where("iq.cycle_id = ?", cycleID)
+	if cycleID == "" {
+		return huma.Error422UnprocessableEntity("score_filters need a cycle_id")
 	}
+	var rows []struct {
+		ID        string
+		SectionID *string
+	}
+	err := a.db.WithContext(ctx).Table("interview_questions").Select("id, section_id").
+		Where("cycle_id = ? AND question_type = 'score' AND ranked", cycleID).Scan(&rows).Error
+	if err != nil {
+		return err
+	}
+	for i := range filters {
+		ids := []string{}
+		for _, r := range rows {
+			if len(filters[i].SectionIDs) == 0 || (r.SectionID != nil && slices.Contains(filters[i].SectionIDs, *r.SectionID)) {
+				ids = append(ids, r.ID)
+			}
+		}
+		filters[i].QuestionIDs = ids
+	}
+	return nil
+}
+
+func applyScoreFilter(db, q *gorm.DB, f ScoreFilter) *gorm.DB {
+	if len(f.QuestionIDs) == 0 {
+		return q.Where("false")
+	}
+	total := db.Table("interviews i").Select("SUM(ans.score)").
+		Joins("JOIN interview_answers ans ON ans.interview_id = i.id AND ans.question_id IN ?", f.QuestionIDs).
+		Where("i.application_id = a.id")
 	if f.Min != nil {
-		totals = totals.Having("SUM(ans.score) >= ?", *f.Min)
+		q = q.Where("(?) >= ?", total, *f.Min)
 	}
 	if f.Max != nil {
-		totals = totals.Having("SUM(ans.score) <= ?", *f.Max)
+		q = q.Where("(?) <= ?", total, *f.Max)
 	}
-	return q.Where("a.id IN (?)", totals)
+	return q
 }

@@ -37,11 +37,11 @@ func TestParseScoreFiltersRejectsMalformed(t *testing.T) {
 
 func TestScoreFilterInSharedWhere(t *testing.T) {
 	min := 3
-	f := ApplicationFilter{CycleID: tagB, ScoreFilters: []ScoreFilter{{SectionIDs: []string{tagA}, Min: &min}}}
+	f := ApplicationFilter{CycleID: tagB, ScoreFilters: []ScoreFilter{{SectionIDs: []string{tagA}, QuestionIDs: []string{tagA}, Min: &min}}}
 	for _, sql := range []func(*testing.T, ApplicationFilter) (string, []any){listSQL, countSQL, stageCountsSQL} {
 		query, _ := sql(t, f)
-		assertContains(t, query, "FROM interview_questions iq")
-		assertContains(t, query, "iq.cycle_id = ")
+		assertContains(t, query, "SELECT SUM(ans.score) FROM interviews i")
+		assertContains(t, query, "i.application_id = a.id")
 	}
 }
 
@@ -84,6 +84,9 @@ func TestScoreFilterMatchesSectionTotals(t *testing.T) {
 
 	list := func(filters ...ScoreFilter) []string {
 		t.Helper()
+		if err := NewApplicationDB(db).ResolveScoreFilters(context.Background(), cycle, filters); err != nil {
+			t.Fatal(err)
+		}
 		page, err := NewApplicationDB(db).ListApplicationsPage(context.Background(), ApplicationFilter{CycleID: cycle, ScoreFilters: filters}, false)
 		if err != nil {
 			t.Fatal(err)

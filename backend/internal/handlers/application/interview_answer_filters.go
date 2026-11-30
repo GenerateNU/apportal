@@ -1,13 +1,16 @@
 package application
 
 import (
+	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/GenerateNU/apportal/backend/internal/models"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
 )
 
@@ -22,6 +25,7 @@ type InterviewAnswerFilterInput struct {
 
 type InterviewAnswerFilter struct {
 	QuestionID string
+	Type       models.QuestionType
 	Values     []string
 	Min, Max   *int
 }
@@ -57,21 +61,62 @@ func parseInterviewAnswerFilters(raw string) ([]InterviewAnswerFilter, error) {
 	return out, nil
 }
 
+func (a *ApplicationDB) ResolveInterviewAnswerFilters(ctx context.Context, filters []InterviewAnswerFilter) error {
+	if len(filters) == 0 {
+		return nil
+	}
+	ids := make([]string, len(filters))
+	for i, f := range filters {
+		ids[i] = f.QuestionID
+	}
+	var rows []struct {
+		ID           string
+		QuestionType models.QuestionType
+	}
+	if err := a.db.WithContext(ctx).Table("interview_questions").Select("id, question_type").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
+		return err
+	}
+	types := make(map[string]models.QuestionType, len(rows))
+	for _, r := range rows {
+		types[r.ID] = r.QuestionType
+	}
+	for i := range filters {
+		t, ok := types[filters[i].QuestionID]
+		if !ok {
+			return huma.Error422UnprocessableEntity("interview_answer_filters names a question that doesn't exist")
+		}
+		filters[i].Type = t
+	}
+	return nil
+}
+
 func applyInterviewAnswerFilter(db, q *gorm.DB, f InterviewAnswerFilter) *gorm.DB {
-	match := db.Table("interview_answers ans").Select("1").
-		Joins("JOIN interviews i ON i.id = ans.interview_id").
-		Joins("JOIN interview_questions iq ON iq.id = ans.question_id").
-		Where("i.application_id = a.id AND ans.question_id = ?", f.QuestionID)
+	match := db.Table("interviews i").Select("1").
+		Joins("JOIN interview_answers ans ON ans.interview_id = i.id AND ans.question_id = ?", f.QuestionID).
+		Where("i.application_id = a.id")
 	if len(f.Values) > 0 {
 		clauses := make([]string, 0, len(f.Values))
-		args := make([]any, 0, len(f.Values)*6)
+		args := make([]any, 0, len(f.Values)*2)
 		for _, v := range f.Values {
-			other := utils.EscapeLike(v) + ": %"
-			clauses = append(clauses, `(iq.question_type = 'checkbox' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(ans.answer_options) o WHERE o = ? OR o LIKE ? ESCAPE '\'))
-				OR (iq.question_type IN ('dropdown', 'multiple_choice') AND (ans.answer_text = ? OR ans.answer_text LIKE ? ESCAPE '\'))
-				OR (iq.question_type = 'score' AND ans.score::text = ?)
-				OR (iq.question_type IN ('short_answer', 'long_answer', 'url') AND ans.answer_text ILIKE ? ESCAPE '\')`)
-			args = append(args, v, other, v, other, v, "%"+utils.EscapeLike(v)+"%")
+			switch f.Type {
+			case models.QuestionCheckbox:
+				clauses = append(clauses, `EXISTS (SELECT 1 FROM jsonb_array_elements_text(ans.answer_options) o WHERE o = ? OR o LIKE ? ESCAPE '\')`)
+				args = append(args, v, utils.EscapeLike(v)+": %")
+			case models.QuestionDropdown, models.QuestionMultipleChoice:
+				clauses = append(clauses, `ans.answer_text = ? OR ans.answer_text LIKE ? ESCAPE '\'`)
+				args = append(args, v, utils.EscapeLike(v)+": %")
+			case models.QuestionScore:
+				n, err := strconv.Atoi(strings.TrimSpace(v))
+				if err != nil {
+					clauses = append(clauses, "false")
+					continue
+				}
+				clauses = append(clauses, "ans.score = ?")
+				args = append(args, n)
+			default:
+				clauses = append(clauses, `ans.answer_text ILIKE ? ESCAPE '\'`)
+				args = append(args, "%"+utils.EscapeLike(v)+"%")
+			}
 		}
 		match = match.Where("("+strings.Join(clauses, " OR ")+")", args...)
 	}

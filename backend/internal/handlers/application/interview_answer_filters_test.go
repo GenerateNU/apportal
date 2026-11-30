@@ -79,6 +79,9 @@ func TestInterviewAnswerFilterMatchesByQuestionType(t *testing.T) {
 
 	list := func(filters ...InterviewAnswerFilter) []string {
 		t.Helper()
+		if err := NewApplicationDB(db).ResolveInterviewAnswerFilters(context.Background(), filters); err != nil {
+			t.Fatal(err)
+		}
 		page, err := NewApplicationDB(db).ListApplicationsPage(context.Background(), ApplicationFilter{CycleID: cycle, InterviewAnswers: filters}, false)
 		if err != nil {
 			t.Fatal(err)
@@ -106,6 +109,8 @@ func TestInterviewAnswerFilterMatchesByQuestionType(t *testing.T) {
 	want("score min", list(InterviewAnswerFilter{QuestionID: score, Min: n(3)}), []string{"ana", "ben"})
 	want("score range", list(InterviewAnswerFilter{QuestionID: score, Min: n(2), Max: n(3)}), []string{"ben", "cleo"})
 	want("score exact value", list(InterviewAnswerFilter{QuestionID: score, Values: []string{"5"}}), []string{"ana"})
+	err := NewApplicationDB(db).ResolveInterviewAnswerFilters(context.Background(), []InterviewAnswerFilter{{QuestionID: uuid.NewString()}})
+	testutil.WantStatus(t, err, http.StatusUnprocessableEntity)
 	want("filters AND together", list(
 		InterviewAnswerFilter{QuestionID: langs, Values: []string{"Rust"}},
 		InterviewAnswerFilter{QuestionID: score, Min: n(4)},

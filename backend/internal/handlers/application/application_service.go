@@ -121,6 +121,12 @@ func (s *applicationService) list(ctx context.Context, in *ListApplicationsInput
 	if err != nil {
 		return nil, err
 	}
+	if err := s.applicationDB.ResolveInterviewAnswerFilters(ctx, interviewAnswers); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	if err := s.applicationDB.ResolveScoreFilters(ctx, in.CycleID, scoreFilters); err != nil {
+		return nil, utils.StoreErr(err)
+	}
 	stages, err := parseStages(in.Stages)
 	if err != nil {
 		return nil, err
