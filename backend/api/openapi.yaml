@@ -6306,6 +6306,13 @@ paths:
           schema:
             description: Comma-separated list of interview ratings, e.g. "must_hire,great"
             type: string
+        - description: "JSON array of interview form answer filters, e.g. [{\"question_id\":\"…\",\"values\":[\"Backend\"]}] or [{\"question_id\":\"…\",\"min\":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd."
+          explode: false
+          in: query
+          name: interview_answer_filters
+          schema:
+            description: "JSON array of interview form answer filters, e.g. [{\"question_id\":\"…\",\"values\":[\"Backend\"]}] or [{\"question_id\":\"…\",\"min\":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd."
+            type: string
         - description: JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form); separate filters are AND'd.
           explode: false
           in: query

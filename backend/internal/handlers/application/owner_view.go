@@ -67,7 +67,7 @@ func (s *applicationService) ownerView(ctx context.Context, apps ...*models.Appl
 // staffOnlyFilters are the filters an applicant listing their own
 // applications can't use, since each would answer a question about hidden data.
 func staffOnlyFilters(in *ListApplicationsInput) error {
-	for _, v := range []string{in.AssignedTo, in.InterviewerNUID, in.RecordingReviewerNUID, in.RatingFilters, in.ScoreFilters,
+	for _, v := range []string{in.AssignedTo, in.InterviewerNUID, in.RecordingReviewerNUID, in.RatingFilters, in.ScoreFilters, in.InterviewAnswerFilters,
 		in.TagIDs, in.AnswerFilters, in.Stage, in.Stages, in.Returner, in.Search} {
 		if v != "" {
 			return huma.Error422UnprocessableEntity("only cycle_id and role filters apply to your own applications")

@@ -117,6 +117,10 @@ func (s *applicationService) list(ctx context.Context, in *ListApplicationsInput
 	if err != nil {
 		return nil, err
 	}
+	interviewAnswers, err := parseInterviewAnswerFilters(in.InterviewAnswerFilters)
+	if err != nil {
+		return nil, err
+	}
 	stages, err := parseStages(in.Stages)
 	if err != nil {
 		return nil, err
@@ -143,6 +147,7 @@ func (s *applicationService) list(ctx context.Context, in *ListApplicationsInput
 		AnswerFilters:         answerFilters,
 		InterviewRatings:      ratingFilters,
 		ScoreFilters:          scoreFilters,
+		InterviewAnswers:      interviewAnswers,
 		RoleIDs:               roleIDs,
 		Stages:                stages,
 		Returner:              returner,

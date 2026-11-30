@@ -43,6 +43,10 @@ answer_filters?: string;
  */
 rating_filters?: string;
 /**
+ * JSON array of interview form answer filters, e.g. [{"question_id":"…","values":["Backend"]}] or [{"question_id":"…","min":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd.
+ */
+interview_answer_filters?: string;
+/**
  * JSON array of interview score filters, e.g. [{"section_ids":["…"],"min":8}]. Sums the counted score questions of those sections (omit section_ids for the whole form); separate filters are AND'd.
  */
 score_filters?: string;
