@@ -49,6 +49,9 @@ func (s *questionService) create(ctx context.Context, in *CreateQuestionInput) (
 	if in.Body.PageTitle != nil && in.Body.RoleID == nil {
 		return nil, huma.Error422UnprocessableEntity("only role-specific questions may start a page")
 	}
+	if in.Body.MaxWords != nil && !(models.Question{QuestionType: qType}).TakesWordLimit() {
+		return nil, huma.Error422UnprocessableEntity("only short and long answers can have a word limit")
+	}
 	if err := s.workflow.RequireSetupEditable(ctx, in.ID, utils.Deref(in.Body.RoleID), workflow.SetupApplicationForm); err != nil {
 		return nil, err
 	}
@@ -66,6 +69,7 @@ func (s *questionService) create(ctx context.Context, in *CreateQuestionInput) (
 		DisplayOrder: in.Body.DisplayOrder,
 		Options:      in.Body.Options,
 		PageTitle:    in.Body.PageTitle,
+		MaxWords:     in.Body.MaxWords,
 	})
 	if err != nil {
 		return nil, utils.StoreErr(err)
@@ -110,6 +114,14 @@ func (s *questionService) update(ctx context.Context, in *UpdateQuestionInput) (
 		}
 	}
 
+	next := cur
+	if in.Body.QuestionType != nil {
+		next.QuestionType = *in.Body.QuestionType
+	}
+	clearMaxWords := in.Body.ClearMaxWords || (!next.TakesWordLimit() && cur.MaxWords != nil)
+	if in.Body.MaxWords != nil && !next.TakesWordLimit() {
+		return nil, huma.Error422UnprocessableEntity("only short and long answers can have a word limit")
+	}
 	q, err := s.questionDB.UpdateQuestion(ctx, in.ID, QuestionUpdate{
 		QuestionText:   in.Body.QuestionText,
 		QuestionType:   in.Body.QuestionType,
@@ -118,6 +130,8 @@ func (s *questionService) update(ctx context.Context, in *UpdateQuestionInput) (
 		Options:        in.Body.Options,
 		PageTitle:      in.Body.PageTitle,
 		ClearPageTitle: in.Body.ClearPageTitle,
+		MaxWords:       in.Body.MaxWords,
+		ClearMaxWords:  clearMaxWords,
 	})
 	if err != nil {
 		return nil, utils.StoreErr(err)

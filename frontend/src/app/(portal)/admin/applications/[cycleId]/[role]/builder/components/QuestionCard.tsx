@@ -27,6 +27,7 @@ export type QuestionCardQuestion = {
   score_min?: number
   score_max?: number
   ranked?: boolean
+  max_words?: number | null
 }
 
 export type QuestionCardUpdateBody = {
@@ -40,12 +41,15 @@ export type QuestionCardUpdateBody = {
   score_min?: number
   score_max?: number
   ranked?: boolean
+  max_words?: number
+  clear_max_words?: boolean
 }
 
 export function QuestionCard({
   question,
   allowPageBreak = true,
   allowDescription = false,
+  allowWordLimit = false,
   rankedLabel,
   rankedHint,
   footer,
@@ -62,6 +66,7 @@ export function QuestionCard({
   // Only review questions carry help text; the applicant form's builder
   // leaves this off.
   allowDescription?: boolean
+  allowWordLimit?: boolean
   rankedLabel?: string
   rankedHint?: string
   footer?: React.ReactNode
@@ -193,6 +198,31 @@ export function QuestionCard({
     onUpdate({ page_title: title })
   }
 
+  const takesWordLimit =
+    allowWordLimit &&
+    (question.question_type === 'short_answer' ||
+      question.question_type === 'long_answer')
+  const [prevMaxWords, setPrevMaxWords] = useState(question.max_words ?? null)
+  const [maxWordsDraft, setMaxWordsDraft] = useState(
+    question.max_words ? String(question.max_words) : ''
+  )
+  if ((question.max_words ?? null) !== prevMaxWords) {
+    setPrevMaxWords(question.max_words ?? null)
+    setMaxWordsDraft(question.max_words ? String(question.max_words) : '')
+  }
+
+  function commitMaxWords() {
+    const n = Math.floor(Number(maxWordsDraft))
+    if (!maxWordsDraft.trim() || !Number.isFinite(n) || n < 1) {
+      setMaxWordsDraft('')
+      if (question.max_words) onUpdate({ clear_max_words: true })
+      return
+    }
+    const capped = Math.min(n, 5000)
+    setMaxWordsDraft(String(capped))
+    if (capped !== question.max_words) onUpdate({ max_words: capped })
+  }
+
   function commitPageTitle() {
     const trimmed = pageTitleDraft.trim()
     if (!trimmed) {
@@ -274,6 +304,28 @@ export function QuestionCard({
                 />
               )}
             </div>
+          )}
+
+          {takesWordLimit && (
+            <label className="text-text-subtle flex items-center gap-2 text-sm">
+              Word limit
+              <input
+                type="number"
+                min={1}
+                max={5000}
+                inputMode="numeric"
+                value={maxWordsDraft}
+                onChange={(e) => setMaxWordsDraft(e.target.value)}
+                onBlur={commitMaxWords}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur()
+                }}
+                onWheel={(e) => e.currentTarget.blur()}
+                placeholder="None"
+                aria-label="Word limit"
+                className="text-ink w-24 border border-gray-300 bg-white px-2 py-1 text-sm outline-none focus:border-gray-500"
+              />
+            </label>
           )}
 
           {question.question_type === 'score' &&

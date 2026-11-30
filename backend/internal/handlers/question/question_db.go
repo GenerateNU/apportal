@@ -27,9 +27,10 @@ func (q *QuestionDB) CreateQuestion(ctx context.Context, in QuestionCreate) (mod
 		DisplayOrder: in.DisplayOrder,
 		Options:      in.Options,
 		PageTitle:    in.PageTitle,
+		MaxWords:     in.MaxWords,
 	}
 	err := utils.Insert(q.db.WithContext(ctx), &question, "cycle_id", "role_id", "question_text",
-		"question_type", "is_required", "display_order", "options", "page_title")
+		"question_type", "is_required", "display_order", "options", "page_title", "max_words")
 	return question, err
 }
 
@@ -64,6 +65,11 @@ func (q *QuestionDB) UpdateQuestion(ctx context.Context, id string, in QuestionU
 		updates["page_title"] = nil
 	} else {
 		utils.SetIf(updates, "page_title", in.PageTitle)
+	}
+	if in.ClearMaxWords {
+		updates["max_words"] = nil
+	} else {
+		utils.SetIf(updates, "max_words", in.MaxWords)
 	}
 	return utils.UpdateReturning[models.Question](q.db.WithContext(ctx), updates, "id = ?", id)
 }

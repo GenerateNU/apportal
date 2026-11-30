@@ -1,14 +1,26 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { AUTH_SUBMIT } from '@/components/auth/AuthShell'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { APIError } from '@/lib/api/client'
 import { ensureProfile } from '@/lib/auth/ensure-profile'
+import { isApplyPath, safeRedirect, withRedirect } from '@/lib/auth/redirect'
+import {
+  confirmPasswordError,
+  emailError,
+  newPasswordError,
+  nuidError,
+  requiredError,
+} from '@/lib/auth/form-rules'
+import { AuthField } from '@/components/auth/AuthField'
 
 export default function SignupForm() {
   const router = useRouter()
+  const redirectTo = safeRedirect(useSearchParams().get('redirectTo'))
+  const applying = isApplyPath(redirectTo)
 
   const [fullName, setFullName] = useState('')
   const [nuid, setNuid] = useState('')
@@ -18,20 +30,21 @@ export default function SignupForm() {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmEmail, setConfirmEmail] = useState<string | null>(null)
+  const [tried, setTried] = useState(false)
+  const errors = {
+    fullName: requiredError(fullName, 'Enter your full name.'),
+    nuid: nuidError(nuid),
+    email: emailError(email),
+    password: newPasswordError(password),
+    confirmPassword: confirmPasswordError(confirmPassword, password),
+  }
+  const invalid = Object.values(errors).some(Boolean)
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match')
-      return
-    }
-
-    if (!email.trim().toLowerCase().endsWith('@northeastern.edu')) {
-      setError('Use your @northeastern.edu email')
-      return
-    }
+    setTried(true)
+    if (invalid) return
 
     setIsSubmitting(true)
 
@@ -41,7 +54,7 @@ export default function SignupForm() {
       password,
       options: {
         data: { nuid: nuid.trim(), full_name: fullName.trim() },
-        emailRedirectTo: `${window.location.origin}/auth/confirm?next=/`,
+        emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(redirectTo)}`,
       },
     })
 
@@ -69,7 +82,7 @@ export default function SignupForm() {
       return
     }
 
-    router.push('/')
+    router.push(redirectTo)
     router.refresh()
   }
 
@@ -81,7 +94,10 @@ export default function SignupForm() {
           We sent a confirmation link to {confirmEmail}. Open it to finish
           creating your account.
         </p>
-        <Link href="/login" className="text-ink text-sm underline">
+        <Link
+          href={withRedirect('/login', redirectTo)}
+          className="text-ink text-sm underline"
+        >
           Back to sign in
         </Link>
       </div>
@@ -90,118 +106,89 @@ export default function SignupForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor="fullName"
-          className="text-text-secondary text-sm font-medium"
-        >
-          Full name
-        </label>
-        <input
-          id="fullName"
-          name="fullName"
-          type="text"
-          required
-          autoComplete="name"
-          value={fullName}
-          onChange={(event) => setFullName(event.target.value)}
-          className="text-text-default focus:border-ink focus:ring-ink rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-1"
-        />
-      </div>
+      {applying && (
+        <p className="text-text-secondary border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
+          Please create an account to apply.
+        </p>
+      )}
+      <AuthField
+        id="fullName"
+        label="Full name"
+        type="text"
+        autoComplete="name"
+        placeholder="Ava Silva"
+        value={fullName}
+        onChange={setFullName}
+        error={errors.fullName}
+        showError={tried}
+      />
 
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor="nuid"
-          className="text-text-secondary text-sm font-medium"
-        >
-          NUID
-        </label>
-        <input
-          id="nuid"
-          name="nuid"
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          required
-          value={nuid}
-          onChange={(event) => setNuid(event.target.value)}
-          className="text-text-default focus:border-ink focus:ring-ink rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-1"
-        />
-      </div>
+      <AuthField
+        id="nuid"
+        label="NUID"
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={9}
+        placeholder="9-digit NUID"
+        value={nuid}
+        onChange={setNuid}
+        error={errors.nuid}
+        showError={tried}
+      />
 
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor="email"
-          className="text-text-secondary text-sm font-medium"
-        >
-          Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          required
-          autoComplete="email"
-          placeholder="you@northeastern.edu"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          className="text-text-default focus:border-ink focus:ring-ink rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-1"
-        />
-      </div>
+      <AuthField
+        id="email"
+        label="Email"
+        type="email"
+        autoComplete="email"
+        placeholder="you@northeastern.edu"
+        value={email}
+        onChange={setEmail}
+        error={errors.email}
+        showError={tried}
+      />
 
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor="password"
-          className="text-text-secondary text-sm font-medium"
-        >
-          Password
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          required
-          minLength={6}
-          autoComplete="new-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className="text-text-default focus:border-ink focus:ring-ink rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-1"
-        />
-      </div>
+      <AuthField
+        id="password"
+        label="Password"
+        type="password"
+        autoComplete="new-password"
+        placeholder="At least 8 characters"
+        value={password}
+        onChange={setPassword}
+        error={errors.password}
+        showError={tried}
+      />
 
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor="confirmPassword"
-          className="text-text-secondary text-sm font-medium"
-        >
-          Confirm password
-        </label>
-        <input
-          id="confirmPassword"
-          name="confirmPassword"
-          type="password"
-          required
-          minLength={6}
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(event) => setConfirmPassword(event.target.value)}
-          className="text-text-default focus:border-ink focus:ring-ink rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-1"
-        />
-      </div>
+      <AuthField
+        id="confirmPassword"
+        label="Confirm password"
+        type="password"
+        autoComplete="new-password"
+        placeholder="Re-enter your password"
+        value={confirmPassword}
+        onChange={setConfirmPassword}
+        error={errors.confirmPassword}
+        showError={tried}
+      />
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       <button
         type="submit"
-        disabled={isSubmitting}
-        className="bg-ink text-brand-white mt-2 rounded-md px-3 py-2 text-sm font-semibold disabled:opacity-60"
+        disabled={isSubmitting || invalid}
+        className={AUTH_SUBMIT}
       >
         {isSubmitting ? 'Creating account…' : 'Create account'}
       </button>
 
       <p className="text-text-secondary text-center text-sm">
         Already have an account?{' '}
-        <Link href="/login" className="text-ink font-medium">
+        <Link
+          href={withRedirect('/login', redirectTo)}
+          className="text-ink font-medium"
+        >
           Sign in
         </Link>
       </p>

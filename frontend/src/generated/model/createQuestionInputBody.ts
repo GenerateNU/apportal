@@ -14,6 +14,12 @@ export interface CreateQuestionInputBody {
   readonly $schema?: string;
   display_order?: number;
   is_required?: boolean;
+  /**
+   * Word limit for a short or long answer
+   * @minimum 1
+   * @maximum 5000
+   */
+  max_words?: number;
   options?: unknown;
   /** Set to start a new page at this question. Role-specific questions only. */
   page_title?: string;

@@ -408,6 +408,7 @@ function FormBuilder({
                           )}
                           <QuestionCard
                             question={question}
+                            allowWordLimit
                             onUpdate={(body) =>
                               save(updateQuestion, {
                                 id: question.id,

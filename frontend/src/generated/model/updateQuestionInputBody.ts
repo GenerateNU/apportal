@@ -12,10 +12,18 @@ import type { UpdateQuestionInputBodyQuestionType } from './updateQuestionInputB
 export interface UpdateQuestionInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
+  /** Set true to remove the word limit */
+  clear_max_words?: boolean;
   /** Set true to stop this question from starting a page */
   clear_page_title?: boolean;
   display_order?: number;
   is_required?: boolean;
+  /**
+   * Set a word limit on a short or long answer
+   * @minimum 1
+   * @maximum 5000
+   */
+  max_words?: number;
   options?: unknown;
   /** Set to start (or rename) a page at this question */
   page_title?: string;

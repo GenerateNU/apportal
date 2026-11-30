@@ -1,5 +1,4 @@
 import { cn } from '@/lib/utils'
-import { PAGE_TOP, PAGE_X } from '@/components/ui/page-shell'
 
 export function Skeleton({ className }: { className?: string }) {
   return (
@@ -28,19 +27,6 @@ export function SkeletonLines({
       {Array.from({ length: lines }, (_, i) => (
         <Skeleton key={i} className={cn('h-3.5', LINE_WIDTHS[i % 5])} />
       ))}
-    </div>
-  )
-}
-
-export function PageSkeleton({ rows = 6 }: { rows?: number }) {
-  return (
-    <div
-      role="status"
-      aria-label="Loading"
-      className={cn('flex w-full flex-col gap-8 pb-12', PAGE_X, PAGE_TOP)}
-    >
-      <Skeleton className="h-3 w-24" />
-      <PageSkeletonBody rows={rows} />
     </div>
   )
 }
