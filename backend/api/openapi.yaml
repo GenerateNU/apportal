@@ -778,6 +778,48 @@ components:
         - name
         - created_at
       type: object
+    CandidateView:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CandidateView.json
+          format: uri
+          readOnly: true
+          type: string
+        config:
+          description: Filters, layout and sort, as the frontend defines them
+        created_at:
+          format: date-time
+          type: string
+        created_by:
+          type: string
+        cycle_id:
+          type: string
+        display_order:
+          format: int64
+          type: integer
+        id:
+          type: string
+        name:
+          type: string
+        role_id:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - cycle_id
+        - role_id
+        - name
+        - config
+        - display_order
+        - created_by
+        - created_at
+        - updated_at
+      type: object
     ChallengeAttempt:
       additionalProperties: false
       properties:
@@ -1223,6 +1265,29 @@ components:
           type: string
       required:
         - name
+      type: object
+    CreateInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        config: {}
+        display_order:
+          format: int64
+          type: integer
+        name:
+          type: string
+        role_id:
+          type: string
+      required:
+        - role_id
+        - name
+        - config
       type: object
     CreateInterviewQuestionInputBody:
       additionalProperties: false
@@ -5181,6 +5246,23 @@ components:
           description: setup, active, or complete
           type: string
       type: object
+    UpdateInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        config: {}
+        display_order:
+          format: int64
+          type: integer
+        name:
+          type: string
+      type: object
     UpdateInterviewQuestionInputBody:
       additionalProperties: false
       properties:
@@ -8450,6 +8532,109 @@ paths:
       summary: Rename a branch
       tags:
         - Branches
+  /candidate-views/{id}:
+    delete:
+      description: Chief only.
+      operationId: delete-candidate-view
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Delete a candidate view
+      tags:
+        - Candidate views
+    patch:
+      description: Chief only.
+      operationId: update-candidate-view
+      parameters:
+        - description: Candidate view ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Candidate view ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateView"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Update a candidate view
+      tags:
+        - Candidate views
   /chief-reviews:
     get:
       description: Chief only. One request for a page of applications, instead of one per application.
@@ -8953,6 +9138,120 @@ paths:
       summary: Assign reviewers across openings
       tags:
         - Assignment planning
+  /cycles/{id}/candidate-views:
+    get:
+      description: Reviewer only. Everyone reviewing the cycle sees every view.
+      operationId: list-candidate-views
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+        - description: The position whose views to list
+          explode: false
+          in: query
+          name: role_id
+          schema:
+            description: The position whose views to list
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/CandidateView"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List a position's saved candidate views
+      tags:
+        - Candidate views
+    post:
+      description: Chief only.
+      operationId: create-candidate-view
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateView"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Save a candidate view
+      tags:
+        - Candidate views
   /cycles/{id}/challenges:
     get:
       operationId: list-cycle-challenges

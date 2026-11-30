@@ -38,7 +38,7 @@ func main() {
 		&models.Question{}, &models.CodeChallenge{}, &models.Application{}, &models.WrittenAnswer{},
 		&models.CodeSubmission{}, &models.InterviewScript{}, &models.LeadAssignment{},
 		&models.WrittenReview{}, &models.ReviewQuestion{}, &models.WrittenReviewAnswer{},
-		&models.InterviewSection{}, &models.InterviewQuestion{}, &models.InterviewAnswer{},
+		&models.InterviewSection{}, &models.InterviewQuestion{}, &models.InterviewAnswer{}, &models.CandidateView{},
 		&models.ChiefReview{}, &models.ChiefReviewComment{},
 		&models.Interview{}, &models.Interviewer{}, &models.InterviewReviewer{},
 		&models.ApplicationComment{}, &models.InterviewPanel{}, &models.InterviewPanelMember{}, &models.LeadSelection{}, &models.PreferenceList{},
