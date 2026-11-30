@@ -115,9 +115,9 @@ function PreviewField({ question }: { question: QuestionCardQuestion }) {
       {question.question_type === 'score' && (
         <input
           type="number"
-          min={1}
-          max={10}
-          placeholder="1-10"
+          min={question.score_min ?? 1}
+          max={question.score_max ?? 5}
+          placeholder={`${question.score_min ?? 1}–${question.score_max ?? 5}`}
           className="text-text-default focus:border-ink focus:ring-ink w-24 rounded-md border border-gray-300 px-4 py-2.5 text-base outline-none focus:ring-1"
           onWheel={(e) => e.currentTarget.blur()}
         />

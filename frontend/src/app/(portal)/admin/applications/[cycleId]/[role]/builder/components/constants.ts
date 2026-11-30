@@ -35,7 +35,7 @@ export const QUESTION_TYPES: QuestionType[] = [
 ]
 
 // Types selectable in the review-questions builder's palette — adds `score`
-// (a 1-10 numeric rating), which doesn't make sense on an applicant-facing
+// (a 1–5 numeric rating), which doesn't make sense on an applicant-facing
 // question and so is deliberately excluded from QUESTION_TYPES above.
 export const REVIEW_QUESTION_TYPES: QuestionType[] = [
   'score',
@@ -63,7 +63,7 @@ export const QUESTION_TYPE_META: Record<
   checkbox: { label: 'Checkboxes', icon: ListChecks, hasOptions: true },
   dropdown: { label: 'Dropdown', icon: ChevronDown, hasOptions: true },
   url: { label: 'URL', icon: Link2, hasOptions: false },
-  score: { label: 'Score (1-10)', icon: Star, hasOptions: false },
+  score: { label: 'Score (1–5)', icon: Star, hasOptions: false },
 }
 
 export const DEFAULT_OPTIONS = ['Option 1', 'Option 2']
