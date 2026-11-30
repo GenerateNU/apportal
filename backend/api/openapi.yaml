@@ -1649,7 +1649,7 @@ components:
           format: int64
           type: integer
         script_written:
-          description: The interview script has an opening or a question
+          description: A chief has saved the interview script, and it has an opening or a question
           type: boolean
         status:
           description: Whether the role's applications are open
@@ -3188,6 +3188,9 @@ components:
           type:
             - array
             - "null"
+        release_blocked:
+          description: Why a chief can't release this step for the opening yet
+          type: string
         released_at:
           format: date-time
           type: string

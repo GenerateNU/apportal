@@ -81,7 +81,7 @@ func (f *CycleState) openingAction(o Opening, s models.Step, now time.Time) *Nex
 	mk, hasMain := MainKind(s)
 	state := f.State(role, s, now)
 	if state == StateDraft {
-		if prev, ok := f.Prev(s); ok && !f.Ready(role, prev, now) {
+		if prev, waiting := f.waitingOn(role, s, now); waiting {
 			return wait(fmt.Sprintf("waiting for %s to close", Label(prev)))
 		}
 		if hasMain {

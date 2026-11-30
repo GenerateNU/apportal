@@ -234,7 +234,10 @@ func TestReleaseBlock(t *testing.T) {
 		{"feedback waits on people still in decisions", models.StepFeedback, func(f *CycleState) {
 			f.Counts[key{swe, models.StepDecisions}] = 3
 		}, http.StatusConflict},
-		{"feedback once nobody is left in decisions", models.StepFeedback, nil, 0},
+		{"feedback waits for drafting to finish even with nobody in decisions", models.StepFeedback, nil, http.StatusConflict},
+		{"feedback once drafting is finished", models.StepFeedback, func(f *CycleState) {
+			f.CompletedAt[models.StepDecisions] = &past
+		}, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

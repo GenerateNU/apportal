@@ -121,6 +121,14 @@ export function dueAt(
     ?.due_at
 }
 
+export function releaseBlocked(
+  view: Overview | undefined,
+  step: StepName,
+  roleId: string
+) {
+  return openingIn(view, step, roleId)?.release_blocked ?? null
+}
+
 export function released(
   view: Overview | undefined,
   step: StepName,

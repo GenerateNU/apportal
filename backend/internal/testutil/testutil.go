@@ -53,6 +53,15 @@ func TestDB(t *testing.T) *gorm.DB {
 	return tx
 }
 
+func FillOutInterviewForm(t *testing.T, db *gorm.DB, cycleID string, roleIDs ...string) {
+	t.Helper()
+	for _, r := range roleIDs {
+		if err := db.Exec("INSERT INTO interview_questions (cycle_id, role_id, question_text) VALUES (?, ?, 'How did it go?')", cycleID, r).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func FillOutForm(t *testing.T, db *gorm.DB, cycleID string, roleIDs ...string) {
 	t.Helper()
 	for _, r := range roleIDs {

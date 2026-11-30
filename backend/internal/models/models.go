@@ -139,7 +139,7 @@ type CycleRoleSummary struct {
 	ChallengeCount  int         `json:"challenge_count"`
 	SubmissionCount int         `json:"submission_count"`
 	ScriptQuestions int         `json:"script_questions"`
-	ScriptWritten   bool        `json:"script_written" doc:"The interview script has an opening or a question"`
+	ScriptWritten   bool        `json:"script_written" doc:"A chief has saved the interview script, and it has an opening or a question"`
 }
 
 type Applicant struct {

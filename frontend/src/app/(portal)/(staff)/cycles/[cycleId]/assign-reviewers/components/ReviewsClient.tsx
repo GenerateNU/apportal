@@ -28,6 +28,7 @@ import { formatDeadline } from '@/lib/deadline'
 import {
   dueAt,
   openingIn,
+  releaseBlocked,
   perApplicant,
   useCycleSteps,
   useWorkflow,
@@ -67,6 +68,7 @@ export type PositionState = {
   reviews: number
   reviewStatus?: string
   reviewClosesAt: Date | null
+  blocked: string | null
 }
 
 export function usePositions() {
@@ -112,6 +114,7 @@ export function usePositions() {
       reviews: items.length,
       reviewStatus: reviewState === 'draft' ? undefined : reviewState,
       reviewClosesAt: reviewDue ? new Date(reviewDue) : null,
+      blocked: releaseBlocked(workflow, 'reviews', roleId),
     }
   })
   return { scope, cycleId, positions, coverage, isLoading }
@@ -710,9 +713,6 @@ export function releaseAction(p: PositionState, now = new Date()) {
       ? 'closed'
       : 'reviewing'
   }
-  if (!p.closed) return 'waiting'
-  if (p.assigned === 0) return 'assign-first'
-  if (!due || due < now) return 'needs-date'
   return 'release'
 }
 
@@ -752,13 +752,6 @@ function ReleaseControls({
         Write the review form <ArrowRight size={14} />
       </Link>
     )
-  if (step === 'waiting')
-    return (
-      <span className="text-text-subtle text-sm">
-        Release opens{' '}
-        {p.closesAt ? formatDeadline(p.closesAt) : 'at the deadline'}
-      </span>
-    )
   if (step === 'reviewing')
     return (
       <span className="flex items-center gap-2 text-sm">
@@ -779,12 +772,7 @@ function ReleaseControls({
         <ReviewDeadline cycleId={cycleId} position={p} label="Extend" />
       </span>
     )
-  const blocked =
-    step === 'assign-first'
-      ? 'Assign reviewers first'
-      : step === 'needs-date'
-        ? 'Set a due date first'
-        : null
+  const blocked = p.blocked
   return (
     <span className="flex items-center gap-3">
       <ReviewDeadline

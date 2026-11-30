@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { releaseBlocker } from '@/app/(portal)/admin/applications/[cycleId]/[role]/builder/lib/status'
 import { useRouter } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
 import { PAGE_SHELL } from '@/components/ui/page-shell'
@@ -19,7 +18,11 @@ import { apiErrorDetail } from '@/lib/api/client'
 import type { ApplicationTemplate } from '@/lib/api/types'
 import { useCycleApplicationTemplates } from '@/lib/queries/application-templates'
 import { useCycleTemplateSummary } from '@/lib/queries/cycles'
-import { useSetOpeningStep } from '@/lib/queries/workflow'
+import {
+  releaseBlocked,
+  useSetOpeningStep,
+  useWorkflow,
+} from '@/lib/queries/workflow'
 import type { CycleStatus } from '@/lib/api/types'
 import {
   cycleStatusDot,
@@ -57,9 +60,10 @@ export function ApplicationHubClient() {
   const templateFor = (roleId: string) =>
     templates.find((t) => t.role_id === roleId)
   const drafts = roleIds.filter((r) => templateFor(r)?.status === 'draft')
-  const releasable = drafts.filter(
-    (r) => (summary(r)?.question_count ?? 0) > 0 && !!templateFor(r)?.closes_at
-  )
+  const { data: workflow } = useWorkflow(scope.cycleId)
+  const blockedFor = (roleId: string) =>
+    releaseBlocked(workflow, 'applications', roleId)
+  const releasable = drafts.filter((r) => !blockedFor(r))
   const setStep = useSetOpeningStep()
   const toast = useToast()
   const [confirmAll, setConfirmAll] = useState(false)
@@ -97,7 +101,7 @@ export function ApplicationHubClient() {
               disabled={setStep.isPending}
               title={
                 releasable.length < drafts.length
-                  ? `${drafts.length - releasable.length} still need a form or deadline`
+                  ? `${drafts.length - releasable.length} can't be released yet`
                   : undefined
               }
               onClick={() => setConfirmAll(true)}
@@ -164,6 +168,11 @@ export function ApplicationHubClient() {
                 roleName={scope.roles.roleLabel(roleId)}
                 questions={summary(roleId)?.question_count ?? 0}
                 applicants={summary(roleId)?.submission_count ?? 0}
+                blocked={
+                  templateFor(roleId)?.status === 'draft'
+                    ? blockedFor(roleId)
+                    : null
+                }
               />
             ))
           )}
@@ -189,6 +198,7 @@ function PositionRelease({
   roleName,
   questions,
   applicants,
+  blocked: missing,
 }: {
   cycleId: string
   roleId: string
@@ -196,6 +206,7 @@ function PositionRelease({
   roleName: string
   questions: number
   applicants: number
+  blocked: string | null
 }) {
   const setStep = useSetOpeningStep()
   const { cycle } = useCycleScope()
@@ -203,7 +214,6 @@ function PositionRelease({
   const status = template?.status
   const action = status ? NEXT_ACTION[status] : null
   const [confirming, setConfirming] = useState(false)
-  const missing = releaseBlocker(questions > 0, !!template?.closes_at)
   const blocked = action?.to === 'open' && !!missing
   const router = useRouter()
 
@@ -289,7 +299,9 @@ function PositionRelease({
             template?.review_status === 'open' ||
             template?.review_status === 'closed'
               ? "Reviews have started, so the deadline can't move."
-              : undefined
+              : questions === 0
+                ? 'Add application questions first'
+                : undefined
           }
         />
       </div>

@@ -33,6 +33,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/queries/keys'
 import {
   released,
+  releaseBlocked,
   useWorkflow,
   useWorkflowMutations,
 } from '@/lib/queries/workflow'
@@ -156,9 +157,10 @@ export function DraftClient() {
   const queryClient = useQueryClient()
   const { data: workflow } = useWorkflow(cycleId)
   const workflowMutations = useWorkflowMutations(cycleId)
-  const decisionsDone = !!(workflow?.steps ?? []).find(
-    (s) => s.step === 'decisions'
-  )?.completed_at
+  const feedbackBlocked =
+    roleIds
+      .map((r) => releaseBlocked(workflow, 'feedback', r))
+      .find((reason) => !!reason) ?? null
   const feedbackOpen = roleIds.some((r) => released(workflow, 'feedback', r))
 
   async function openFeedback() {
@@ -235,7 +237,6 @@ export function DraftClient() {
   const decisionOpenings =
     (workflow?.steps ?? []).find((st) => st.step === 'decisions')?.openings ??
     []
-  const left = decisionOpenings.filter((o) => o.applicant_count > 0).length
 
   const header = (
     <>
@@ -327,19 +328,15 @@ export function DraftClient() {
           ) : (
             isChief && (
               <div className="flex items-center gap-3">
-                {!decisionsDone && (
+                {feedbackBlocked && (
                   <span className="text-text-subtle text-xs">
-                    Finalize{' '}
-                    {left === 1
-                      ? 'the last position'
-                      : `${left} more positions`}{' '}
-                    first
+                    {feedbackBlocked}
                   </span>
                 )}
                 <Button
                   onClick={openFeedback}
                   disabled={
-                    !decisionsDone || workflowMutations.release.isPending
+                    !!feedbackBlocked || workflowMutations.release.isPending
                   }
                 >
                   Open Feedback
