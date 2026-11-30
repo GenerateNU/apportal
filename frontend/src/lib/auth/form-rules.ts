@@ -10,6 +10,10 @@ export function emailError(value: string) {
   return undefined
 }
 
+export function validEmailError(value: string) {
+  return EMAIL.test(value.trim()) ? undefined : 'Enter a valid email.'
+}
+
 export function requiredError(value: string, message: string) {
   return value.trim() ? undefined : message
 }

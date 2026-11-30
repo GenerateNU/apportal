@@ -1,5 +1,3 @@
-import { PageSkeleton } from '@/components/ui/skeleton'
-
 export default function Loading() {
-  return <PageSkeleton />
+  return <div role="status" aria-label="Loading" className="min-h-dvh" />
 }

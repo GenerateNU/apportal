@@ -1,11 +1,12 @@
 'use client'
 
+import { AUTH_SUBMIT } from '@/components/auth/AuthShell'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { ensureProfile } from '@/lib/auth/ensure-profile'
-import { isApplyPath, safeRedirect, withRedirect } from '@/lib/auth/redirect'
+import { safeRedirect, withRedirect } from '@/lib/auth/redirect'
 import { emailError, requiredError } from '@/lib/auth/form-rules'
 import { AuthField } from '@/components/auth/AuthField'
 
@@ -13,7 +14,6 @@ export default function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const redirectTo = safeRedirect(searchParams.get('redirectTo'))
-  const applying = isApplyPath(redirectTo)
   const sessionExpired = searchParams.get('sessionExpired') === '1'
 
   const [email, setEmail] = useState('')
@@ -61,13 +61,8 @@ export default function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
       {sessionExpired && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-700">
+        <p className="bg-amber-50 px-3 py-2 text-sm text-amber-700">
           Your session expired. Please sign in again.
-        </p>
-      )}
-      {applying && (
-        <p className="text-text-secondary rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
-          Please sign in or create an account to apply.
         </p>
       )}
 
@@ -88,6 +83,7 @@ export default function LoginForm() {
         label="Password"
         type="password"
         autoComplete="current-password"
+        placeholder="Your password"
         value={password}
         onChange={setPassword}
         error={errors.password}
@@ -107,7 +103,7 @@ export default function LoginForm() {
       <button
         type="submit"
         disabled={isSubmitting || invalid}
-        className="bg-ink text-brand-white mt-2 rounded-md px-3 py-2 text-sm font-semibold disabled:opacity-60"
+        className={AUTH_SUBMIT}
       >
         {isSubmitting ? 'Signing in…' : 'Sign in'}
       </button>

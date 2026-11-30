@@ -1,5 +1,6 @@
 'use client'
 
+import { AUTH_SUBMIT } from '@/components/auth/AuthShell'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -106,7 +107,7 @@ export default function SignupForm() {
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
       {applying && (
-        <p className="text-text-secondary rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
+        <p className="text-text-secondary border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
           Please create an account to apply.
         </p>
       )}
@@ -115,6 +116,7 @@ export default function SignupForm() {
         label="Full name"
         type="text"
         autoComplete="name"
+        placeholder="Ava Silva"
         value={fullName}
         onChange={setFullName}
         error={errors.fullName}
@@ -128,6 +130,7 @@ export default function SignupForm() {
         inputMode="numeric"
         autoComplete="off"
         maxLength={9}
+        placeholder="9-digit NUID"
         value={nuid}
         onChange={setNuid}
         error={errors.nuid}
@@ -151,6 +154,7 @@ export default function SignupForm() {
         label="Password"
         type="password"
         autoComplete="new-password"
+        placeholder="At least 8 characters"
         value={password}
         onChange={setPassword}
         error={errors.password}
@@ -162,6 +166,7 @@ export default function SignupForm() {
         label="Confirm password"
         type="password"
         autoComplete="new-password"
+        placeholder="Re-enter your password"
         value={confirmPassword}
         onChange={setConfirmPassword}
         error={errors.confirmPassword}
@@ -173,7 +178,7 @@ export default function SignupForm() {
       <button
         type="submit"
         disabled={isSubmitting || invalid}
-        className="bg-ink text-brand-white mt-2 rounded-md px-3 py-2 text-sm font-semibold disabled:opacity-60"
+        className={AUTH_SUBMIT}
       >
         {isSubmitting ? 'Creating account…' : 'Create account'}
       </button>

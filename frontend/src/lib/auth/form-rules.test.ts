@@ -5,6 +5,7 @@ import {
   newPasswordError,
   nuidError,
   requiredError,
+  validEmailError,
 } from './form-rules'
 
 describe('form rules', () => {
@@ -32,6 +33,12 @@ describe('form rules', () => {
       'Passwords don’t match.'
     )
     expect(confirmPasswordError('secret1', 'secret1')).toBeUndefined()
+  })
+
+  it('checks any valid email for password resets', () => {
+    expect(validEmailError('')).toBe('Enter a valid email.')
+    expect(validEmailError('nope')).toBe('Enter a valid email.')
+    expect(validEmailError('a@gmail.com')).toBeUndefined()
   })
 
   it('requires a value', () => {
