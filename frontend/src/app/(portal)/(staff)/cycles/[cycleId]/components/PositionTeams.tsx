@@ -379,6 +379,7 @@ function GroupPicker({
           >
             <span className="text-ink truncate">
               {names.length ? names.join(', ') : 'Everyone'}
+              <span className="text-text-subtle"> · {people.length}</span>
             </span>
             <ChevronDown size={14} className="text-text-subtle shrink-0" />
           </button>
@@ -420,7 +421,7 @@ function GroupPicker({
           </div>
         </PopoverContent>
       </Popover>
-      {picked.length > 0 && <Faces names={people} />}
+      <Faces names={people} />
     </div>
   )
 }

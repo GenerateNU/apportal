@@ -135,7 +135,19 @@ function PhaseRow({
 }) {
   const locked = phase.status === 'locked'
   const only = phase.steps.length === 1 ? phase.steps[0] : undefined
-  if (only && !locked && !only.locked) {
+  if (only && (locked || only.locked)) {
+    return (
+      <li>
+        <Tooltip label={only.locked ?? phase.lockedReason ?? ''}>
+          <span className="text-ink/40 flex w-full cursor-not-allowed items-center gap-2.5 px-3 py-1.5 text-sm font-medium">
+            <StageDot phase={phase} index={index} />
+            <span className="flex-1 truncate">{phase.label}</span>
+          </span>
+        </Tooltip>
+      </li>
+    )
+  }
+  if (only) {
     const active = stepActive(pathname, search, only)
     return (
       <li>
