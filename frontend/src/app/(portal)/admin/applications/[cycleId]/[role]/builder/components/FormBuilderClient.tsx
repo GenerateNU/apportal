@@ -414,6 +414,7 @@ function FormBuilder({
                 />
 
                 <DndContext
+                  id="formbuilderclient-208"
                   sensors={sensors}
                   collisionDetection={closestCenter}
                   onDragEnd={handleDragEnd}

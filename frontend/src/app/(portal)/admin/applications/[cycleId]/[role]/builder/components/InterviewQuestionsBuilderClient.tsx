@@ -201,6 +201,7 @@ export function InterviewQuestionsBuilderClient({
             <ScoreSummary groups={groups} />
           )}
           <DndContext
+            id="interviewquestionsbuilderclient-928"
             sensors={sensors}
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}

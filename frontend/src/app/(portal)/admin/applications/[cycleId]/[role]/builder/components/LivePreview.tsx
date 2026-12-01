@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Paperclip } from 'lucide-react'
 import { MarkdownContent } from '@/components/MarkdownContent'
+import { ScoreScale } from '@/components/ui/score-scale'
 import { Card } from '@/components/ui/card'
 import {
   Select,
@@ -14,6 +15,27 @@ import {
 import { groupQuestionsIntoPages } from '@/lib/applicationPages'
 import type { QuestionCardQuestion } from './QuestionCard'
 import { useRoleLookup } from '@/lib/queries/roles'
+
+function PreviewScore({
+  label,
+  min,
+  max,
+}: {
+  label: string
+  min: number
+  max: number
+}) {
+  const [value, setValue] = useState<number>()
+  return (
+    <ScoreScale
+      label={label}
+      min={min}
+      max={max}
+      value={value}
+      onChange={setValue}
+    />
+  )
+}
 
 function PreviewField({ question }: { question: QuestionCardQuestion }) {
   const options = question.options ?? []
@@ -113,13 +135,10 @@ function PreviewField({ question }: { question: QuestionCardQuestion }) {
       )}
 
       {question.question_type === 'score' && (
-        <input
-          type="number"
+        <PreviewScore
+          label={question.question_text || 'Untitled question'}
           min={question.score_min ?? 1}
           max={question.score_max ?? 5}
-          placeholder={`${question.score_min ?? 1}–${question.score_max ?? 5}`}
-          className="text-text-default focus:border-ink focus:ring-ink w-24 rounded-md border border-gray-300 px-4 py-2.5 text-base outline-none focus:ring-1"
-          onWheel={(e) => e.currentTarget.blur()}
         />
       )}
     </div>

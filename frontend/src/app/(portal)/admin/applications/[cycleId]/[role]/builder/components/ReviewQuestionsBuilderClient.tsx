@@ -131,6 +131,7 @@ export function ReviewQuestionsBuilderClient({
         <div className="mx-auto flex max-w-2xl flex-col gap-4">
           {order.length > 0 && <RankingSummary questions={order} />}
           <DndContext
+            id="reviewquestionsbuilderclient-624"
             sensors={sensors}
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}

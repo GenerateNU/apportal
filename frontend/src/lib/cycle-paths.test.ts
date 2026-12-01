@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { isNavItemActive } from '@/components/nav/NavItem'
-import { cycleHref, cycleIdFromPath, toCycleTemplate } from './cycle-paths'
+import {
+  builderCycleIdFromPath,
+  cycleHref,
+  cycleIdFromPath,
+  toCycleTemplate,
+} from './cycle-paths'
 
 describe('cycleHref', () => {
   it('puts the cycle id into a template', () => {
@@ -31,6 +36,13 @@ describe('cycleIdFromPath', () => {
   it('reads the id from a cycle path', () => {
     expect(cycleIdFromPath('/cycles/c1/teams')).toBe('c1')
     expect(cycleIdFromPath('/my-work')).toBeUndefined()
+  })
+
+  it('reads the id from a form builder path', () => {
+    expect(builderCycleIdFromPath('/admin/applications/c1/r1/builder')).toBe(
+      'c1'
+    )
+    expect(builderCycleIdFromPath('/cycles/c1/teams')).toBeUndefined()
   })
 })
 

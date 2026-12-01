@@ -9,3 +9,7 @@ export function toCycleTemplate(pathname: string): string {
 export function cycleIdFromPath(pathname: string): string | undefined {
   return pathname.match(/^\/cycles\/([^/?#]+)/)?.[1]
 }
+
+export function builderCycleIdFromPath(pathname: string): string | undefined {
+  return pathname.match(/^\/admin\/applications\/([^/?#]+)\//)?.[1]
+}

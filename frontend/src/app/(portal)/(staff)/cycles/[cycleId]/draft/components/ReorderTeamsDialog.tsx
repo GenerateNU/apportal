@@ -105,6 +105,7 @@ export function ReorderTeamsDialog({
         </DialogHeader>
 
         <DndContext
+          id="reorderteamsdialog-824"
           sensors={sensors}
           collisionDetection={closestCenter}
           onDragEnd={handleDragEnd}

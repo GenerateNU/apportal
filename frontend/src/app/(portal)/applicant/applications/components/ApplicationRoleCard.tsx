@@ -7,9 +7,9 @@ import type { Application, ApplicationTemplate, Cycle } from '@/lib/api/types'
 import { cn, formatDate } from '@/lib/utils'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { APPLICANT_STATUS } from '../lib/status'
+import { Badge } from '@/components/ui/badge'
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const TAG = 'shrink-0 px-2 py-0.5 text-xs font-medium'
 
 function closingLabel(closesAt: string, now: number) {
   const days = Math.ceil((new Date(closesAt).getTime() - now) / DAY_MS)
@@ -60,9 +60,11 @@ export function ApplicationRoleCard({
           {roleLabel(role) || template.title}
         </h4>
         {status ? (
-          <span className={cn(TAG, status.className)}>{status.label}</span>
+          <Badge className={cn('shrink-0', status.className)}>
+            {status.label}
+          </Badge>
         ) : isDraft ? (
-          <span className={cn(TAG, 'bg-ink text-white')}>In progress</span>
+          <Badge className="shrink-0">In progress</Badge>
         ) : null}
       </div>
 

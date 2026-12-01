@@ -150,12 +150,8 @@ function ApplicationRows({
             <span className="text-text-muted truncate text-sm">
               {cycle?.name ?? '—'}
             </span>
-            <span>
-              {branch ? (
-                <Badge size="sm">{branch.name}</Badge>
-              ) : (
-                <span className="text-text-subtle text-sm">—</span>
-              )}
+            <span className="text-text-muted truncate text-sm">
+              {branch?.name ?? '—'}
             </span>
             <span className="text-text-subtle text-sm">
               <span className="mr-1.5 lg:hidden">

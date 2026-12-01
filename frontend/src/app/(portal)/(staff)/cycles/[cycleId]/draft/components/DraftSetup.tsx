@@ -95,6 +95,7 @@ export function DraftSetup({
           </p>
         ) : (
           <DndContext
+            id="draftsetup-280"
             sensors={sensors}
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
