@@ -8,13 +8,20 @@ import { cn } from '@/lib/utils'
 export function MarkdownContent({
   children,
   className,
+  variant = 'default',
 }: {
   children: string
   className?: string
+  variant?: 'default' | 'article'
 }) {
+  const article = variant === 'article'
   return (
     <div
-      className={cn('flex flex-col gap-3 [overflow-wrap:anywhere]', className)}
+      className={cn(
+        'flex flex-col [overflow-wrap:anywhere]',
+        article ? 'text-text-secondary gap-4 text-base leading-7' : 'gap-3',
+        className
+      )}
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
@@ -29,21 +36,51 @@ export function MarkdownContent({
               {children}
             </a>
           ),
-          ul: ({ children }) => <ul className="list-disc pl-5">{children}</ul>,
+          ul: ({ children }) => (
+            <ul
+              className={cn(
+                'list-disc pl-5',
+                article && 'flex flex-col gap-1.5'
+              )}
+            >
+              {children}
+            </ul>
+          ),
           ol: ({ children }) => (
-            <ol className="list-decimal pl-5">{children}</ol>
+            <ol
+              className={cn(
+                'list-decimal pl-5',
+                article && 'flex flex-col gap-1.5'
+              )}
+            >
+              {children}
+            </ol>
           ),
           strong: ({ children }) => (
-            <strong className="font-semibold">{children}</strong>
+            <strong className={cn('font-semibold', article && 'text-ink')}>
+              {children}
+            </strong>
           ),
           h1: ({ children }) => (
             <h1 className="text-lg font-semibold">{children}</h1>
           ),
-          h2: ({ children }) => (
-            <h2 className="text-base font-semibold">{children}</h2>
-          ),
+          h2: ({ children }) =>
+            article ? (
+              <h2 className="font-display text-ink mt-6 text-lg font-bold tracking-tight uppercase first:mt-0">
+                {children}
+              </h2>
+            ) : (
+              <h2 className="text-base font-semibold">{children}</h2>
+            ),
           h3: ({ children }) => (
-            <h3 className="text-sm font-semibold">{children}</h3>
+            <h3
+              className={cn(
+                'font-semibold',
+                article ? 'text-ink mt-2 text-base' : 'text-sm'
+              )}
+            >
+              {children}
+            </h3>
           ),
           blockquote: ({ children }) => (
             <blockquote className="border-l-2 border-gray-300 pl-3 italic">

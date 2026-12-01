@@ -23,9 +23,18 @@ export default function ResetPasswordForm() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const password = String(fields.get('password') ?? '')
+    setPassword(password)
+    const confirmPassword = String(fields.get('confirmPassword') ?? '')
+    setConfirmPassword(confirmPassword)
     setError(null)
     setTried(true)
-    if (invalid) return
+    if (
+      newPasswordError(password) ||
+      confirmPasswordError(confirmPassword, password)
+    )
+      return
 
     setIsSubmitting(true)
 
@@ -72,7 +81,8 @@ export default function ResetPasswordForm() {
 
       <button
         type="submit"
-        disabled={isSubmitting || invalid}
+        disabled={isSubmitting}
+        aria-disabled={invalid}
         className={AUTH_SUBMIT}
       >
         {isSubmitting ? 'Saving…' : 'Update password'}

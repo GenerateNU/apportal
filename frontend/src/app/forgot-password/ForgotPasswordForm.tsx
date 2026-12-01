@@ -22,9 +22,12 @@ export default function ForgotPasswordForm() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const email = String(fields.get('email') ?? '')
+    setEmail(email)
     setError(null)
     setTried(true)
-    if (emailInvalid) return
+    if (validEmailError(email)) return
     setIsSubmitting(true)
 
     const supabase = createClient()
@@ -89,7 +92,8 @@ export default function ForgotPasswordForm() {
 
       <button
         type="submit"
-        disabled={isSubmitting || !!emailInvalid}
+        disabled={isSubmitting}
+        aria-disabled={!!emailInvalid}
         className={AUTH_SUBMIT}
       >
         {isSubmitting ? 'Sending…' : 'Send reset link'}

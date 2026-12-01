@@ -52,4 +52,4 @@ export function AuthShell({
 }
 
 export const AUTH_SUBMIT =
-  'font-display bg-ink hover:bg-ink/85 mt-2 h-10 px-3 text-sm font-bold tracking-wide text-white uppercase transition-colors disabled:opacity-40'
+  'font-display bg-ink hover:bg-ink/85 mt-2 h-10 px-3 text-sm font-bold tracking-wide text-white uppercase transition-colors disabled:opacity-40 aria-disabled:opacity-40 aria-disabled:hover:bg-ink'

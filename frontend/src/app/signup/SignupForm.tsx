@@ -42,9 +42,27 @@ export default function SignupForm() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const fullName = String(fields.get('fullName') ?? '')
+    setFullName(fullName)
+    const nuid = String(fields.get('nuid') ?? '')
+    setNuid(nuid)
+    const email = String(fields.get('email') ?? '')
+    setEmail(email)
+    const password = String(fields.get('password') ?? '')
+    setPassword(password)
+    const confirmPassword = String(fields.get('confirmPassword') ?? '')
+    setConfirmPassword(confirmPassword)
     setError(null)
     setTried(true)
-    if (invalid) return
+    if (
+      requiredError(fullName, 'Enter your full name.') ||
+      nuidError(nuid) ||
+      emailError(email) ||
+      newPasswordError(password) ||
+      confirmPasswordError(confirmPassword, password)
+    )
+      return
 
     setIsSubmitting(true)
 
@@ -177,7 +195,8 @@ export default function SignupForm() {
 
       <button
         type="submit"
-        disabled={isSubmitting || invalid}
+        disabled={isSubmitting}
+        aria-disabled={invalid}
         className={AUTH_SUBMIT}
       >
         {isSubmitting ? 'Creating account…' : 'Create account'}
