@@ -1,8 +1,6 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { useBranches } from '@/lib/queries/branches'
-import { useCycle } from '@/lib/queries/cycles'
 
 export const APPLY_HREF = '/applicant/applications'
 export type ApplicationsTab = 'open' | 'mine'
@@ -24,13 +22,4 @@ export function ApplicantPage({ children }: { children: React.ReactNode }) {
       {children}
     </div>
   )
-}
-
-export function useCycleCrumb(cycleId: string, cycleName: string) {
-  const { data: cycle } = useCycle(cycleId)
-  const { data: branches = [] } = useBranches()
-  const branch = branches.find((b) => b.id === cycle?.branch_id)
-  return branch
-    ? [{ label: branch.name }, { label: cycleName }]
-    : [{ label: cycleName }]
 }

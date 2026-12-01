@@ -99,7 +99,7 @@ function ApplicationList({
 }
 
 const ROW =
-  'grid items-center gap-x-4 gap-y-1 px-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_7rem_8rem_8rem]'
+  'grid items-center gap-x-4 gap-y-1 px-5 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]'
 
 function ApplicationRows({
   applications,

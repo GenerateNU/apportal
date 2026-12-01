@@ -52,11 +52,7 @@ import type { AnswerValue } from '../../components/QuestionField'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageSkeletonBody } from '@/components/ui/skeleton'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
-import {
-  ApplicantPage,
-  useCycleCrumb,
-  useOriginCrumb,
-} from '../../components/ApplicantPage'
+import { ApplicantPage, useOriginCrumb } from '../../components/ApplicantPage'
 import { SectionDots } from './SectionDots'
 import { RoleOverview } from './RoleDescription'
 import { SegmentedTabs } from '@/components/ui/segmented-tabs'
@@ -231,7 +227,6 @@ function ResumeGate({
   if (showSubmittedOverview && submittedApp && template?.description) {
     return (
       <SubmittedOverview
-        cycleId={cycleId}
         cycleName={cycleName}
         role={role}
         applicationId={submittedApp.id}
@@ -256,20 +251,17 @@ function ResumeGate({
 }
 
 function SubmittedOverview({
-  cycleId,
   cycleName,
   role,
   applicationId,
   description,
 }: {
-  cycleId: string
   cycleName: string
   role: string
   applicationId: string
   description: string
 }) {
   const { roleLabel } = useRoleLookup()
-  const cycleCrumb = useCycleCrumb(cycleId, cycleName)
   const origin = useOriginCrumb()
   return (
     <ApplicantPage>
@@ -281,7 +273,6 @@ function SubmittedOverview({
               <Breadcrumbs
                 items={[
                   { label: origin.label, href: origin.href },
-                  ...cycleCrumb,
                   { label: roleLabel(role) },
                 ]}
               />
@@ -333,7 +324,6 @@ function Form({
   initialSubmission: CodeSubmission | null
 }) {
   const { roleLabel } = useRoleLookup()
-  const cycleCrumb = useCycleCrumb(cycleId, cycleName)
   const origin = useOriginCrumb()
   const { data: questions = [] } = useQuestions(cycleId, role)
   const { data: challenges = [] } = useChallenges(cycleId, role)
@@ -839,7 +829,6 @@ function Form({
               <Breadcrumbs
                 items={[
                   { label: origin.label, onClick: handleBack },
-                  ...cycleCrumb,
                   { label: roleLabel(role) },
                 ]}
               />

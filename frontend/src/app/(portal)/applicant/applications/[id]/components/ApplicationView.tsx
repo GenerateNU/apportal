@@ -4,11 +4,7 @@ import { useMemo } from 'react'
 import { TemplateNote } from '../../components/TemplateNote'
 import { Lock } from 'lucide-react'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
-import {
-  ApplicantPage,
-  useCycleCrumb,
-  useOriginCrumb,
-} from '../../components/ApplicantPage'
+import { ApplicantPage, useOriginCrumb } from '../../components/ApplicantPage'
 import { PageHeader } from '@/components/ui/page-header'
 import { useApplicationTemplate } from '@/lib/queries/application-templates'
 import { useApplication } from '@/lib/queries/applications'
@@ -36,7 +32,6 @@ export function ApplicationView({
   role: string
 }) {
   const { roleLabel } = useRoleLookup()
-  const cycleCrumb = useCycleCrumb(cycleId, cycleName)
   const origin = useOriginCrumb()
   const { data: application } = useApplication(applicationId)
   const { data: questions = [] } = useQuestions(cycleId, role)
@@ -69,11 +64,7 @@ export function ApplicationView({
         <PageHeader
           className="mb-6"
           stickyClassName="mx-auto w-full max-w-3xl"
-          back={
-            <Breadcrumbs
-              items={[origin, ...cycleCrumb, { label: roleLabel(role) }]}
-            />
-          }
+          back={<Breadcrumbs items={[origin, { label: roleLabel(role) }]} />}
           title={roleLabel(role)}
           subtitle={cycleName}
         />
