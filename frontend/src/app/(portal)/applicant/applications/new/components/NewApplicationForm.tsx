@@ -776,7 +776,16 @@ function Form({
     if (offset < 0) {
       scroller.scrollTop = Math.max(0, scroller.scrollTop + offset - 24)
     }
-  }, [pageIndex, tab])
+  }, [pageIndex])
+
+  const rootRef = useRef<HTMLDivElement>(null)
+  const shownTabRef = useRef(tab)
+  useLayoutEffect(() => {
+    if (shownTabRef.current === tab) return
+    shownTabRef.current = tab
+    const scroller = rootRef.current && scrollParent(rootRef.current)
+    if (scroller) scroller.scrollTop = 0
+  }, [tab])
 
   async function ensureApplicationId() {
     await waitForIdle()
@@ -821,7 +830,7 @@ function Form({
 
   return (
     <ApplicantPage>
-      <div className="mx-auto w-full max-w-3xl">
+      <div ref={rootRef} className="mx-auto w-full max-w-3xl">
         <header className="mb-6">
           <PageHeader
             back={
@@ -863,10 +872,7 @@ function Form({
             action={
               <Button
                 disabled={deadlineClosed}
-                onClick={() => {
-                  scrollToTopRef.current = true
-                  setTab('application')
-                }}
+                onClick={() => setTab('application')}
               >
                 Apply
                 <ArrowRight size={14} />
