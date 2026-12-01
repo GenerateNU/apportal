@@ -88,6 +88,8 @@ function Loading() {
   )
 }
 
+const PAGE_TOP = '__page_top__'
+
 export function NewApplicationForm({
   cycleId,
   cycleName,
@@ -316,6 +318,7 @@ function Form({
   // this only flips once it actually rejects a save/submit with a 403.
   const deadlineClosed = deadlineRejected
   const pendingScrollRef = useRef<string | null>(null)
+  const pageTopRef = useRef<HTMLDivElement>(null)
   const mobileOutlineRef = useRef<HTMLDetailsElement>(null)
 
   const pages = useMemo(() => groupQuestionsIntoPages(questions), [questions])
@@ -672,7 +675,7 @@ function Form({
         ? 'challenge'
         : (pages[next]?.questions[0]?.id ?? null)
     )
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    pendingScrollRef.current = PAGE_TOP
   }
 
   function handleNextPage() {
@@ -694,6 +697,10 @@ function Form({
     const id = pendingScrollRef.current
     if (!id) return
     pendingScrollRef.current = null
+    if (id === PAGE_TOP) {
+      pageTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
     document
       .getElementById(`question-${id}`)
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -800,6 +807,7 @@ function Form({
               problemIds={problemIds}
               answeredIds={answeredIds}
               challengeName={challenge?.name}
+              currentPage={pageIndex}
               onNavigate={handleOutlineNavigate}
             />
           </div>
@@ -815,11 +823,16 @@ function Form({
             problemIds={problemIds}
             answeredIds={answeredIds}
             challengeName={challenge?.name}
+            currentPage={pageIndex}
             onNavigate={handleOutlineNavigate}
           />
         </aside>
 
-        <div className="min-w-0" onFocusCapture={handleFocusCapture}>
+        <div
+          ref={pageTopRef}
+          className="min-w-0 scroll-mt-24"
+          onFocusCapture={handleFocusCapture}
+        >
           <div
             key={pageIndex}
             className={`animate-in fade-in duration-300 ease-out motion-reduce:animate-none ${pageDirection === 'forward' ? 'slide-in-from-right-8' : 'slide-in-from-left-8'}`}
