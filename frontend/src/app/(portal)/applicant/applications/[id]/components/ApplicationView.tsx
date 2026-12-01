@@ -4,11 +4,7 @@ import { useMemo } from 'react'
 import { TemplateNote } from '../../components/TemplateNote'
 import { Lock } from 'lucide-react'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
-import {
-  ApplicantPage,
-  useCycleCrumb,
-  useOriginCrumb,
-} from '../../components/ApplicantPage'
+import { ApplicantPage, useOriginCrumb } from '../../components/ApplicantPage'
 import { PageHeader } from '@/components/ui/page-header'
 import { useApplicationTemplate } from '@/lib/queries/application-templates'
 import { useApplication } from '@/lib/queries/applications'
@@ -36,7 +32,6 @@ export function ApplicationView({
   role: string
 }) {
   const { roleLabel } = useRoleLookup()
-  const cycleCrumb = useCycleCrumb(cycleId, cycleName)
   const origin = useOriginCrumb()
   const { data: application } = useApplication(applicationId)
   const { data: questions = [] } = useQuestions(cycleId, role)
@@ -65,57 +60,56 @@ export function ApplicationView({
 
   return (
     <ApplicantPage>
-      <PageHeader
-        className="mb-6"
-        back={
-          <Breadcrumbs
-            items={[origin, ...cycleCrumb, { label: roleLabel(role) }]}
-          />
-        }
-        title={roleLabel(role)}
-        subtitle={cycleName}
-      />
-
-      <div>
-        <div className="border-border bg-muted/40 text-text-muted mb-6 flex items-center gap-2 border px-4 py-3 text-sm">
-          <Lock size={14} className="shrink-0" />
-          You&apos;ve submitted this application. It can no longer be edited.
-        </div>
-
-        {template?.description && (
-          <TemplateNote
-            label="About this role"
-            className="mb-6"
-            expandable={false}
-          >
-            {template.description}
-          </TemplateNote>
-        )}
-
-        <ApplicationFields
-          questions={questions}
-          challenge={challenges[0]}
-          values={values}
-          onValueChange={noop}
-          applicationId={applicationId}
-          resumeUrl={application?.resume_url ?? ''}
-          onResumeChange={noop}
-          availability={application?.availability ?? {}}
-          onAvailabilityChange={noop}
-          submissionUrl={submission?.submission_url ?? ''}
-          onSubmissionChange={noop}
-          disabled
+      <div className="mx-auto w-full max-w-3xl">
+        <PageHeader
+          className="mb-6"
+          stickyClassName="mx-auto w-full max-w-3xl"
+          back={<Breadcrumbs items={[origin, { label: roleLabel(role) }]} />}
+          title={roleLabel(role)}
+          subtitle={cycleName}
         />
 
-        {template?.instructions && (
-          <TemplateNote
-            label="Instructions"
-            className="mt-6"
-            expandable={false}
-          >
-            {template.instructions}
-          </TemplateNote>
-        )}
+        <div>
+          <div className="border-border bg-muted/40 text-text-muted mb-8 flex items-center gap-2 border px-4 py-3 text-sm">
+            <Lock size={14} className="shrink-0" />
+            You&apos;ve submitted this application. It can no longer be edited.
+          </div>
+
+          {template?.description && (
+            <TemplateNote
+              label="About this role"
+              className="mb-8"
+              expandable={false}
+            >
+              {template.description}
+            </TemplateNote>
+          )}
+
+          <ApplicationFields
+            questions={questions}
+            challenge={challenges[0]}
+            values={values}
+            onValueChange={noop}
+            applicationId={applicationId}
+            resumeUrl={application?.resume_url ?? ''}
+            onResumeChange={noop}
+            availability={application?.availability ?? {}}
+            onAvailabilityChange={noop}
+            submissionUrl={submission?.submission_url ?? ''}
+            onSubmissionChange={noop}
+            disabled
+          />
+
+          {template?.instructions && (
+            <TemplateNote
+              label="Instructions"
+              className="mt-6"
+              expandable={false}
+            >
+              {template.instructions}
+            </TemplateNote>
+          )}
+        </div>
       </div>
     </ApplicantPage>
   )

@@ -13,7 +13,13 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
   return null
 }
 
-export function StickyBar({ children }: { children: React.ReactNode }) {
+export function StickyBar({
+  children,
+  contentClassName,
+}: {
+  children: React.ReactNode
+  contentClassName?: string
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState<Box | null>(null)
 
@@ -51,7 +57,9 @@ export function StickyBar({ children }: { children: React.ReactNode }) {
           style={{ top: box.top, left: box.left, width: box.width }}
           className="fixed z-30 border-b border-gray-200 bg-white/95 backdrop-blur-sm"
         >
-          <div className={`${PAGE_X} py-3`}>{children}</div>
+          <div className={`${PAGE_X} py-3`}>
+            <div className={contentClassName}>{children}</div>
+          </div>
         </div>
       )}
     </>

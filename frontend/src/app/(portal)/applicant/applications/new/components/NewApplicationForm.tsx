@@ -4,9 +4,10 @@ import {
   SaveIndicator,
   type SaveIndicatorStatus,
 } from '@/components/ui/save-indicator'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ArrowRight, ChevronDown, Loader2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react'
 import { TemplateNote } from '../../components/TemplateNote'
 import { Button } from '@/components/ui/button'
 import {
@@ -51,12 +52,10 @@ import type { AnswerValue } from '../../components/QuestionField'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageSkeletonBody } from '@/components/ui/skeleton'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
-import {
-  ApplicantPage,
-  useCycleCrumb,
-  useOriginCrumb,
-} from '../../components/ApplicantPage'
-import { QuestionOutline } from './QuestionOutline'
+import { ApplicantPage, useOriginCrumb } from '../../components/ApplicantPage'
+import { SectionDots } from './SectionDots'
+import { RoleOverview } from './RoleDescription'
+import { SegmentedTabs } from '@/components/ui/segmented-tabs'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { Tooltip } from '@/components/Tooltip'
 
@@ -86,6 +85,27 @@ function Loading() {
       </div>
     </ApplicantPage>
   )
+}
+
+function isTypingTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  if (target.closest('[role="listbox"],[role="combobox"],[role="radiogroup"]'))
+    return true
+  if (target instanceof HTMLInputElement) {
+    return !['checkbox', 'button', 'submit'].includes(target.type)
+  }
+  return (
+    target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement
+  )
+}
+
+function scrollParent(el: HTMLElement) {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node)
+    if (overflowY === 'auto' || overflowY === 'scroll') return node
+  }
+  return document.scrollingElement as HTMLElement | null
 }
 
 export function NewApplicationForm({
@@ -160,8 +180,11 @@ function ResumeGate({
   const { data: existingSubmission, isLoading: loadingSubmission } =
     useSubmission(isDraft ? existingApp.id : '')
 
+  const { isLoading: loadingTemplate } = useApplicationTemplate(cycleId, role)
+
   const notReady =
     loadingExisting ||
+    loadingTemplate ||
     (!!existingApp && existingApp.stage !== 'draft') ||
     (isDraft && (loadingAnswers || loadingSubmission))
 
@@ -187,11 +210,30 @@ function ResumeGate({
     })
   }
 
+  const submittedApp =
+    !initialData && existingApp && existingApp.stage !== 'draft'
+      ? existingApp
+      : null
+  const { data: template } = useApplicationTemplate(cycleId, role)
+  const showSubmittedOverview =
+    !!submittedApp && !loadingTemplate && !!template?.description
+
   useEffect(() => {
-    if (existingApp && existingApp.stage !== 'draft') {
-      router.replace(`/applicant/applications/${existingApp.id}`)
+    if (submittedApp && !loadingTemplate && !template?.description) {
+      router.replace(`/applicant/applications/${submittedApp.id}`)
     }
-  }, [existingApp, router])
+  }, [submittedApp, loadingTemplate, template?.description, router])
+
+  if (showSubmittedOverview && submittedApp && template?.description) {
+    return (
+      <SubmittedOverview
+        cycleName={cycleName}
+        role={role}
+        applicationId={submittedApp.id}
+        description={template.description}
+      />
+    )
+  }
 
   if (!initialData) return <Loading />
 
@@ -205,6 +247,53 @@ function ResumeGate({
       initialAnswers={initialData.answers}
       initialSubmission={initialData.submission}
     />
+  )
+}
+
+function SubmittedOverview({
+  cycleName,
+  role,
+  applicationId,
+  description,
+}: {
+  cycleName: string
+  role: string
+  applicationId: string
+  description: string
+}) {
+  const { roleLabel } = useRoleLookup()
+  const origin = useOriginCrumb()
+  return (
+    <ApplicantPage>
+      <div className="mx-auto w-full max-w-3xl">
+        <header className="mb-8">
+          <PageHeader
+            stickyClassName="mx-auto w-full max-w-3xl"
+            back={
+              <Breadcrumbs
+                items={[
+                  { label: origin.label, href: origin.href },
+                  { label: roleLabel(role) },
+                ]}
+              />
+            }
+            title={roleLabel(role)}
+            subtitle={cycleName}
+          />
+        </header>
+        <RoleOverview
+          description={description}
+          action={
+            <Button asChild>
+              <Link href={`/applicant/applications/${applicationId}`}>
+                View submitted application
+                <ArrowRight size={14} />
+              </Link>
+            </Button>
+          }
+        />
+      </div>
+    </ApplicantPage>
   )
 }
 
@@ -235,7 +324,6 @@ function Form({
   initialSubmission: CodeSubmission | null
 }) {
   const { roleLabel } = useRoleLookup()
-  const cycleCrumb = useCycleCrumb(cycleId, cycleName)
   const origin = useOriginCrumb()
   const { data: questions = [] } = useQuestions(cycleId, role)
   const { data: challenges = [] } = useChallenges(cycleId, role)
@@ -273,10 +361,6 @@ function Form({
   })
   const form = useApplicationForm(initialFormValues)
   const formValues = useStore(form.store, (state) => state.values)
-  const fieldMeta = useStore(form.store, (state) => state.fieldMeta) as Record<
-    string,
-    { isBlurred?: boolean; isDirty?: boolean } | undefined
-  >
   const formDirty = useStore(form.store, (state) => state.isDirty)
   const values = formValues.answers
   const submissionUrl = formValues.submissionUrl
@@ -315,8 +399,8 @@ function Form({
   // within the real deadline. The backend is the only trustworthy clock, so
   // this only flips once it actually rejects a save/submit with a 403.
   const deadlineClosed = deadlineRejected
-  const pendingScrollRef = useRef<string | null>(null)
-  const mobileOutlineRef = useRef<HTMLDetailsElement>(null)
+  const scrollToTopRef = useRef(false)
+  const pageTopRef = useRef<HTMLDivElement>(null)
 
   const pages = useMemo(() => groupQuestionsIntoPages(questions), [questions])
   const challengePage = challenge ? pages.length : -1
@@ -324,6 +408,7 @@ function Form({
   const lastPage = Math.max(totalPages - 1, 0)
 
   const [resumed, setResumed] = useState(false)
+  const [tab, setTab] = useState<'overview' | 'application'>('overview')
   const [resumeScrollId, setResumeScrollId] = useState<string | null>(null)
   if (!resumed && pages.length > 0) {
     setResumed(true)
@@ -339,6 +424,7 @@ function Form({
       }
     }
     if (resumeId) {
+      setTab('application')
       setPageIndex(resumePage)
       setShownPage(resumePage)
       setFurthestPage(resumePage)
@@ -590,13 +676,6 @@ function Form({
     ? challengeLinkError(submissionUrl)
     : undefined
 
-  function revealed(p: number) {
-    return p !== pageIndex ? p <= furthestPage : p < furthestPage
-  }
-  function engaged(name: string) {
-    const meta = fieldMeta[name]
-    return !!(meta?.isBlurred || meta?.isDirty)
-  }
   const answeredIds = new Set(
     questions
       .filter((q) => !isEmptyAnswer(q, values[q.id]) && !errorFor(q))
@@ -615,31 +694,6 @@ function Form({
   ]
   const activeIndex = activeQuestionId ? order.indexOf(activeQuestionId) : -1
   const passed = new Set(order.slice(0, Math.max(0, activeIndex)))
-  const problemIds = new Set<string>()
-  pages.forEach((page, p) => {
-    for (const q of page.questions) {
-      if (
-        errorFor(q) &&
-        (revealed(p) ||
-          passed.has(q.id) ||
-          engaged(`answers.${q.id}`) ||
-          !isEmptyAnswer(q, values[q.id]))
-      ) {
-        problemIds.add(q.id)
-      }
-    }
-  })
-  if (
-    challengeError &&
-    (revealed(challengePage) ||
-      passed.has('challenge') ||
-      engaged('submissionUrl'))
-  ) {
-    problemIds.add('challenge')
-  }
-
-  const unlockedThrough =
-    pages.reduce((n, p) => n + p.questions.length, 0) - 1 + (challenge ? 1 : 0)
   const missing = [
     ...pages.flatMap((page, p) =>
       page.questions
@@ -649,20 +703,10 @@ function Form({
     ...(challengeError ? [{ id: 'challenge', page: challengePage }] : []),
   ]
 
-  function handleOutlineNavigate(targetPage: number, questionId: string) {
-    setSelectedQuestionId(questionId)
-    setFurthestPage((f) => Math.max(f, targetPage))
-    if (mobileOutlineRef.current) mobileOutlineRef.current.open = false
-    if (targetPage === pageIndex) {
-      const element = document.getElementById(`question-${questionId}`)
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      }
-      return
-    }
-    pendingScrollRef.current = questionId
-    setPageIndex(targetPage)
-  }
+  const sectionTitles = [
+    ...pages.map((p, i) => p.title || `Section ${i + 1}`),
+    ...(challenge ? ['Challenge'] : []),
+  ]
 
   function goToPage(next: number) {
     setPageIndex(next)
@@ -672,8 +716,11 @@ function Form({
         ? 'challenge'
         : (pages[next]?.questions[0]?.id ?? null)
     )
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    scrollToTopRef.current = true
   }
+
+  const showOverview = !!template?.description && tab === 'overview'
+  const pageMissing = missing.filter((m) => m.page === pageIndex).length
 
   function handleNextPage() {
     goToPage(Math.min(lastPage, pageIndex + 1))
@@ -683,21 +730,53 @@ function Form({
     goToPage(Math.max(0, pageIndex - 1))
   }
 
+  const arrowKeysRef = useRef<(event: KeyboardEvent) => void>(() => {})
+  useEffect(() => {
+    arrowKeysRef.current = (event) => {
+      if (showOverview || event.metaKey || event.ctrlKey || event.altKey) return
+      if (isTypingTarget(event.target)) return
+      if (event.key === 'ArrowRight' && pageIndex < lastPage) {
+        if (pageMissing > 0 || deadlineClosed) return
+        event.preventDefault()
+        handleNextPage()
+      } else if (event.key === 'ArrowLeft' && pageIndex > 0) {
+        event.preventDefault()
+        handlePrevPage()
+      }
+    }
+  })
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => arrowKeysRef.current(event)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   function handleFocusCapture(event: React.FocusEvent<HTMLDivElement>) {
     const block = (event.target as HTMLElement).closest('[id^="question-"]')
     if (block) setSelectedQuestionId(block.id.slice('question-'.length))
   }
 
-  // Scroll to a question the outline linked to only after the page it lives
-  // on has actually rendered.
-  useEffect(() => {
-    const id = pendingScrollRef.current
-    if (!id) return
-    pendingScrollRef.current = null
-    document
-      .getElementById(`question-${id}`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  useLayoutEffect(() => {
+    if (!scrollToTopRef.current) return
+    scrollToTopRef.current = false
+    const el = pageTopRef.current
+    const scroller = el && scrollParent(el)
+    if (!el || !scroller) return
+    const offset =
+      el.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+    if (offset < 0) {
+      scroller.scrollTop = Math.max(0, scroller.scrollTop + offset - 24)
+    }
   }, [pageIndex])
+
+  const rootRef = useRef<HTMLDivElement>(null)
+  const shownTabRef = useRef(tab)
+  useLayoutEffect(() => {
+    if (shownTabRef.current === tab) return
+    shownTabRef.current = tab
+    const scroller = rootRef.current && scrollParent(rootRef.current)
+    if (scroller) scroller.scrollTop = 0
+  }, [tab])
 
   async function ensureApplicationId() {
     await waitForIdle()
@@ -742,157 +821,172 @@ function Form({
 
   return (
     <ApplicantPage>
-      <header className="mb-6">
-        <PageHeader
-          back={
-            <Breadcrumbs
-              items={[
-                { label: origin.label, onClick: handleBack },
-                ...cycleCrumb,
-                { label: roleLabel(role) },
-              ]}
-            />
-          }
-          title={roleLabel(role)}
-          subtitle={cycleName}
-          actions={
-            <div className="flex flex-wrap items-center gap-3">
-              <SaveIndicator status={saveStatus} />
-            </div>
-          }
-        />
-      </header>
-
-      {deadlineClosed && (
-        <p className="border-destructive/30 bg-destructive/5 text-destructive mb-6 border px-4 py-3 text-sm">
-          The application deadline has passed. Your answers are saved, but this
-          application can no longer be edited or submitted.
-        </p>
-      )}
-
-      {template?.description && (
-        <TemplateNote
-          label="About this role"
-          className="mb-8"
-          expandable={false}
-        >
-          {template.description}
-        </TemplateNote>
-      )}
-
-      {totalPages > 1 && (
-        <details
-          ref={mobileOutlineRef}
-          className="group mb-6 border border-gray-200 bg-white lg:hidden"
-        >
-          <summary className="text-text-default flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-            Jump to a question
-            <ChevronDown
-              size={16}
-              className="transition-transform group-open:rotate-180"
-            />
-          </summary>
-          <div className="max-h-[60dvh] overflow-y-auto border-t border-gray-100 px-1 py-3">
-            <QuestionOutline
-              pages={pages}
-              selectedQuestionId={activeQuestionId}
-              unlockedThrough={unlockedThrough}
-              problemIds={problemIds}
-              answeredIds={answeredIds}
-              challengeName={challenge?.name}
-              onNavigate={handleOutlineNavigate}
-            />
-          </div>
-        </details>
-      )}
-
-      <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[280px_1fr]">
-        <aside className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-80px)] lg:overflow-y-auto">
-          <QuestionOutline
-            pages={pages}
-            selectedQuestionId={activeQuestionId}
-            unlockedThrough={unlockedThrough}
-            problemIds={problemIds}
-            answeredIds={answeredIds}
-            challengeName={challenge?.name}
-            onNavigate={handleOutlineNavigate}
+      <div ref={rootRef} className="mx-auto w-full max-w-3xl">
+        <header className="mb-6">
+          <PageHeader
+            stickyClassName="mx-auto w-full max-w-3xl"
+            back={
+              <Breadcrumbs
+                items={[
+                  { label: origin.label, onClick: handleBack },
+                  { label: roleLabel(role) },
+                ]}
+              />
+            }
+            title={roleLabel(role)}
+            subtitle={cycleName}
           />
-        </aside>
+        </header>
 
-        <div className="min-w-0" onFocusCapture={handleFocusCapture}>
-          <div
-            key={pageIndex}
-            className={`animate-in fade-in duration-300 ease-out motion-reduce:animate-none ${pageDirection === 'forward' ? 'slide-in-from-right-8' : 'slide-in-from-left-8'}`}
-          >
-            {pageIndex === challengePage ? (
-              <h2 className="font-display text-ink mb-6 text-lg font-bold tracking-tight uppercase">
-                Challenge
-              </h2>
-            ) : (
-              pages[pageIndex]?.title && (
-                <h2 className="font-display text-ink mb-6 text-lg font-bold tracking-tight uppercase">
-                  {pages[pageIndex].title}
-                </h2>
-              )
-            )}
+        {deadlineClosed && (
+          <p className="border-destructive/30 bg-destructive/5 text-destructive mb-6 border px-4 py-3 text-sm">
+            The application deadline has passed. Your answers are saved, but
+            this application can no longer be edited or submitted.
+          </p>
+        )}
 
-            <ApplicationFormFields
-              form={form}
-              questions={currentPageQuestions}
-              startIndex={startIndex}
-              challenge={pageIndex === challengePage ? challenge : undefined}
-              revealed={(id) => pageIndex < furthestPage || passed.has(id)}
-              disabled={deadlineClosed}
-              applicationId={applicationId ?? undefined}
-              ensureApplicationId={ensureApplicationId}
-            />
+        {template?.description && (
+          <SegmentedTabs
+            className="mb-8"
+            tabs={[
+              { id: 'overview', label: 'Overview' },
+              { id: 'application', label: 'Application form' },
+            ]}
+            value={showOverview ? 'overview' : 'application'}
+            onChange={setTab}
+          />
+        )}
 
-            {template?.instructions && pageIndex === lastPage && (
-              <TemplateNote label="Before you submit" className="mt-8">
-                {template.instructions}
-              </TemplateNote>
-            )}
-          </div>
-
-          <div className="sticky bottom-0 z-10 -mx-4 mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-gray-200 bg-white/95 px-4 py-4 backdrop-blur sm:mx-0 sm:flex-nowrap sm:px-0">
-            {submitError && (
-              <p className="text-destructive w-full text-xs sm:mr-auto sm:w-auto">
-                {submitError}
-              </p>
-            )}
-            {pageIndex > 0 && (
-              <Button variant="outline" onClick={handlePrevPage}>
-                <ArrowLeft size={14} />
-                Back
-              </Button>
-            )}
-            {pageIndex < lastPage ? (
-              <Button onClick={handleNextPage} disabled={deadlineClosed}>
-                Next
+        {showOverview && template?.description ? (
+          <RoleOverview
+            description={template.description}
+            action={
+              <Button
+                disabled={deadlineClosed}
+                onClick={() => setTab('application')}
+              >
+                {applicationId ? 'Continue your application' : 'Apply'}
                 <ArrowRight size={14} />
               </Button>
-            ) : (
-              <Tooltip
-                label={`Answer ${missing.length} more required ${missing.length === 1 ? 'question' : 'questions'} first`}
-                disabled={missing.length === 0}
+            }
+          />
+        ) : (
+          <div>
+            <div
+              ref={pageTopRef}
+              className="min-w-0 scroll-mt-24"
+              onFocusCapture={handleFocusCapture}
+            >
+              <div
+                key={pageIndex}
+                className={`animate-in fade-in duration-300 ease-out motion-reduce:animate-none ${pageDirection === 'forward' ? 'slide-in-from-right-8' : 'slide-in-from-left-8'}`}
               >
-                <Button
-                  onClick={() => setConfirmSubmit(true)}
-                  disabled={submitting || deadlineClosed || missing.length > 0}
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="animate-spin" size={14} />
-                      Submitting…
-                    </>
-                  ) : (
-                    'Submit application'
+                {pageIndex === challengePage ? (
+                  <h2 className="font-display text-ink mb-6 text-lg font-bold tracking-tight uppercase">
+                    Challenge
+                  </h2>
+                ) : (
+                  pages[pageIndex]?.title && (
+                    <h2 className="font-display text-ink mb-6 text-lg font-bold tracking-tight uppercase">
+                      {pages[pageIndex].title}
+                    </h2>
+                  )
+                )}
+
+                <ApplicationFormFields
+                  form={form}
+                  questions={currentPageQuestions}
+                  startIndex={startIndex}
+                  challenge={
+                    pageIndex === challengePage ? challenge : undefined
+                  }
+                  revealed={(id) => pageIndex < furthestPage || passed.has(id)}
+                  disabled={deadlineClosed}
+                  applicationId={applicationId ?? undefined}
+                  ensureApplicationId={ensureApplicationId}
+                />
+
+                {template?.instructions && pageIndex === lastPage && (
+                  <TemplateNote label="Before you submit" className="mt-8">
+                    {template.instructions}
+                  </TemplateNote>
+                )}
+              </div>
+
+              <div className="sticky bottom-0 z-10 -mx-4 mt-8 -mb-8 grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-gray-200 bg-white/95 px-4 py-4 backdrop-blur sm:mx-0 sm:-mb-12 sm:px-0">
+                <div className="flex min-w-0 items-center gap-3">
+                  <SaveIndicator
+                    status={saveStatus}
+                    className="w-auto justify-start"
+                  />
+                  {submitError && (
+                    <p className="text-destructive text-xs">{submitError}</p>
                   )}
-                </Button>
-              </Tooltip>
-            )}
+                </div>
+                {totalPages > 1 ? (
+                  <SectionDots
+                    titles={sectionTitles}
+                    current={pageIndex}
+                    reachableThrough={
+                      missing.length
+                        ? Math.min(...missing.map((m) => m.page))
+                        : lastPage
+                    }
+                    onSelect={goToPage}
+                  />
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center justify-end gap-3">
+                  {pageIndex > 0 && (
+                    <Button variant="outline" onClick={handlePrevPage}>
+                      <ArrowLeft size={14} />
+                      Back
+                    </Button>
+                  )}
+                  {pageIndex < lastPage ? (
+                    <Tooltip
+                      label={`Answer ${pageMissing} more required ${pageMissing === 1 ? 'question' : 'questions'} on this page first`}
+                      disabled={pageMissing === 0}
+                    >
+                      <Button
+                        onClick={handleNextPage}
+                        disabled={deadlineClosed || pageMissing > 0}
+                      >
+                        Next
+                        <ArrowRight size={14} />
+                      </Button>
+                    </Tooltip>
+                  ) : (
+                    <Tooltip
+                      label={`Answer ${missing.length} more required ${missing.length === 1 ? 'question' : 'questions'} first`}
+                      disabled={missing.length === 0}
+                    >
+                      <Button
+                        onClick={() => setConfirmSubmit(true)}
+                        disabled={
+                          submitting || deadlineClosed || missing.length > 0
+                        }
+                      >
+                        {submitting ? (
+                          <>
+                            <Loader2 className="animate-spin" size={14} />
+                            Submitting…
+                          </>
+                        ) : (
+                          <>
+                            Submit
+                            <Check size={14} strokeWidth={3} />
+                          </>
+                        )}
+                      </Button>
+                    </Tooltip>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <Dialog open={confirmSubmit} onOpenChange={setConfirmSubmit}>

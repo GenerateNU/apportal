@@ -21,10 +21,12 @@ import type { ReviewQuestion } from '@/lib/api/types'
 import {
   useDeleteReviewQuestion,
   useReorderReviewQuestions,
+  useCreateReviewQuestion,
   useReviewQuestions,
   useUpdateReviewQuestion,
 } from '@/lib/queries/review-questions'
 import { QuestionCard } from './QuestionCard'
+import { typeOptionsFor } from './constants'
 import { QuestionOutline } from './QuestionOutline'
 import { ReviewBlockPalette } from './ReviewBlockPalette'
 
@@ -46,6 +48,7 @@ export function ReviewQuestionsBuilderClient({
   const updateReviewQuestion = useUpdateReviewQuestion()
   const deleteReviewQuestion = useDeleteReviewQuestion()
   const reorderReviewQuestions = useReorderReviewQuestions(cycleId, role)
+  const createReviewQuestion = useCreateReviewQuestion()
   const save = useSave()
 
   // Mirrors the fetched list locally so drag reordering feels instant —
@@ -65,6 +68,28 @@ export function ReviewQuestionsBuilderClient({
     })
   )
 
+  async function duplicate(index: number) {
+    const source = order[index]
+    const copy = await createReviewQuestion.mutateAsync({
+      cycleId,
+      body: {
+        role_id: role,
+        question_text: `${source.question_text} (copy)`,
+        question_type: source.question_type,
+        is_required: source.is_required,
+        display_order: order.length,
+        options: source.options ?? undefined,
+        description: source.description ?? undefined,
+        score_min: source.score_min,
+        score_max: source.score_max,
+        ranked: source.ranked,
+      },
+    })
+    const next = [...order]
+    next.splice(index + 1, 0, copy as ReviewQuestion)
+    setOrder(next)
+    save(reorderReviewQuestions, { ordered: next })
+  }
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
     if (!over || active.id === over.id) return
@@ -106,6 +131,7 @@ export function ReviewQuestionsBuilderClient({
         <div className="mx-auto flex max-w-2xl flex-col gap-4">
           {order.length > 0 && <RankingSummary questions={order} />}
           <DndContext
+            id="reviewquestionsbuilderclient-624"
             sensors={sensors}
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
@@ -115,17 +141,19 @@ export function ReviewQuestionsBuilderClient({
               strategy={verticalListSortingStrategy}
             >
               <div className="flex flex-col gap-4">
-                {order.map((question) => (
+                {order.map((question, index) => (
                   <QuestionCard
                     key={question.id}
                     question={question}
-                    allowPageBreak={false}
                     allowDescription
+                    typeOptions={typeOptionsFor(question.question_type)}
+                    onDuplicate={() => duplicate(index)}
                     onUpdate={(body) =>
                       save(updateReviewQuestion, {
                         id: question.id,
                         body: {
                           question_text: body.question_text,
+                          question_type: body.question_type,
                           is_required: body.is_required,
                           options: body.options,
                           description: body.description,

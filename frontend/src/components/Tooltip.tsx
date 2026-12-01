@@ -1,11 +1,19 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 
 // How long a tap-opened tooltip stays up, since touch has no mouseleave.
 const TOUCH_DISMISS_MS = 1500
 const GAP = 8
+const noopSubscribe = () => () => {}
 
 export function Tooltip({
   label,
@@ -23,6 +31,11 @@ export function Tooltip({
   const [position, setPosition] = useState({ top: 0, left: 0, flipped: false })
   const [open, setOpen] = useState(false)
   const [touchOpenedAt, setTouchOpenedAt] = useState<number | null>(null)
+  const mounted = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  )
 
   useEffect(() => {
     if (touchOpenedAt === null) return
@@ -67,13 +80,17 @@ export function Tooltip({
       }}
     >
       {children}
-      <span
-        ref={bubbleRef}
-        className={`text-text-default pointer-events-none fixed z-50 -translate-y-1/2 ${position.flipped ? '-translate-x-full' : ''} rounded-md border border-gray-200 bg-white px-2 py-1 text-xs whitespace-nowrap shadow-sm transition-opacity duration-150 ${open ? 'opacity-100' : 'opacity-0'}`}
-        style={{ top: position.top, left: position.left }}
-      >
-        {label}
-      </span>
+      {mounted &&
+        createPortal(
+          <span
+            ref={bubbleRef}
+            className={`text-text-default pointer-events-none fixed z-50 -translate-y-1/2 ${position.flipped ? '-translate-x-full' : ''} rounded-md border border-gray-200 bg-white px-2 py-1 text-xs whitespace-nowrap shadow-sm transition-opacity duration-150 ${open ? 'opacity-100' : 'opacity-0'}`}
+            style={{ top: position.top, left: position.left }}
+          >
+            {label}
+          </span>,
+          document.body
+        )}
     </span>
   )
 }

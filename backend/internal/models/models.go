@@ -88,6 +88,7 @@ type ApplicationTemplate struct {
 	ClosesAt       *time.Time  `json:"closes_at,omitempty" gorm:"-"`
 	ReviewStatus   CycleStatus `json:"review_status" gorm:"-"`
 	ReviewClosesAt *time.Time  `json:"review_closes_at,omitempty" gorm:"-"`
+	QuestionCount  *int        `json:"question_count,omitempty" gorm:"-"`
 	Cycle          Cycle       `json:"-" gorm:"foreignKey:CycleID;references:ID;constraint:OnDelete:CASCADE"`
 	Role           Role        `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:RESTRICT"`
 }

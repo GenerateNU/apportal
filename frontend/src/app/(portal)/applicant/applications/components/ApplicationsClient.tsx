@@ -13,7 +13,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionLabel } from '@/components/ui/section-label'
-import { PageSkeletonBody, Skeleton } from '@/components/ui/skeleton'
+import { PageSkeletonBody } from '@/components/ui/skeleton'
 import { LoadingText } from '@/components/ui/loading-text'
 import { ApplicationRoleCard } from './ApplicationRoleCard'
 import type {
@@ -26,7 +26,7 @@ import type {
 import { useApplications } from '@/lib/queries/applications'
 import { useOpenApplicationTemplates } from '@/lib/queries/application-templates'
 import { useBranches } from '@/lib/queries/branches'
-import { useCycles, useCycleTemplateSummary } from '@/lib/queries/cycles'
+import { useCycles } from '@/lib/queries/cycles'
 import { useCurrentUser } from '@/lib/queries/users'
 
 export function ApplicationsClient() {
@@ -150,11 +150,10 @@ function Dashboard({ user }: { user: User }) {
               <h2 className="font-display text-ink text-lg font-bold tracking-tight uppercase">
                 {group.branch?.name ?? '…'}
               </h2>
-              {group.cycles.map(({ cycle, templates }, i) => (
+              {group.cycles.map(({ cycle, templates }) => (
                 <CycleRoles
                   key={cycle.id}
                   cycle={cycle}
-                  cycleColorIndex={i}
                   templates={templates}
                   applications={applications}
                 />
@@ -169,16 +168,13 @@ function Dashboard({ user }: { user: User }) {
 
 function CycleRoles({
   cycle,
-  cycleColorIndex,
   templates,
   applications,
 }: {
   cycle: Cycle
-  cycleColorIndex: number
   templates: ApplicationTemplate[]
   applications: Application[]
 }) {
-  const { data: summaries = [], isLoading } = useCycleTemplateSummary(cycle.id)
   const mine = applications.filter((a) => a.cycle_id === cycle.id)
   const byRole = new Map(mine.map((a) => [a.role_id, a]))
 
@@ -186,23 +182,14 @@ function CycleRoles({
     <div className="flex flex-col gap-3">
       <SectionLabel as="h3">{cycle.name}</SectionLabel>
       <div className="grid gap-3 sm:grid-cols-2">
-        {templates.map((template) =>
-          isLoading ? (
-            <Skeleton key={template.role_id} className="h-30" />
-          ) : (
-            <ApplicationRoleCard
-              key={template.role_id}
-              cycle={cycle}
-              cycleColorIndex={cycleColorIndex}
-              template={template}
-              questionCount={
-                summaries.find((s) => s.role_id === template.role_id)
-                  ?.question_count ?? 0
-              }
-              application={byRole.get(template.role_id)}
-            />
-          )
-        )}
+        {templates.map((template) => (
+          <ApplicationRoleCard
+            key={template.role_id}
+            cycle={cycle}
+            template={template}
+            application={byRole.get(template.role_id)}
+          />
+        ))}
       </div>
     </div>
   )

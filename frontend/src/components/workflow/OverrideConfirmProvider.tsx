@@ -11,16 +11,36 @@ export function OverrideConfirmProvider({
 }) {
   const [request, setRequest] = useState<OverrideRequest | null>(null)
   const resolve = useRef<((ok: boolean) => void) | null>(null)
+  const approved = useRef(new Set<string>())
+  const pending = useRef(new Map<string, Promise<boolean>>())
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
 
   useEffect(() => {
-    setOverrideAsker(
-      (r) =>
-        new Promise<boolean>((done) => {
-          resolve.current?.(false)
-          resolve.current = done
-          setRequest(r)
+    setOverrideAsker((r) => {
+      const key = `${window.location.pathname}|${r.level}|${r.reason}`
+      const remembered = () =>
+        r.level === 'override' && approved.current.has(key)
+      if (remembered()) return Promise.resolve(true)
+      const inFlight = pending.current.get(key)
+      if (inFlight) return inFlight
+      const asked = queue.current
+        .then(() =>
+          remembered()
+            ? true
+            : new Promise<boolean>((done) => {
+                resolve.current = done
+                setRequest(r)
+              })
+        )
+        .then((ok) => {
+          if (ok && r.level === 'override') approved.current.add(key)
+          pending.current.delete(key)
+          return ok
         })
-    )
+      queue.current = asked
+      pending.current.set(key, asked)
+      return asked
+    })
     return () => setOverrideAsker(undefined)
   }, [])
 
@@ -50,7 +70,7 @@ export function OverrideConfirmProvider({
               {request?.reason}
               {request?.reason && '. '}
               It goes past what the workflow normally allows. It will be
-              recorded.
+              recorded, and you won&apos;t be asked again on this page.
             </>
           )
         }

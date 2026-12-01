@@ -29,9 +29,15 @@ export default function LoginForm() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const email = String(fields.get('email') ?? '')
+    setEmail(email)
+    const password = String(fields.get('password') ?? '')
+    setPassword(password)
     setError(null)
     setTried(true)
-    if (invalid) return
+    if (emailError(email) || requiredError(password, 'Enter your password.'))
+      return
     setIsSubmitting(true)
 
     const supabase = createClient()
@@ -102,7 +108,8 @@ export default function LoginForm() {
 
       <button
         type="submit"
-        disabled={isSubmitting || invalid}
+        disabled={isSubmitting}
+        aria-disabled={invalid}
         className={AUTH_SUBMIT}
       >
         {isSubmitting ? 'Signing in…' : 'Sign in'}

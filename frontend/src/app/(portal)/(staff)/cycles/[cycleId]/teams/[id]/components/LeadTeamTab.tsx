@@ -433,6 +433,7 @@ export function LeadTeamTab({
                 />
               ) : (
                 <DndContext
+                  id="leadteamtab-672"
                   sensors={sensors}
                   collisionDetection={closestCenter}
                   onDragEnd={handleDragEnd}

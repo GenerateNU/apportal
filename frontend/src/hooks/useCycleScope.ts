@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { scopeCycles } from '@/lib/cycle-scope'
-import { cycleIdFromPath } from '@/lib/cycle-paths'
+import { builderCycleIdFromPath, cycleIdFromPath } from '@/lib/cycle-paths'
 import { defaultPipelineCycleId } from '@/lib/cycles'
 import { useBranches } from '@/lib/queries/branches'
 import { useStaffAccess, useStaffCycles } from '@/lib/queries/cycle-staff'
@@ -54,9 +54,11 @@ export function useCycleScope(mode: 'chief' | 'lead' = 'chief') {
   const isCycle = (id?: string | null): id is string =>
     !!id && cycles.some((c) => c.id === id)
   const pathCycle = cycleIdFromPath(pathname)
+  const builderCycle = builderCycleIdFromPath(pathname)
   const urlCycle = params.get('cycle')
   const cycleId =
     pathCycle ??
+    builderCycle ??
     (isCycle(urlCycle) ? urlCycle : null) ??
     (isCycle(stored) ? stored : null) ??
     defaultPipelineCycleId(cycles) ??
@@ -84,6 +86,10 @@ export function useCycleScope(mode: 'chief' | 'lead' = 'chief') {
     listeners.forEach((l) => l())
     const next = new URLSearchParams(params)
     next.delete('role')
+    if (builderCycle) {
+      router.push(`/cycles/${id}/application-forms`)
+      return
+    }
     if (pathCycle) {
       next.delete('cycle')
       const rest = pathname.split('/').slice(3).join('/')

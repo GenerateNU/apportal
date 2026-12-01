@@ -45,6 +45,7 @@ import {
   DEFAULT_OPTIONS,
   QUESTION_TYPE_META,
   REVIEW_QUESTION_TYPES,
+  typeOptionsFor,
 } from './constants'
 import { QuestionCard } from './QuestionCard'
 import { SaveStatusLabel, useSave } from './SaveTracker'
@@ -75,6 +76,30 @@ export function InterviewQuestionsBuilderClient({
   const reorder = useReorderInterviewForm(cycleId, role)
   const updateQuestion = useUpdateInterviewQuestion()
   const deleteQuestion = useDeleteInterviewQuestion()
+  const createQuestion = useCreateInterviewQuestion()
+
+  async function duplicate(questions: InterviewQuestion[], index: number) {
+    const source = questions[index]
+    const copy = await createQuestion.mutateAsync({
+      cycleId,
+      body: {
+        role_id: role,
+        section_id: source.section_id ?? undefined,
+        question_text: `${source.question_text} (copy)`,
+        question_type: source.question_type,
+        is_required: source.is_required,
+        display_order: questions.length,
+        options: source.options ?? undefined,
+        description: source.description ?? undefined,
+        score_min: source.score_min,
+        score_max: source.score_max,
+        ranked: source.ranked,
+      },
+    })
+    const next = [...questions]
+    next.splice(index + 1, 0, copy as InterviewQuestion)
+    save(reorder, { questions: next })
+  }
   const save = useSave()
 
   const sections = useMemo(
@@ -176,6 +201,7 @@ export function InterviewQuestionsBuilderClient({
             <ScoreSummary groups={groups} />
           )}
           <DndContext
+            id="interviewquestionsbuilderclient-928"
             sensors={sensors}
             collisionDetection={closestCenter}
             onDragEnd={handleDragEnd}
@@ -199,12 +225,13 @@ export function InterviewQuestionsBuilderClient({
                   items={group.questions.map((q) => q.id)}
                   strategy={verticalListSortingStrategy}
                 >
-                  {group.questions.map((question) => (
+                  {group.questions.map((question, index) => (
                     <QuestionCard
                       key={question.id}
                       question={question}
-                      allowPageBreak={false}
                       allowDescription
+                      typeOptions={typeOptionsFor(question.question_type)}
+                      onDuplicate={() => duplicate(group.questions, index)}
                       rankedLabel="Count toward score"
                       rankedHint="Adds to this section's score and the total shown when comparing candidates."
                       footer={
@@ -221,6 +248,7 @@ export function InterviewQuestionsBuilderClient({
                           id: question.id,
                           body: {
                             question_text: body.question_text,
+                            question_type: body.question_type,
                             is_required: body.is_required,
                             options: body.options,
                             description: body.description,

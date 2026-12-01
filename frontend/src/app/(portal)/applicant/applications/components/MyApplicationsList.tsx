@@ -4,7 +4,6 @@ import { useMemo } from 'react'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
-import { SectionLabel } from '@/components/ui/section-label'
 import { TABLE_FRAME } from '@/components/ui/table-styles'
 import type { Application, Branch, Cycle } from '@/lib/api/types'
 import { useRoleLookup } from '@/lib/queries/roles'
@@ -83,7 +82,9 @@ function ApplicationList({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <SectionLabel>{title}</SectionLabel>
+      <h2 className="font-display text-ink text-lg font-bold tracking-tight uppercase">
+        {title}
+      </h2>
       {applications.length === 0 ? (
         <EmptyState size="sm" title={empty} />
       ) : (
@@ -98,7 +99,7 @@ function ApplicationList({
 }
 
 const ROW =
-  'grid items-center gap-x-4 gap-y-1 px-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_7rem_8rem_8rem]'
+  'grid items-center gap-x-4 gap-y-1 px-5 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]'
 
 function ApplicationRows({
   applications,
@@ -149,12 +150,8 @@ function ApplicationRows({
             <span className="text-text-muted truncate text-sm">
               {cycle?.name ?? '—'}
             </span>
-            <span>
-              {branch ? (
-                <Badge size="sm">{branch.name}</Badge>
-              ) : (
-                <span className="text-text-subtle text-sm">—</span>
-              )}
+            <span className="text-text-muted truncate text-sm">
+              {branch?.name ?? '—'}
             </span>
             <span className="text-text-subtle text-sm">
               <span className="mr-1.5 lg:hidden">
