@@ -4,7 +4,6 @@ import { useMemo } from 'react'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
-import { SectionLabel } from '@/components/ui/section-label'
 import { TABLE_FRAME } from '@/components/ui/table-styles'
 import type { Application, Branch, Cycle } from '@/lib/api/types'
 import { useRoleLookup } from '@/lib/queries/roles'
@@ -83,7 +82,9 @@ function ApplicationList({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <SectionLabel>{title}</SectionLabel>
+      <h2 className="font-display text-ink text-lg font-bold tracking-tight uppercase">
+        {title}
+      </h2>
       {applications.length === 0 ? (
         <EmptyState size="sm" title={empty} />
       ) : (

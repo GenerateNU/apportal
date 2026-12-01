@@ -96,7 +96,45 @@ func (a *ApplicationTemplateDB) ListOpenApplicationTemplates(ctx context.Context
 	if err != nil {
 		return nil, err
 	}
+	if err := a.fillQuestionCounts(ctx, templates); err != nil {
+		return nil, err
+	}
 	return templates, workflow.FillTemplates(a.db.WithContext(ctx), templates, time.Now())
+}
+
+func (a *ApplicationTemplateDB) fillQuestionCounts(ctx context.Context, templates []models.ApplicationTemplate) error {
+	if len(templates) == 0 {
+		return nil
+	}
+	cycleIDs := make([]string, 0, len(templates))
+	for _, t := range templates {
+		cycleIDs = append(cycleIDs, t.CycleID)
+	}
+	var rows []struct {
+		CycleID string
+		RoleID  *string
+		N       int
+	}
+	if err := a.db.WithContext(ctx).Table("questions").
+		Select("cycle_id, role_id, count(*) AS n").
+		Where("cycle_id IN ?", cycleIDs).
+		Group("cycle_id, role_id").
+		Scan(&rows).Error; err != nil {
+		return err
+	}
+	counts := map[[2]string]int{}
+	for _, r := range rows {
+		role := ""
+		if r.RoleID != nil {
+			role = *r.RoleID
+		}
+		counts[[2]string{r.CycleID, role}] = r.N
+	}
+	for i := range templates {
+		n := counts[[2]string{templates[i].CycleID, ""}] + counts[[2]string{templates[i].CycleID, templates[i].RoleID}]
+		templates[i].QuestionCount = &n
+	}
+	return nil
 }
 
 func (a *ApplicationTemplateDB) FillTimeline(ctx context.Context, t *models.ApplicationTemplate) error {

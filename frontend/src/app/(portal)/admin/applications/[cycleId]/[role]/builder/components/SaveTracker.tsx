@@ -16,7 +16,7 @@ type MutateOptions<D> = {
   onError?: (error: unknown) => void
 }
 type Mutation<V, D> = {
-  mutate: (vars: V, opts?: MutateOptions<D>) => void
+  mutateAsync: (vars: V) => Promise<D>
 }
 type Save = <V, D>(
   mutation: Mutation<V, D>,
@@ -38,12 +38,12 @@ export function SaveTrackerProvider({
   const save = useCallback<Save>(
     (mutation, vars, opts) => {
       dispatch({ type: 'start' })
-      mutation.mutate(vars, {
-        onSuccess: (data) => {
+      mutation.mutateAsync(vars).then(
+        (data) => {
           dispatch({ type: 'success' })
           opts?.onSuccess?.(data)
         },
-        onError: (error) => {
+        (error: unknown) => {
           if (error instanceof OverrideDeclined) {
             dispatch({ type: 'success' })
             return
@@ -54,8 +54,8 @@ export function SaveTrackerProvider({
             duration: 5000,
           })
           opts?.onError?.(error)
-        },
-      })
+        }
+      )
     },
     [toast]
   )

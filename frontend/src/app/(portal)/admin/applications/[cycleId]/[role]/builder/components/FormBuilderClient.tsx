@@ -11,7 +11,6 @@ import { cycleStatusDot } from '@/app/(portal)/admin/applications/components/con
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
-import { SectionLabel } from '@/components/ui/section-label'
 import { DateTimePicker } from '@/components/ui/datetime-picker'
 import { SegmentedTabs } from '@/components/ui/segmented-tabs'
 import {
@@ -44,6 +43,7 @@ import {
   useWorkflow,
 } from '@/lib/queries/workflow'
 import {
+  useCreateQuestion,
   useDeleteQuestion,
   useQuestions,
   useReorderQuestions,
@@ -57,7 +57,12 @@ import { LivePreview } from './LivePreview'
 import { ReviewQuestionsBuilderClient } from './ReviewQuestionsBuilderClient'
 import { InterviewQuestionsBuilderClient } from './InterviewQuestionsBuilderClient'
 import { TemplateTextBlock } from './TemplateTextBlock'
-import { TEMPLATE_STATUS_LABEL, TEMPLATE_STATUS_ORDER } from './constants'
+import {
+  QUESTION_TYPES,
+  TEMPLATE_STATUS_LABEL,
+  TEMPLATE_STATUS_ORDER,
+} from './constants'
+import { InsertSection, SectionHeader } from './SectionBreak'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { useCycle } from '@/lib/queries/cycles'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -178,6 +183,28 @@ function FormBuilder({
   }
 
   const [showPreview, setShowPreview] = useState(false)
+  const [newSectionId, setNewSectionId] = useState<string | null>(null)
+  const createQuestion = useCreateQuestion()
+
+  async function duplicate(index: number) {
+    const source = order[index]
+    const copy = await createQuestion.mutateAsync({
+      cycleId,
+      body: {
+        role_id: role,
+        question_text: `${source.question_text} (copy)`,
+        question_type: source.question_type,
+        is_required: source.is_required,
+        display_order: order.length,
+        options: source.options ?? undefined,
+        max_words: source.max_words ?? undefined,
+      },
+    })
+    const next = [...order]
+    next.splice(index + 1, 0, copy as Question)
+    setOrder(next)
+    save(reorderQuestions, { ordered: next })
+  }
 
   const sensors = useSensors(
     // Distance threshold lets taps and touch-scrolls through the handle work.
@@ -396,31 +423,63 @@ function FormBuilder({
                     strategy={verticalListSortingStrategy}
                   >
                     <div className="flex flex-col gap-4">
-                      {order.map((question, index) => (
-                        <Fragment key={question.id}>
-                          {index > 0 && question.page_title && (
-                            <div className="flex items-center gap-3 pt-2">
-                              <SectionLabel as="span">
-                                {question.page_title}
-                              </SectionLabel>
-                              <div className="h-px flex-1 bg-gray-200" />
-                            </div>
-                          )}
-                          <QuestionCard
-                            question={question}
-                            allowWordLimit
-                            onUpdate={(body) =>
-                              save(updateQuestion, {
-                                id: question.id,
-                                body,
-                              })
-                            }
-                            onDelete={() =>
-                              save(deleteQuestion, { id: question.id })
-                            }
-                          />
-                        </Fragment>
-                      ))}
+                      {order.map((question, index) => {
+                        const sectional = question.role_id !== null
+                        const setTitle = (page_title: string) =>
+                          save(updateQuestion, {
+                            id: question.id,
+                            body: { page_title },
+                          })
+                        const clearTitle = () =>
+                          save(updateQuestion, {
+                            id: question.id,
+                            body: { clear_page_title: true },
+                          })
+                        return (
+                          <Fragment key={question.id}>
+                            {index === 0 && sectional ? (
+                              <SectionHeader
+                                title={question.page_title ?? ''}
+                                placeholder="Untitled section"
+                                onRename={setTitle}
+                                onRemove={
+                                  question.page_title ? clearTitle : undefined
+                                }
+                              />
+                            ) : index > 0 && question.page_title ? (
+                              <SectionHeader
+                                title={question.page_title}
+                                placeholder="Untitled section"
+                                autoFocus={newSectionId === question.id}
+                                onRename={setTitle}
+                                onRemove={clearTitle}
+                              />
+                            ) : index > 0 && sectional ? (
+                              <InsertSection
+                                onInsert={() => {
+                                  setNewSectionId(question.id)
+                                  setTitle('New section')
+                                }}
+                              />
+                            ) : null}
+                            <QuestionCard
+                              question={question}
+                              allowWordLimit
+                              typeOptions={QUESTION_TYPES}
+                              onUpdate={(body) =>
+                                save(updateQuestion, {
+                                  id: question.id,
+                                  body,
+                                })
+                              }
+                              onDelete={() =>
+                                save(deleteQuestion, { id: question.id })
+                              }
+                              onDuplicate={() => duplicate(index)}
+                            />
+                          </Fragment>
+                        )
+                      })}
                       {order.length === 0 && (
                         <BlockPalette
                           cycleId={cycleId}

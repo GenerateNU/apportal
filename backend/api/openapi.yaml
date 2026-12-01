@@ -395,6 +395,9 @@ components:
           type: string
         instructions:
           type: string
+        question_count:
+          format: int64
+          type: integer
         review_closes_at:
           format: date-time
           type: string

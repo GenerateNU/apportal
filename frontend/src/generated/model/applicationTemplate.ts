@@ -19,6 +19,7 @@ export interface ApplicationTemplate {
   description?: string;
   id: string;
   instructions?: string;
+  question_count?: number;
   review_closes_at?: string;
   review_status: ApplicationTemplateReviewStatus;
   role_id: string;

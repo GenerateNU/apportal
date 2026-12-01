@@ -67,3 +67,9 @@ export const QUESTION_TYPE_META: Record<
 }
 
 export const DEFAULT_OPTIONS = ['Option 1', 'Option 2']
+
+export function typeOptionsFor(type: QuestionType) {
+  return type === 'score'
+    ? undefined
+    : REVIEW_QUESTION_TYPES.filter((t) => t !== 'score')
+}

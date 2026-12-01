@@ -19,6 +19,7 @@ export function PageHeader({
   size = 'lg',
   className,
   crumbSpace = true,
+  stickyClassName,
 }: {
   title: React.ReactNode
   subtitle?: React.ReactNode
@@ -27,11 +28,12 @@ export function PageHeader({
   size?: 'lg' | 'md'
   className?: string
   crumbSpace?: boolean
+  stickyClassName?: string
 }) {
   return (
     <div className={cn('flex flex-col gap-3', className)}>
       {back && !isTopLevelCrumb(back) ? (
-        <StickyBar>{back}</StickyBar>
+        <StickyBar contentClassName={stickyClassName}>{back}</StickyBar>
       ) : (
         crumbSpace && (
           <div aria-hidden className="invisible">

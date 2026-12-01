@@ -3,11 +3,17 @@
 import { useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, Info, Plus, Trash2, X } from 'lucide-react'
+import { Copy, GripVertical, Info, Plus, Trash2, X } from 'lucide-react'
 import { Tooltip } from '@/components/Tooltip'
 import type { QuestionType } from '@/lib/api/types'
 import { Card } from '@/components/ui/card'
-import { QUESTION_TYPE_META } from './constants'
+import { DEFAULT_OPTIONS, QUESTION_TYPE_META } from './constants'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select'
 
 // Structural shape QuestionCard actually needs — satisfied by both the
 // applicant-facing Question and the reviewer-facing ReviewQuestion types, so
@@ -32,6 +38,7 @@ export type QuestionCardQuestion = {
 
 export type QuestionCardUpdateBody = {
   question_text?: string
+  question_type?: QuestionType
   is_required?: boolean
   options?: string[]
   page_title?: string
@@ -47,22 +54,17 @@ export type QuestionCardUpdateBody = {
 
 export function QuestionCard({
   question,
-  allowPageBreak = true,
   allowDescription = false,
   allowWordLimit = false,
   rankedLabel,
   rankedHint,
   footer,
+  typeOptions,
   onUpdate,
   onDelete,
+  onDuplicate,
 }: {
   question: QuestionCardQuestion
-  // Global questions (role_id === null) are shared across every role's form at
-  // potentially different relative positions, so a page boundary on one
-  // wouldn't mean the same thing for another — only role-specific questions
-  // can start a page. Review questions don't have pages at all, so their
-  // builder passes allowPageBreak={false} regardless of role.
-  allowPageBreak?: boolean
   // Only review questions carry help text; the applicant form's builder
   // leaves this off.
   allowDescription?: boolean
@@ -70,8 +72,10 @@ export function QuestionCard({
   rankedLabel?: string
   rankedHint?: string
   footer?: React.ReactNode
+  typeOptions?: QuestionType[]
   onUpdate: (body: QuestionCardUpdateBody) => void
   onDelete: () => void
+  onDuplicate?: () => void
 }) {
   const {
     attributes,
@@ -116,17 +120,6 @@ export function QuestionCard({
     setDescription(persistedDescription)
   }
 
-  const [prevPageTitle, setPrevPageTitle] = useState(question.page_title ?? '')
-  const [pageTitleDraft, setPageTitleDraft] = useState(
-    question.page_title ?? ''
-  )
-  if ((question.page_title ?? '') !== prevPageTitle) {
-    setPrevPageTitle(question.page_title ?? '')
-    setPageTitleDraft(question.page_title ?? '')
-  }
-  const hasPageBreak = question.page_title != null
-  const canHavePageBreak = allowPageBreak && question.role_id !== null
-
   const meta = QUESTION_TYPE_META[question.question_type]
   const Icon = meta.icon
 
@@ -161,10 +154,46 @@ export function QuestionCard({
     onUpdate({ options: next })
   }
 
-  function addOption() {
-    const next = [...options, `Option ${options.length + 1}`]
+  function focusOption(index: number) {
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLInputElement>(
+        `#question-${question.id} [data-option="${index}"]`
+      )
+      el?.focus()
+      el?.select()
+    })
+  }
+
+  function addOption(after = options.length - 1) {
+    const next = [...options]
+    next.splice(after + 1, 0, `Option ${options.length + 1}`)
     setOptions(next)
     commitOptions(next)
+    focusOption(after + 1)
+  }
+
+  function pasteOptions(index: number, pasted: string) {
+    const lines = pasted
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+    if (lines.length < 2) return false
+    const next = [...options]
+    next.splice(index, 1, ...lines)
+    setOptions(next)
+    commitOptions(next)
+    return true
+  }
+
+  function changeType(next: QuestionType) {
+    if (next === question.question_type) return
+    const needsOptions = QUESTION_TYPE_META[next].hasOptions
+    onUpdate({
+      question_type: next,
+      ...(needsOptions && options.length === 0
+        ? { options: DEFAULT_OPTIONS }
+        : {}),
+    })
   }
 
   function removeOption(index: number) {
@@ -186,16 +215,6 @@ export function QuestionCard({
     if (changed) {
       commitOptions(options)
     }
-  }
-
-  function togglePageBreak() {
-    if (hasPageBreak) {
-      onUpdate({ clear_page_title: true })
-      return
-    }
-    const title = pageTitleDraft.trim() || 'Untitled page'
-    setPageTitleDraft(title)
-    onUpdate({ page_title: title })
   }
 
   const takesWordLimit =
@@ -221,17 +240,6 @@ export function QuestionCard({
     const capped = Math.min(n, 5000)
     setMaxWordsDraft(String(capped))
     if (capped !== question.max_words) onUpdate({ max_words: capped })
-  }
-
-  function commitPageTitle() {
-    const trimmed = pageTitleDraft.trim()
-    if (!trimmed) {
-      setPageTitleDraft(question.page_title ?? '')
-      return
-    }
-    if (trimmed !== question.page_title) {
-      onUpdate({ page_title: trimmed })
-    }
   }
 
   function handleDelete() {
@@ -282,33 +290,8 @@ export function QuestionCard({
             />
           )}
 
-          {canHavePageBreak && (
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-text-subtle flex items-center gap-1.5 text-sm">
-                <input
-                  type="checkbox"
-                  checked={hasPageBreak}
-                  onChange={togglePageBreak}
-                  className="accent-ink h-3.5 w-3.5"
-                />
-                Start a new page here
-              </label>
-              {hasPageBreak && (
-                <input
-                  aria-label="Page title"
-                  value={pageTitleDraft}
-                  onChange={(event) => setPageTitleDraft(event.target.value)}
-                  onBlur={commitPageTitle}
-                  placeholder="Page title"
-                  className="text-text-secondary min-w-0 rounded-md border border-transparent px-1.5 py-0.5 text-sm outline-none hover:border-gray-200 focus:border-gray-300"
-                />
-              )}
-            </div>
-          )}
-
           {takesWordLimit && (
-            <label className="text-text-subtle flex items-center gap-2 text-sm">
-              Word limit
+            <label className="text-text-subtle flex w-fit items-center gap-1.5 text-sm">
               <input
                 type="number"
                 min={1}
@@ -321,10 +304,12 @@ export function QuestionCard({
                   if (e.key === 'Enter') e.currentTarget.blur()
                 }}
                 onWheel={(e) => e.currentTarget.blur()}
-                placeholder="None"
+                placeholder="No word limit"
                 aria-label="Word limit"
-                className="text-ink w-24 border border-gray-300 bg-white px-2 py-1 text-sm outline-none focus:border-gray-500"
+                style={{ width: maxWordsDraft ? '4.5rem' : '7.5rem' }}
+                className="text-ink placeholder:text-text-subtle [appearance:textfield] border-b border-dashed border-gray-300 bg-transparent px-0.5 py-0.5 text-sm tabular-nums outline-none hover:border-gray-400 focus:border-solid focus:border-gray-500 [&::-webkit-inner-spin-button]:appearance-none"
               />
+              {maxWordsDraft && <span>words max</span>}
             </label>
           )}
 
@@ -356,9 +341,22 @@ export function QuestionCard({
                   )}
                   <input
                     aria-label={`Option ${index + 1}`}
+                    data-option={index}
                     value={option}
                     onChange={(event) => editOption(index, event.target.value)}
                     onBlur={commitOptionsOnBlur}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        addOption(index)
+                      }
+                    }}
+                    onPaste={(event) => {
+                      if (
+                        pasteOptions(index, event.clipboardData.getData('text'))
+                      )
+                        event.preventDefault()
+                    }}
                     className="text-text-secondary w-full rounded-md border border-transparent px-1.5 py-1 text-base outline-none hover:border-gray-200 focus:border-gray-300"
                   />
                   <button
@@ -366,15 +364,15 @@ export function QuestionCard({
                     aria-label="Remove option"
                     onClick={() => removeOption(index)}
                     disabled={options.length <= 1}
-                    className="text-text-faint hover:text-text-subtle rounded-md p-1.5 hover:bg-gray-100 disabled:opacity-40"
+                    className="text-text-faint hover:text-text-subtle rounded-md p-1 opacity-60 hover:bg-gray-100 hover:opacity-100 disabled:opacity-30"
                   >
-                    <X className="h-5 w-5" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))}
               <button
                 type="button"
-                onClick={addOption}
+                onClick={() => addOption()}
                 className="text-text-subtle hover:text-text-secondary flex items-center gap-1.5 self-start rounded-md px-2 py-1.5 text-base hover:bg-gray-100"
               >
                 <Plus className="h-4 w-4" />
@@ -385,12 +383,37 @@ export function QuestionCard({
         </div>
       </div>
 
-      <div className="text-text-subtle -mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 pt-3 text-base sm:-mx-6 sm:px-6">
+      <div className="text-text-subtle -mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 pt-3 text-sm sm:-mx-6 sm:px-6">
         <div className="flex items-center gap-3">
-          <span className="flex items-center gap-2">
-            <Icon className="h-5 w-5" />
-            {meta.label}
-          </span>
+          {typeOptions ? (
+            <Select value={question.question_type} onValueChange={changeType}>
+              <SelectTrigger
+                aria-label="Question type"
+                className="h-8 w-auto gap-2 border-transparent px-2 text-sm shadow-none hover:border-gray-200"
+              >
+                <Icon className="h-4 w-4" />
+                {meta.label}
+              </SelectTrigger>
+              <SelectContent>
+                {typeOptions.map((t) => {
+                  const TypeIcon = QUESTION_TYPE_META[t].icon
+                  return (
+                    <SelectItem key={t} value={t}>
+                      <span className="flex items-center gap-2">
+                        <TypeIcon className="h-4 w-4 shrink-0" />
+                        {QUESTION_TYPE_META[t].label}
+                      </span>
+                    </SelectItem>
+                  )
+                })}
+              </SelectContent>
+            </Select>
+          ) : (
+            <span className="flex items-center gap-2">
+              <Icon className="h-4 w-4" />
+              {meta.label}
+            </span>
+          )}
           {question.role_id === null && (
             <span className="bg-chip-8-bg text-chip-8-text rounded-md px-2 py-1 text-sm font-medium">
               All roles
@@ -400,7 +423,7 @@ export function QuestionCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
-          {confirmingDelete && hasPageBreak && (
+          {confirmingDelete && question.page_title && (
             <span className="max-w-xs text-xs text-red-600">
               This question starts a page (&quot;{question.page_title}&quot;).
               Deleting it will merge this page into the previous one.
@@ -411,10 +434,22 @@ export function QuestionCard({
               type="checkbox"
               checked={question.is_required}
               onChange={toggleRequired}
-              className="accent-ink h-4 w-4"
+              className="accent-ink h-3.5 w-3.5"
             />
             Required
           </label>
+          {onDuplicate && (
+            <Tooltip label="Duplicate">
+              <button
+                type="button"
+                aria-label="Duplicate question"
+                onClick={onDuplicate}
+                className="text-text-faint hover:text-text-subtle rounded-md p-1.5 hover:bg-gray-100"
+              >
+                <Copy className="h-4 w-4" />
+              </button>
+            </Tooltip>
+          )}
           <button
             type="button"
             aria-label={confirmingDelete ? 'Confirm delete' : 'Delete question'}
@@ -426,7 +461,7 @@ export function QuestionCard({
                 : 'text-text-faint hover:text-text-subtle rounded-md p-1.5 hover:bg-gray-100'
             }
           >
-            <Trash2 className="h-5 w-5" />
+            <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </div>

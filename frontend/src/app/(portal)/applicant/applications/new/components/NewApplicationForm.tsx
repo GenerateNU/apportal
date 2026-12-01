@@ -276,6 +276,7 @@ function SubmittedOverview({
       <div className="mx-auto w-full max-w-3xl">
         <header className="mb-8">
           <PageHeader
+            stickyClassName="mx-auto w-full max-w-3xl"
             back={
               <Breadcrumbs
                 items={[
@@ -833,6 +834,7 @@ function Form({
       <div ref={rootRef} className="mx-auto w-full max-w-3xl">
         <header className="mb-6">
           <PageHeader
+            stickyClassName="mx-auto w-full max-w-3xl"
             back={
               <Breadcrumbs
                 items={[
@@ -874,7 +876,7 @@ function Form({
                 disabled={deadlineClosed}
                 onClick={() => setTab('application')}
               >
-                Apply
+                {applicationId ? 'Continue your application' : 'Apply'}
                 <ArrowRight size={14} />
               </Button>
             }
