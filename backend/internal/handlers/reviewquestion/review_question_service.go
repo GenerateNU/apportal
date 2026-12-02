@@ -58,7 +58,7 @@ func (s *reviewQuestionService) create(ctx context.Context, in *CreateReviewQues
 	if qType == "" {
 		qType = models.QuestionLongAnswer
 	}
-	if !qType.Valid() {
+	if !qType.Valid() || qType.ApplicationOnly() {
 		return nil, huma.Error422UnprocessableEntity("invalid question_type")
 	}
 	if in.Body.RoleID != nil {
@@ -105,7 +105,7 @@ func (s *reviewQuestionService) update(ctx context.Context, in *UpdateReviewQues
 	if err := s.existing(ctx, in.ID); err != nil {
 		return nil, err
 	}
-	if in.Body.QuestionType != nil && !in.Body.QuestionType.Valid() {
+	if in.Body.QuestionType != nil && (!in.Body.QuestionType.Valid() || in.Body.QuestionType.ApplicationOnly()) {
 		return nil, huma.Error422UnprocessableEntity("invalid question_type")
 	}
 

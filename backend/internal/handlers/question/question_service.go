@@ -104,7 +104,9 @@ func (s *questionService) update(ctx context.Context, in *UpdateQuestionInput) (
 	if err != nil {
 		return nil, err
 	}
-	if in.Body.QuestionType != nil && *in.Body.QuestionType != cur.QuestionType {
+	widening := in.Body.QuestionType != nil && *in.Body.QuestionType == models.QuestionURLOrFile &&
+		(cur.QuestionType == models.QuestionURL || cur.QuestionType == models.QuestionFile)
+	if in.Body.QuestionType != nil && *in.Body.QuestionType != cur.QuestionType && !widening {
 		answered, err := s.questionDB.Answered(ctx, in.ID)
 		if err != nil {
 			return nil, utils.StoreErr(err)

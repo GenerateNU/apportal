@@ -54,7 +54,8 @@ func (QuestionType) Schema(huma.Registry) *huma.Schema {
 	return enumSchema(
 		string(QuestionShortAnswer), string(QuestionLongAnswer),
 		string(QuestionMultipleChoice), string(QuestionCheckbox),
-		string(QuestionDropdown), string(QuestionURL), string(QuestionScore),
+		string(QuestionDropdown), string(QuestionURL), string(QuestionFile),
+		string(QuestionURLOrFile), string(QuestionScore),
 	)
 }
 

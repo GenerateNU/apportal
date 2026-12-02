@@ -127,7 +127,7 @@ func (s *interviewFormService) createQuestion(ctx context.Context, in *CreateInt
 	if qType == "" {
 		qType = models.QuestionLongAnswer
 	}
-	if !qType.Valid() {
+	if !qType.Valid() || qType.ApplicationOnly() {
 		return nil, huma.Error422UnprocessableEntity("invalid question_type")
 	}
 	if err := role.RequireCycleRole(ctx, s.roleDB, in.ID, in.Body.RoleID); err != nil {
@@ -188,7 +188,7 @@ func (s *interviewFormService) updateQuestion(ctx context.Context, in *UpdateInt
 		return nil, err
 	}
 	b := in.Body
-	if b.QuestionType != nil && !b.QuestionType.Valid() {
+	if b.QuestionType != nil && (!b.QuestionType.Valid() || b.QuestionType.ApplicationOnly()) {
 		return nil, huma.Error422UnprocessableEntity("invalid question_type")
 	}
 	if b.SectionID != nil && !b.ClearSection {

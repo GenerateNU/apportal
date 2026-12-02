@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/GenerateNU/apportal/backend/internal/handlers/question"
-	"github.com/GenerateNU/apportal/backend/internal/models"
 	"github.com/GenerateNU/apportal/backend/internal/storage"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
 
@@ -42,8 +41,8 @@ func (s *uploadService) createUploadURL(ctx context.Context, in *CreateUploadURL
 	if question.CycleID != app.CycleID {
 		return nil, huma.Error422UnprocessableEntity("question does not belong to this application's cycle")
 	}
-	if question.QuestionType != models.QuestionURL {
-		return nil, huma.Error422UnprocessableEntity("file uploads are only supported for url questions")
+	if !question.QuestionType.TakesFile() {
+		return nil, huma.Error422UnprocessableEntity("this question doesn't take a file upload")
 	}
 	if !strings.HasSuffix(strings.ToLower(in.Body.Filename), ".pdf") {
 		return nil, huma.Error422UnprocessableEntity("only PDF files are supported")

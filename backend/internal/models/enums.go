@@ -129,6 +129,8 @@ const (
 	QuestionCheckbox       QuestionType = "checkbox"
 	QuestionDropdown       QuestionType = "dropdown"
 	QuestionURL            QuestionType = "url"
+	QuestionFile           QuestionType = "file"
+	QuestionURLOrFile      QuestionType = "url_or_file"
 	// QuestionScore is a numeric rating on the review question's own scale.
 	QuestionScore QuestionType = "score"
 )
@@ -136,10 +138,22 @@ const (
 func (q QuestionType) Valid() bool {
 	switch q {
 	case QuestionShortAnswer, QuestionLongAnswer, QuestionMultipleChoice,
-		QuestionCheckbox, QuestionDropdown, QuestionURL, QuestionScore:
+		QuestionCheckbox, QuestionDropdown, QuestionURL, QuestionFile, QuestionURLOrFile, QuestionScore:
 		return true
 	}
 	return false
+}
+
+func (q QuestionType) TakesLink() bool {
+	return q == QuestionURL || q == QuestionURLOrFile
+}
+
+func (q QuestionType) TakesFile() bool {
+	return q == QuestionFile || q == QuestionURLOrFile || q == QuestionURL
+}
+
+func (q QuestionType) ApplicationOnly() bool {
+	return q == QuestionFile || q == QuestionURLOrFile
 }
 
 // ReviewKind identifies which stage's reviews a chief releases/hides. It is the
