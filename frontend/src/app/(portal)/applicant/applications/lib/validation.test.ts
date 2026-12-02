@@ -38,3 +38,26 @@ describe('answerError with a word limit', () => {
     ).toBeUndefined()
   })
 })
+
+const linkOrFile = (
+  question_type: FieldQuestion['question_type']
+): FieldQuestion => ({
+  id: 'q2',
+  question_text: 'Resume',
+  question_type,
+  is_required: true,
+  options: null,
+})
+
+describe('answerError for link and file questions', () => {
+  const link = { text: 'https://example.com' }
+  const file = { filePath: 'applications/a/r.pdf', fileName: 'r.pdf' }
+  it('accepts only what each type takes', () => {
+    expect(answerError(linkOrFile('url'), link)).toBeUndefined()
+    expect(answerError(linkOrFile('url'), file)).toBeDefined()
+    expect(answerError(linkOrFile('file'), file)).toBeUndefined()
+    expect(answerError(linkOrFile('file'), link)).toBeDefined()
+    expect(answerError(linkOrFile('url_or_file'), link)).toBeUndefined()
+    expect(answerError(linkOrFile('url_or_file'), file)).toBeUndefined()
+  })
+})

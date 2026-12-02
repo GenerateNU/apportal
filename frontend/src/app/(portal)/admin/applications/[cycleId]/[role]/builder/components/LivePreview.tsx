@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Paperclip } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Paperclip, Upload } from 'lucide-react'
+import { takesLink } from '@/lib/question-types'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import { ScoreScale } from '@/components/ui/score-scale'
 import { Card } from '@/components/ui/card'
@@ -60,20 +61,31 @@ function PreviewField({ question }: { question: QuestionCardQuestion }) {
         />
       )}
 
-      {question.question_type === 'url' && (
-        <div className="flex flex-col gap-2">
-          <input
-            placeholder="https://example.com"
-            className="text-text-default focus:border-ink focus:ring-ink rounded-md border border-gray-300 px-4 py-2.5 text-base outline-none focus:ring-1"
-          />
-          <button
-            type="button"
-            disabled
-            className="text-text-secondary inline-flex w-fit items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-sm"
-          >
-            <Paperclip className="h-3.5 w-3.5" />
-            Upload a PDF instead
-          </button>
+      {takesLink(question.question_type) && (
+        <input
+          placeholder="https://example.com"
+          className="text-text-default focus:border-ink focus:ring-ink rounded-md border border-gray-300 px-4 py-2.5 text-base outline-none focus:ring-1"
+        />
+      )}
+
+      {question.question_type === 'url_or_file' && (
+        <button
+          type="button"
+          disabled
+          className="text-text-secondary inline-flex w-fit items-center gap-1.5 rounded-md border border-gray-200 px-2.5 py-1.5 text-sm"
+        >
+          <Paperclip className="h-3.5 w-3.5" />
+          Upload a PDF instead
+        </button>
+      )}
+
+      {question.question_type === 'file' && (
+        <div className="flex flex-col items-center gap-1.5 border border-dashed border-gray-300 px-4 py-6 text-center">
+          <Upload className="text-text-subtle h-[18px] w-[18px]" />
+          <span className="text-ink text-sm font-medium">Upload a PDF</span>
+          <span className="text-text-subtle text-xs">
+            Click or drag a file here. PDF, up to 10MB.
+          </span>
         </div>
       )}
 

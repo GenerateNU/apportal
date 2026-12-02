@@ -1,3 +1,4 @@
+import { takesFile, takesLink } from '@/lib/question-types'
 import { ExternalLink } from 'lucide-react'
 import { FileAnswerLink } from '@/components/FileAnswerLink'
 import type { WrittenAnswer, QuestionType } from '@/lib/api/types'
@@ -37,8 +38,8 @@ export function AnswerCell({
   }
 
   const text = formatAnswer(answer)
-  const isFile = questionType === 'url' && answer?.answer_file_path
-  const isUrl = questionType === 'url' && answer && answer.answer_text?.trim()
+  const isFile = takesFile(questionType) && answer?.answer_file_path
+  const isUrl = takesLink(questionType) && answer && answer.answer_text?.trim()
   const isCheckbox =
     !truncate && questionType === 'checkbox' && answer?.answer_options
 

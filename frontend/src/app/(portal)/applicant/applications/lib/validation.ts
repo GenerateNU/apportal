@@ -1,3 +1,4 @@
+import { isLinkOrFile, takesFile, takesLink } from '@/lib/question-types'
 import type { AnyFieldApi } from '@tanstack/react-form'
 import type { AnswerValue, FieldQuestion } from '../components/QuestionField'
 import { isOtherOption } from './other-option'
@@ -19,8 +20,10 @@ export function isEmptyAnswer(
   value: AnswerValue | undefined
 ) {
   if (question.question_type === 'checkbox') return !value?.options?.length
-  if (question.question_type === 'url') {
-    return !value?.text?.trim() && !value?.filePath
+  if (isLinkOrFile(question.question_type)) {
+    const linked = takesLink(question.question_type) && !!value?.text?.trim()
+    const filed = takesFile(question.question_type) && !!value?.filePath
+    return !linked && !filed
   }
   return !value?.text?.trim()
 }
@@ -32,7 +35,7 @@ export function answerError(
   if (question.is_required && isEmptyAnswer(question, value)) {
     return REQUIRED_MESSAGE
   }
-  if (question.question_type === 'url' && value?.text?.trim()) {
+  if (takesLink(question.question_type) && value?.text?.trim()) {
     return urlError(value.text) ?? undefined
   }
   if (

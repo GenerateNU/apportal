@@ -19,5 +19,7 @@ export const CreateReviewQuestionInputBodyQuestionType = {
   checkbox: 'checkbox',
   dropdown: 'dropdown',
   url: 'url',
+  file: 'file',
+  url_or_file: 'url_or_file',
   score: 'score',
 } as const;

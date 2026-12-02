@@ -2,7 +2,7 @@
 
 import { wordCount } from '../lib/validation'
 import { useRef, useState } from 'react'
-import { Loader2, Paperclip, X } from 'lucide-react'
+import { Loader2, Paperclip, Upload, X } from 'lucide-react'
 import { FileAnswerLink } from '@/components/FileAnswerLink'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select'
 import type { QuestionType } from '@/lib/api/types'
 import { normalizeUrl } from '../lib/url'
+import { isLinkOrFile } from '@/lib/question-types'
 import { cn } from '@/lib/utils'
 import {
   useRequestUploadUrl,
@@ -40,9 +41,8 @@ export type AnswerValue = {
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024
 
-// Lets a `url`-type question be answered either by typing a link or by
-// uploading a PDF (e.g. a resume or portfolio that isn't hosted anywhere).
-function UrlOrFileAnswer({
+function LinkOrFileAnswer({
+  accepts,
   applicationId,
   ensureApplicationId,
   questionId,
@@ -51,6 +51,7 @@ function UrlOrFileAnswer({
   disabled,
   invalid,
 }: {
+  accepts: 'link' | 'file' | 'both'
   applicationId?: string
   ensureApplicationId?: () => Promise<string>
   questionId: string
@@ -64,6 +65,7 @@ function UrlOrFileAnswer({
   const appId = applicationId ?? createdId
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
   const requestUploadUrl = useRequestUploadUrl()
 
   async function handleFileSelected(file: File | undefined) {
@@ -118,32 +120,39 @@ function UrlOrFileAnswer({
     )
   }
 
+  const picker = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept="application/pdf"
+      aria-label="Upload a PDF"
+      className="hidden"
+      onChange={(e) => void handleFileSelected(e.target.files?.[0])}
+    />
+  )
+
   return (
     <div className="flex flex-col gap-2">
-      <Input
-        type="url"
-        inputMode="url"
-        className="h-11 text-base md:text-base"
-        value={value.text ?? ''}
-        onChange={(e) => onChange({ text: e.target.value })}
-        onBlur={() => {
-          const normalized = normalizeUrl(value.text ?? '')
-          if (normalized !== (value.text ?? '')) onChange({ text: normalized })
-        }}
-        aria-invalid={invalid}
-        placeholder="https://…"
-        disabled={disabled}
-      />
-      {!disabled && (
+      {accepts !== 'file' && (
+        <Input
+          type="url"
+          inputMode="url"
+          className="h-11 text-base md:text-base"
+          value={value.text ?? ''}
+          onChange={(e) => onChange({ text: e.target.value })}
+          onBlur={() => {
+            const normalized = normalizeUrl(value.text ?? '')
+            if (normalized !== (value.text ?? ''))
+              onChange({ text: normalized })
+          }}
+          aria-invalid={invalid}
+          placeholder="https://…"
+          disabled={disabled}
+        />
+      )}
+      {accepts === 'both' && !disabled && (
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/pdf"
-            aria-label="Upload a PDF"
-            className="hidden"
-            onChange={(e) => void handleFileSelected(e.target.files?.[0])}
-          />
+          {picker}
           <Button
             type="button"
             variant="outline"
@@ -159,6 +168,43 @@ function UrlOrFileAnswer({
             Upload a PDF instead
           </Button>
         </div>
+      )}
+      {accepts === 'file' && (
+        <>
+          {picker}
+          <button
+            type="button"
+            disabled={disabled || uploading}
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragging(true)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDragging(false)
+              void handleFileSelected(e.dataTransfer.files?.[0])
+            }}
+            className={cn(
+              'hover:border-ink flex flex-col items-center gap-1.5 border border-dashed px-4 py-6 text-center transition-colors disabled:cursor-default disabled:hover:border-gray-300',
+              dragging ? 'border-ink bg-gray-50' : 'border-gray-300 bg-white',
+              invalid && 'border-destructive'
+            )}
+          >
+            {uploading ? (
+              <Loader2 className="text-text-subtle animate-spin" size={18} />
+            ) : (
+              <Upload className="text-text-subtle" size={18} />
+            )}
+            <span className="text-ink text-sm font-medium">
+              {uploading ? 'Uploading…' : 'Upload a PDF'}
+            </span>
+            <span className="text-text-subtle text-xs">
+              Click or drag a file here. PDF, up to 10MB.
+            </span>
+          </button>
+        </>
       )}
       {error && <p className="text-destructive text-xs">{error}</p>}
     </div>
@@ -336,8 +382,15 @@ export function QuestionField({
           </div>
         )}
 
-        {question.question_type === 'url' && (
-          <UrlOrFileAnswer
+        {isLinkOrFile(question.question_type) && (
+          <LinkOrFileAnswer
+            accepts={
+              question.question_type === 'url'
+                ? 'link'
+                : question.question_type === 'file'
+                  ? 'file'
+                  : 'both'
+            }
             applicationId={applicationId}
             ensureApplicationId={ensureApplicationId}
             questionId={question.id}
