@@ -6,6 +6,8 @@ import {
   ListChecks,
   Star,
   Type,
+  FileUp,
+  Paperclip,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { CycleStatus, QuestionType } from '@/lib/api/types'
@@ -32,6 +34,8 @@ export const QUESTION_TYPES: QuestionType[] = [
   'checkbox',
   'dropdown',
   'url',
+  'file',
+  'url_or_file',
 ]
 
 // Types selectable in the review-questions builder's palette — adds `score`
@@ -62,7 +66,9 @@ export const QUESTION_TYPE_META: Record<
   },
   checkbox: { label: 'Checkboxes', icon: ListChecks, hasOptions: true },
   dropdown: { label: 'Dropdown', icon: ChevronDown, hasOptions: true },
-  url: { label: 'URL', icon: Link2, hasOptions: false },
+  url: { label: 'Link', icon: Link2, hasOptions: false },
+  file: { label: 'File upload', icon: FileUp, hasOptions: false },
+  url_or_file: { label: 'Link or file', icon: Paperclip, hasOptions: false },
   score: { label: 'Score (1–5)', icon: Star, hasOptions: false },
 }
 

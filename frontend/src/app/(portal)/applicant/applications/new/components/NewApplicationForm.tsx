@@ -7,6 +7,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { takesFile } from '@/lib/question-types'
 import { ArrowLeft, ArrowRight, Check, Loader2 } from 'lucide-react'
 import { TemplateNote } from '../../components/TemplateNote'
 import { Button } from '@/components/ui/button'
@@ -510,7 +511,7 @@ function Form({
         if (q.question_type === 'checkbox') {
           return { question_id: q.id, answer_options: v?.options ?? [] }
         }
-        if (q.question_type === 'url' && v?.filePath) {
+        if (takesFile(q.question_type) && v?.filePath) {
           return {
             question_id: q.id,
             answer_text: '',

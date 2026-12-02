@@ -18,6 +18,7 @@ import {
   MessageSquare,
   ChevronRight,
   Users,
+  Paperclip,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -636,6 +637,9 @@ function getFilterIcon(
       return <Type {...iconProps} />
     case 'url':
       return <Link {...iconProps} />
+    case 'file':
+    case 'url_or_file':
+      return <Paperclip {...iconProps} />
     case 'checkbox':
       return <CheckSquare {...iconProps} />
     case 'dropdown':
