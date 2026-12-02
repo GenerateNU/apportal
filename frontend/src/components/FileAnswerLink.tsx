@@ -20,7 +20,11 @@ export function FileAnswerLink({
   fileName?: string | null
   className?: string
 }) {
-  const { data, isError } = useAnswerFileUrl(applicationId, questionId, true)
+  const { data, isFetching, refetch } = useAnswerFileUrl(
+    applicationId,
+    questionId,
+    true
+  )
   const label = (
     <>
       <FileText className="size-4 shrink-0" />
@@ -33,11 +37,22 @@ export function FileAnswerLink({
   )
 
   if (!data?.url) {
+    async function openFresh() {
+      const tab = window.open('', '_blank')
+      const { data: fresh } = await refetch()
+      if (fresh?.url && tab) tab.location.href = fresh.url
+      else tab?.close()
+    }
     return (
-      <span className={classes} title={fileName ?? undefined}>
+      <button
+        type="button"
+        onClick={() => void openFresh()}
+        className={cn(classes, 'hover:text-text-default transition-colors')}
+        title={fileName ?? undefined}
+      >
         {label}
-        {!isError && <Loader2 className="size-3.5 shrink-0 animate-spin" />}
-      </span>
+        {isFetching && <Loader2 className="size-3.5 shrink-0 animate-spin" />}
+      </button>
     )
   }
 
