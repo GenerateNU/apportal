@@ -38,7 +38,7 @@ import { useCycleHref } from '@/hooks/useCycleHref'
 type Status = ApplicationTemplate['status']
 
 const ROW =
-  'grid items-center gap-3 px-5 lg:grid-cols-[minmax(0,1fr)_7rem_6rem_7rem_5.5rem_18rem_6.5rem] lg:gap-4'
+  'grid items-center px-5 grid-cols-[minmax(8rem,1.4fr)_auto_minmax(4.5rem,0.5fr)_minmax(5.5rem,0.7fr)_minmax(4rem,0.5fr)_minmax(15.5rem,1.6fr)_auto] gap-4'
 
 const NEXT_ACTION: Record<Status, { label: string; to: Status } | null> = {
   draft: { label: 'Release', to: 'open' },
@@ -141,50 +141,52 @@ export function ApplicationHubClient() {
           }
         />
       ) : (
-        <Card padding="none">
-          <div
-            className={cn(
-              ROW,
-              'font-display text-text-subtle hidden border-b border-gray-100 py-2 text-[11px] tracking-wider uppercase lg:grid'
-            )}
-          >
-            <span>Position</span>
-            <span>Form</span>
-            <span className="text-center">Questions</span>
-            <span>Status</span>
-            <span className="text-center">Applied</span>
-            <span>Closes</span>
-            <span />
-          </div>
-          {isLoading ? (
-            <LoadingText className="px-5 py-4" />
-          ) : (
-            roleIds.map((roleId) => (
-              <PositionRelease
-                key={roleId}
-                cycleId={scope.cycleId}
-                roleId={roleId}
-                template={templateFor(roleId)}
-                roleName={scope.roles.roleLabel(roleId)}
-                questions={summary(roleId)?.question_count ?? 0}
-                applicants={summary(roleId)?.submission_count ?? 0}
-                blocked={
-                  templateFor(roleId)?.status === 'draft'
-                    ? blockedFor(roleId)
-                    : null
-                }
-              />
-            ))
-          )}
-          {roleIds.some((r) => templateFor(r)?.status === 'closed') && (
-            <Link
-              href={toCycle('/cycle/assign-reviewers')}
-              className="text-ink flex items-center justify-between border-t border-gray-100 px-5 py-3 text-sm font-medium hover:bg-gray-50"
+        <Card padding="none" className="overflow-x-auto">
+          <div className="min-w-[60rem]">
+            <div
+              className={cn(
+                ROW,
+                'font-display text-text-subtle grid border-b border-gray-100 py-2 text-[11px] tracking-wider uppercase'
+              )}
             >
-              Applications closed. Assign reviewers
-              <ArrowRight size={14} />
-            </Link>
-          )}
+              <span>Position</span>
+              <span>Form</span>
+              <span className="text-center">Questions</span>
+              <span>Status</span>
+              <span className="text-center">Applied</span>
+              <span>Closes</span>
+              <span />
+            </div>
+            {isLoading ? (
+              <LoadingText className="px-5 py-4" />
+            ) : (
+              roleIds.map((roleId) => (
+                <PositionRelease
+                  key={roleId}
+                  cycleId={scope.cycleId}
+                  roleId={roleId}
+                  template={templateFor(roleId)}
+                  roleName={scope.roles.roleLabel(roleId)}
+                  questions={summary(roleId)?.question_count ?? 0}
+                  applicants={summary(roleId)?.submission_count ?? 0}
+                  blocked={
+                    templateFor(roleId)?.status === 'draft'
+                      ? blockedFor(roleId)
+                      : null
+                  }
+                />
+              ))
+            )}
+            {roleIds.some((r) => templateFor(r)?.status === 'closed') && (
+              <Link
+                href={toCycle('/cycle/assign-reviewers')}
+                className="text-ink flex items-center justify-between border-t border-gray-100 px-5 py-3 text-sm font-medium hover:bg-gray-50"
+              >
+                Applications closed. Assign reviewers
+                <ArrowRight size={14} />
+              </Link>
+            )}
+          </div>
         </Card>
       )}
     </div>
@@ -261,11 +263,11 @@ function PositionRelease({
 
       <span
         className={cn(
-          'text-sm tabular-nums lg:text-center',
+          'text-center text-sm tabular-nums',
           questions > 0 ? 'text-ink' : 'text-text-subtle'
         )}
       >
-        <span className="text-text-subtle mr-1.5 lg:hidden">Questions</span>
+        <span className="text-text-subtle mr-1.5 hidden">Questions</span>
         {questions > 0 ? questions : '—'}
       </span>
 
@@ -282,11 +284,11 @@ function PositionRelease({
 
       <span
         className={cn(
-          'text-sm tabular-nums lg:text-center',
+          'text-center text-sm tabular-nums',
           status && status !== 'draft' ? 'text-ink' : 'text-text-subtle'
         )}
       >
-        <span className="text-text-subtle mr-1.5 lg:hidden">Applied</span>
+        <span className="text-text-subtle mr-1.5 hidden">Applied</span>
         {status && status !== 'draft' ? applicants : '—'}
       </span>
 

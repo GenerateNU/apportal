@@ -151,11 +151,16 @@ const CHOICE_TYPES: QuestionType[] = ['checkbox', 'dropdown', 'multiple_choice']
 // Matches the panels' w-72.
 const SUBMENU_WIDTH_PX = 288
 
-function withRoleOptions(roleOptions: string[]) {
+function withRoleOptions(
+  roleOptions: string[],
+  availabilityOptions?: string[]
+) {
   return SPECIAL_QUESTIONS.map((s) =>
     s.special === 'role'
       ? { ...s, question: { ...s.question, options: roleOptions } }
-      : s
+      : s.special === 'availability' && availabilityOptions?.length
+        ? { ...s, question: { ...s.question, options: availabilityOptions } }
+        : s
   )
 }
 
@@ -175,6 +180,7 @@ interface FilterChipsProps {
   // Availability is a per-cycle/role question, so the day filter is only
   // offered where that question exists to match against.
   hasAvailability?: boolean
+  availabilityOptions?: string[]
   // Specials the host page owns some other way — the preference list picks
   // role with its own tabs, since entries and their ranks are per-role.
   hiddenSpecials?: SpecialFilter[]
@@ -192,6 +198,7 @@ export function FilterChips({
   columns,
   onFilterChange,
   hasAvailability,
+  availabilityOptions,
   hiddenSpecials,
   roleOptions = [],
   tagNames = [],
@@ -199,7 +206,7 @@ export function FilterChips({
   wantedFilter = false,
 }: FilterChipsProps) {
   const lg = size === 'lg'
-  const specials = withRoleOptions(roleOptions)
+  const specials = withRoleOptions(roleOptions, availabilityOptions)
   const [isOpen, setIsOpen] = useState(false)
   const [filterValues, setFilterValues] = useState<Record<string, FilterValue>>(
     {}

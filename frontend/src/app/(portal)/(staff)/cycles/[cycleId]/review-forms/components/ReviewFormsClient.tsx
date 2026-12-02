@@ -16,7 +16,7 @@ import { FormStatusBadge } from '../../components/FormStatusBadge'
 import { useCycleHref } from '@/hooks/useCycleHref'
 
 const ROW =
-  'grid items-center gap-3 px-5 lg:grid-cols-[minmax(0,1fr)_7rem_6rem_9rem_minmax(0,1fr)] lg:gap-4'
+  'grid items-center px-5 grid-cols-[minmax(0,1fr)_7rem_6rem_9rem_minmax(0,1fr)] gap-4'
 
 export function ReviewFormsClient() {
   const toCycle = useCycleHref()
@@ -49,34 +49,36 @@ export function ReviewFormsClient() {
           }
         />
       ) : (
-        <Card padding="none">
-          <div
-            className={cn(
-              ROW,
-              'font-display text-text-subtle hidden border-b border-gray-100 py-2 text-[11px] tracking-wider uppercase lg:grid'
+        <Card padding="none" className="overflow-x-auto">
+          <div className="min-w-[46rem]">
+            <div
+              className={cn(
+                ROW,
+                'font-display text-text-subtle grid border-b border-gray-100 py-2 text-[11px] tracking-wider uppercase'
+              )}
+            >
+              <span>Position</span>
+              <span>Form</span>
+              <span className="text-center">Scored</span>
+              <span className="text-center">Written answers</span>
+              <span>Counts toward ranking</span>
+            </div>
+            {isLoading ? (
+              <LoadingText className="px-5 py-4" />
+            ) : (
+              scope.roles.roleIds.map((roleId) => (
+                <PositionReviewForm
+                  key={roleId}
+                  cycleId={scope.cycleId}
+                  roleId={roleId}
+                  roleName={scope.roles.roleLabel(roleId)}
+                  questions={reviewQuestions.filter(
+                    (q) => q.role_id === null || q.role_id === roleId
+                  )}
+                />
+              ))
             )}
-          >
-            <span>Position</span>
-            <span>Form</span>
-            <span className="text-center">Scored</span>
-            <span className="text-center">Written answers</span>
-            <span>Counts toward ranking</span>
           </div>
-          {isLoading ? (
-            <LoadingText className="px-5 py-4" />
-          ) : (
-            scope.roles.roleIds.map((roleId) => (
-              <PositionReviewForm
-                key={roleId}
-                cycleId={scope.cycleId}
-                roleId={roleId}
-                roleName={scope.roles.roleLabel(roleId)}
-                questions={reviewQuestions.filter(
-                  (q) => q.role_id === null || q.role_id === roleId
-                )}
-              />
-            ))
-          )}
         </Card>
       )}
     </div>
@@ -122,23 +124,21 @@ function PositionReviewForm({
 
       <span
         className={cn(
-          'text-sm tabular-nums lg:text-center',
+          'text-center text-sm tabular-nums',
           written ? 'text-ink' : 'text-text-subtle'
         )}
       >
-        <span className="text-text-subtle mr-1.5 lg:hidden">Scored</span>
+        <span className="text-text-subtle mr-1.5 hidden">Scored</span>
         {written ? scored.length : '—'}
       </span>
 
       <span
         className={cn(
-          'text-sm tabular-nums lg:text-center',
+          'text-center text-sm tabular-nums',
           written ? 'text-ink' : 'text-text-subtle'
         )}
       >
-        <span className="text-text-subtle mr-1.5 lg:hidden">
-          Written answers
-        </span>
+        <span className="text-text-subtle mr-1.5 hidden">Written answers</span>
         {written ? openEnded : '—'}
       </span>
 
@@ -152,7 +152,7 @@ function PositionReviewForm({
               : 'text-amber-600'
         )}
       >
-        <span className="text-text-subtle mr-1.5 lg:hidden">
+        <span className="text-text-subtle mr-1.5 hidden">
           Counts toward ranking
         </span>
         {!written

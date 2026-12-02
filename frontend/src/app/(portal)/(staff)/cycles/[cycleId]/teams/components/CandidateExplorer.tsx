@@ -38,8 +38,13 @@ export function CandidateExplorer({
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<AnswerFilter[]>([])
   const defaultRoles = useMemo(() => (roleId ? [roleId] : []), [roleId])
-  const { columns, hasAvailability, tagNames, filterParams } =
-    useApplicationFilters({ cycleId, defaultRoles, filters, setFilters })
+  const {
+    columns,
+    hasAvailability,
+    availabilityOptions,
+    tagNames,
+    filterParams,
+  } = useApplicationFilters({ cycleId, defaultRoles, filters, setFilters })
 
   const handleFilterChange: FilterChangeHandler = (f, action) => {
     if (!f) return
@@ -82,6 +87,7 @@ export function CandidateExplorer({
               columns={columns}
               onFilterChange={handleFilterChange}
               hasAvailability={hasAvailability}
+              availabilityOptions={availabilityOptions}
               hiddenSpecials={['role', 'stage']}
               tagNames={tagNames}
               wantedFilter
