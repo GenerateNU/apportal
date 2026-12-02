@@ -1327,6 +1327,8 @@ components:
             - checkbox
             - dropdown
             - url
+            - file
+            - url_or_file
             - score
           type: string
         ranked:
@@ -1479,6 +1481,8 @@ components:
             - checkbox
             - dropdown
             - url
+            - file
+            - url_or_file
             - score
           type: string
         role_id:
@@ -1516,6 +1520,8 @@ components:
             - checkbox
             - dropdown
             - url
+            - file
+            - url_or_file
             - score
           type: string
         ranked:
@@ -2750,6 +2756,8 @@ components:
             - checkbox
             - dropdown
             - url
+            - file
+            - url_or_file
             - score
           type: string
         ranked:
@@ -4032,6 +4040,8 @@ components:
             - checkbox
             - dropdown
             - url
+            - file
+            - url_or_file
             - score
           type: string
         role_id:
@@ -4370,6 +4380,8 @@ components:
             - checkbox
             - dropdown
             - url
+            - file
+            - url_or_file
             - score
           type: string
         ranked:
@@ -5310,6 +5322,8 @@ components:
             - checkbox
             - dropdown
             - url
+            - file
+            - url_or_file
             - score
           type: string
         ranked:
@@ -5445,6 +5459,8 @@ components:
             - checkbox
             - dropdown
             - url
+            - file
+            - url_or_file
             - score
           type: string
       type: object
@@ -5480,6 +5496,8 @@ components:
             - checkbox
             - dropdown
             - url
+            - file
+            - url_or_file
             - score
           type: string
         ranked:

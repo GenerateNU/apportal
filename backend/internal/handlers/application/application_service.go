@@ -446,6 +446,8 @@ func (s *applicationService) requireComplete(ctx context.Context, app models.App
 	}
 	answered := make(map[string]bool, len(answers))
 	text := make(map[string]string, len(answers))
+	linked := make(map[string]bool, len(answers))
+	filed := make(map[string]bool, len(answers))
 	for _, a := range answers {
 		if a.AnswerText != nil {
 			text[a.QuestionID] = *a.AnswerText
@@ -458,10 +460,18 @@ func (s *applicationService) requireComplete(ctx context.Context, app models.App
 		if hasText || hasFilePath || hasOptions {
 			answered[a.QuestionID] = true
 		}
+		linked[a.QuestionID] = hasText
+		filed[a.QuestionID] = hasFilePath
 	}
 	for _, q := range questions {
 		if q.IsRequired && !answered[q.ID] {
 			return huma.Error422UnprocessableEntity("all required questions must be answered before submitting")
+		}
+		if q.QuestionType == models.QuestionFile && linked[q.ID] {
+			return huma.Error422UnprocessableEntity(fmt.Sprintf("%q takes a PDF upload, not a link", q.QuestionText))
+		}
+		if filed[q.ID] && !q.QuestionType.TakesFile() {
+			return huma.Error422UnprocessableEntity(fmt.Sprintf("%q doesn't take a file upload", q.QuestionText))
 		}
 		if q.MaxWords != nil && q.TakesWordLimit() {
 			if n := len(strings.Fields(text[q.ID])); n > *q.MaxWords {
