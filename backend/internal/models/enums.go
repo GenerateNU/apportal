@@ -149,7 +149,7 @@ func (q QuestionType) TakesLink() bool {
 }
 
 func (q QuestionType) TakesFile() bool {
-	return q == QuestionFile || q == QuestionURLOrFile || q == QuestionURL
+	return q == QuestionFile || q == QuestionURLOrFile
 }
 
 func (q QuestionType) ApplicationOnly() bool {
