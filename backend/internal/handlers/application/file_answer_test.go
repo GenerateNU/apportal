@@ -65,7 +65,7 @@ func TestSubmitChecksLinkAndFileAnswers(t *testing.T) {
 
 func TestQuestionTypesThatTakeLinksAndFiles(t *testing.T) {
 	cases := map[models.QuestionType][3]bool{
-		models.QuestionURL:        {true, true, false},
+		models.QuestionURL:        {true, false, false},
 		models.QuestionFile:       {false, true, true},
 		models.QuestionURLOrFile:  {true, true, true},
 		models.QuestionLongAnswer: {false, false, false},
