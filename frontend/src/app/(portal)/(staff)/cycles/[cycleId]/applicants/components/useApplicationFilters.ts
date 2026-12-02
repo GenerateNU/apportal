@@ -11,6 +11,8 @@ import type { AnswerFilter } from './FilterButton'
 import { FIRST_TIME_OPTION, RETURNER_OPTION } from './FilterButton'
 import {
   AVAILABILITY_DAY_OPTIONS,
+  availabilitySlotOptions,
+  slotLabel,
   findAvailabilityQuestionId,
 } from './meetingAvailability'
 import { useCycleRoles } from '@/lib/queries/roles'
@@ -177,6 +179,7 @@ export function useApplicationFilters({
     const days = AVAILABILITY_DAY_OPTIONS.filter((d) =>
       labels.includes(d.label)
     )
+    const slots = new Set(labels)
     // Every role's option labels, since one filter now spans all of their
     // question ids and the answer has to match against its own role's wording.
     const options = roles.flatMap(
@@ -187,7 +190,11 @@ export function useApplicationFilters({
     )
     const values = [
       ...new Set(
-        options.filter((o) => days.some((d) => o.toLowerCase().includes(d.day)))
+        options.filter(
+          (o) =>
+            slots.has(slotLabel(o)) ||
+            days.some((d) => o.toLowerCase().includes(d.day))
+        )
       ),
     ]
     if (values.length === 0) return null
@@ -262,9 +269,23 @@ export function useApplicationFilters({
     }
   }, [filters, availabilityFilter, questionIdsByText, roles, cycleTags])
 
+  const availabilityOptions = useMemo(
+    () =>
+      availabilitySlotOptions(
+        roles.flatMap(
+          (role) =>
+            questionsByCycleRole[`${cycleId}:${role}`]?.find(
+              (q) => q.id === availabilityQuestionIdByRole[role]
+            )?.options ?? []
+        )
+      ),
+    [roles, questionsByCycleRole, cycleId, availabilityQuestionIdByRole]
+  )
+
   return {
     roles,
     roleOptions,
+    availabilityOptions,
     columns,
     questionsByCycleRole,
     availabilityQuestionIdByRole,

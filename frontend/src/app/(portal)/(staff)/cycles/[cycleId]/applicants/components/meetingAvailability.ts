@@ -35,15 +35,66 @@ export function findAvailabilityQuestionId(
   return questions?.find((q) => isAvailabilityQuestion(q.question_text))?.id
 }
 
-// Turns a checkbox answer's selected option labels into short day codes
-// (e.g. ["Monday 6:00-7:30 PM", "Wednesday 6:00-7:30PM"] -> ["M", "W"]),
-// in day order regardless of the order the applicant checked them in.
-export function shortDays(options: string[] | null | undefined): string[] {
-  if (!options || options.length === 0) return []
-  const lower = options.map((o) => o.toLowerCase())
-  return AVAILABILITY_DAY_OPTIONS.filter((d) =>
-    lower.some((o) => o.includes(d.day))
-  ).map((d) => d.code)
+type Slot = { order: number; code: string; label: string; time: string }
+
+function parseSlot(option: string): Slot | null {
+  const lower = option.toLowerCase()
+  const order = AVAILABILITY_DAY_OPTIONS.findIndex((d) => lower.includes(d.day))
+  if (order === -1) return null
+  const d = AVAILABILITY_DAY_OPTIONS[order]
+  const time = option
+    .replace(new RegExp(d.day, 'i'), '')
+    .replace(/\s*[-–—]\s*/g, '–')
+    .replace(/\s*(am|pm)\b/gi, (_, m: string) => ` ${m.toUpperCase()}`)
+    .replace(/\s+/g, ' ')
+    .trim()
+  return { order, code: d.code, label: d.label, time }
+}
+
+function slotKey(slot: Slot) {
+  return `${slot.order}|${slot.time.replace(/\s+/g, '').toLowerCase()}`
+}
+
+export function slotLabel(option: string): string {
+  const slot = parseSlot(option)
+  if (!slot) return option.trim()
+  return slot.time ? `${slot.label} ${slot.time}` : slot.label
+}
+
+function compactTime(time: string) {
+  return time
+    .replace(/\s+/g, '')
+    .replace(/:00/g, '')
+    .replace(/PM/g, 'p')
+    .replace(/AM/g, 'a')
+}
+
+function sortedSlots(options: string[]) {
+  const byKey = new Map<string, Slot>()
+  for (const o of options) {
+    const slot = parseSlot(o)
+    if (slot) byKey.set(slotKey(slot), slot)
+  }
+  return [...byKey.values()].sort(
+    (a, b) => a.order - b.order || a.time.localeCompare(b.time)
+  )
+}
+
+// Compact chips for a checkbox answer's selected options, so two slots on the
+// same day stay distinct: ["Monday 6:00-7:30 PM", "Monday 7:30-9 PM"] -> ["M 6–7:30p", "M 7:30–9p"].
+export function availabilityChips(
+  options: string[] | null | undefined
+): string[] {
+  return sortedSlots(options ?? []).map((s) =>
+    s.time ? `${s.code} ${compactTime(s.time)}` : s.code
+  )
+}
+
+// The distinct slots across every role's availability question, for the filter.
+export function availabilitySlotOptions(options: string[]): string[] {
+  return sortedSlots(options).map((s) =>
+    s.time ? `${s.label} ${s.time}` : s.label
+  )
 }
 
 export function availabilityOptionsFor(

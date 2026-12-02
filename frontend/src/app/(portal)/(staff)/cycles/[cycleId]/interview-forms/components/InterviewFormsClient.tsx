@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 import { FormStatusBadge } from '../../components/FormStatusBadge'
 
 const ROW =
-  'grid items-center gap-3 px-5 lg:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1.4fr)_6rem_9rem] lg:gap-4'
+  'grid items-center px-5 grid-cols-[minmax(0,1fr)_7rem_minmax(0,1.4fr)_6rem_9rem] gap-4'
 
 export function InterviewFormsClient() {
   const toCycle = useCycleHref()
@@ -47,37 +47,39 @@ export function InterviewFormsClient() {
           }
         />
       ) : (
-        <Card padding="none">
-          <div
-            className={cn(
-              ROW,
-              'font-display text-text-subtle hidden border-b border-gray-100 py-2 text-[11px] tracking-wider uppercase lg:grid'
+        <Card padding="none" className="overflow-x-auto">
+          <div className="min-w-[48rem]">
+            <div
+              className={cn(
+                ROW,
+                'font-display text-text-subtle grid border-b border-gray-100 py-2 text-[11px] tracking-wider uppercase'
+              )}
+            >
+              <span>Position</span>
+              <span>Form</span>
+              <span>Sections</span>
+              <span className="text-center">Scored</span>
+              <span className="text-center">Written answers</span>
+            </div>
+            {isLoading ? (
+              <LoadingText className="px-5 py-4" />
+            ) : (
+              scope.roles.roleIds.map((roleId) => (
+                <PositionInterviewForm
+                  key={roleId}
+                  cycleId={scope.cycleId}
+                  roleId={roleId}
+                  roleName={scope.roles.roleLabel(roleId)}
+                  sections={(form?.sections ?? []).filter(
+                    (s) => s.role_id === roleId
+                  )}
+                  questions={(form?.questions ?? []).filter(
+                    (q) => q.role_id === roleId
+                  )}
+                />
+              ))
             )}
-          >
-            <span>Position</span>
-            <span>Form</span>
-            <span>Sections</span>
-            <span className="text-center">Scored</span>
-            <span className="text-center">Written answers</span>
           </div>
-          {isLoading ? (
-            <LoadingText className="px-5 py-4" />
-          ) : (
-            scope.roles.roleIds.map((roleId) => (
-              <PositionInterviewForm
-                key={roleId}
-                cycleId={scope.cycleId}
-                roleId={roleId}
-                roleName={scope.roles.roleLabel(roleId)}
-                sections={(form?.sections ?? []).filter(
-                  (s) => s.role_id === roleId
-                )}
-                questions={(form?.questions ?? []).filter(
-                  (q) => q.role_id === roleId
-                )}
-              />
-            ))
-          )}
         </Card>
       )}
     </div>
@@ -134,29 +136,27 @@ function PositionInterviewForm({
           sectionNames ? 'text-text-muted' : 'text-text-subtle'
         )}
       >
-        <span className="text-text-subtle mr-1.5 lg:hidden">Sections</span>
+        <span className="text-text-subtle mr-1.5 hidden">Sections</span>
         {sectionNames || '—'}
       </span>
 
       <span
         className={cn(
-          'text-sm tabular-nums lg:text-center',
+          'text-center text-sm tabular-nums',
           written ? 'text-ink' : 'text-text-subtle'
         )}
       >
-        <span className="text-text-subtle mr-1.5 lg:hidden">Scored</span>
+        <span className="text-text-subtle mr-1.5 hidden">Scored</span>
         {written ? scored : '—'}
       </span>
 
       <span
         className={cn(
-          'text-sm tabular-nums lg:text-center',
+          'text-center text-sm tabular-nums',
           written ? 'text-ink' : 'text-text-subtle'
         )}
       >
-        <span className="text-text-subtle mr-1.5 lg:hidden">
-          Written answers
-        </span>
+        <span className="text-text-subtle mr-1.5 hidden">Written answers</span>
         {written ? openEnded : '—'}
       </span>
     </div>

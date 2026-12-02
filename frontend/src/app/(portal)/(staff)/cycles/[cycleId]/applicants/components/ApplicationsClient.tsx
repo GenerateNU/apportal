@@ -17,7 +17,10 @@ import { useCycleScope } from '@/hooks/useCycleScope'
 import { useMyCycles } from '@/lib/queries/cycle-staff'
 import { useCurrentUser } from '@/lib/queries/users'
 import { ORDERED_STAGES, PAGE_SIZE } from './constants'
-import { availabilityOptionsFor, shortDays } from './meetingAvailability'
+import {
+  availabilityChips,
+  availabilityOptionsFor,
+} from './meetingAvailability'
 import type { ApplicantApplication } from './types'
 import type { AnswerFilter, FilterChangeHandler } from './FilterButton'
 import { TableView } from './TableView'
@@ -159,6 +162,7 @@ export function ApplicationsClient({
     questionsByCycleRole,
     availabilityQuestionIdByRole,
     hasAvailability,
+    availabilityOptions,
     tagNames,
     filterParams,
   } = useApplicationFilters({
@@ -236,7 +240,7 @@ export function ApplicationsClient({
   const availabilityByApplicationId = useMemo(() => {
     const map: Record<string, string[]> = {}
     for (const app of applications) {
-      map[app.id] = shortDays(
+      map[app.id] = availabilityChips(
         availabilityOptionsFor(
           answersByApplicationId[app.id],
           availabilityQuestionIdByRole[app.role_id]
@@ -313,6 +317,7 @@ export function ApplicationsClient({
           filters={filters}
           onFilterChange={handleFilterChange}
           hasAvailability={hasAvailability}
+          availabilityOptions={availabilityOptions}
           roleOptions={roleOptions}
           tagNames={tagNames}
           // Only dim for a fresh query, not for the append — the rows

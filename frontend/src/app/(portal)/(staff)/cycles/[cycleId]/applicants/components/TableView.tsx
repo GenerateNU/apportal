@@ -45,6 +45,7 @@ export function TableView({
   filters,
   onFilterChange,
   hasAvailability,
+  availabilityOptions,
   roleOptions,
   tagNames,
   loading,
@@ -72,6 +73,7 @@ export function TableView({
   filters: AnswerFilter[]
   onFilterChange: FilterChangeHandler
   hasAvailability?: boolean
+  availabilityOptions?: string[]
   roleOptions?: string[]
   tagNames?: string[]
   // A fetch is in flight while the previous rows are still on screen.
@@ -175,6 +177,7 @@ export function TableView({
             columns={columns}
             onFilterChange={onFilterChange}
             hasAvailability={hasAvailability}
+            availabilityOptions={availabilityOptions}
             roleOptions={roleOptions}
             tagNames={tagNames}
           />
