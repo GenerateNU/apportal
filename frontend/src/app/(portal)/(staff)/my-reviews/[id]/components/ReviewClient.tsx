@@ -2,7 +2,8 @@
 
 import { myWorkHref } from '@/app/(portal)/(staff)/my-work/crumbs'
 import { scoreOutOf } from '@/lib/scores'
-import { useIsChief } from '@/lib/queries/cycle-staff'
+import { useIsChief, useStaffAccess } from '@/lib/queries/cycle-staff'
+import { managesCycle, peerReviewsHidden } from '@/lib/blind-review'
 import { useMemo } from 'react'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { useRouter } from 'next/navigation'
@@ -22,6 +23,7 @@ import { PAGE_L, PAGE_R, PAGE_TOP, PAGE_X } from '@/components/ui/page-shell'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
+import { LockedNotice } from '@/components/ui/locked-notice'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { CandidateTags } from '@/components/CandidateTags'
@@ -89,6 +91,9 @@ export function ReviewClient({
 
   const own = reviews.find((r) => r.reviewer_nuid === currentUser?.nuid)
   const others = reviews.filter((r) => r.reviewer_nuid !== currentUser?.nuid)
+  const access = useStaffAccess()
+  const peersHidden =
+    !access.isLoading && peerReviewsHidden(own, managesCycle(access, cycleId))
 
   // Applicant answers keyed by question id, for the read-only left panel.
   const answersByQuestionId = useMemo(
@@ -264,6 +269,12 @@ export function ReviewClient({
                   own={own}
                   reviewClosesAt={template?.review_closes_at}
                 >
+                  {peersHidden && (
+                    <LockedNotice className="mt-2">
+                      Other reviewers&apos; reviews show up once you submit
+                      yours.
+                    </LockedNotice>
+                  )}
                   {others.length > 0 && (
                     <div>
                       <SectionLabel as="h3" className="mt-2 mb-3">

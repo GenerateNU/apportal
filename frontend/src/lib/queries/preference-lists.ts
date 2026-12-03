@@ -37,6 +37,8 @@ import type {
   PreferenceListStatus,
 } from '@/lib/api/types'
 import { useCurrentUser } from './users'
+import { useStaffAccess } from './cycle-staff'
+import { managesCycle, otherTeamsHidden } from '@/lib/blind-review'
 import { queryKeys } from './keys'
 
 const PREFERENCE_LIST_POLL_MS = 8000
@@ -74,9 +76,8 @@ export function usePreferenceList(
   })
 }
 
-// Every group's full detail for a cycle in one request — the chief/admin
-// "all groups side by side" board, not the per-group detail page (which
-// keeps its own usePreferenceList above).
+// Every group's full detail for a cycle in one request — the "all groups side
+// by side" board. A lead gets only their own groups until one is submitted.
 export function usePreferenceListDetails(
   cycleId: string,
   opts?: RequestOptions,
@@ -90,6 +91,14 @@ export function usePreferenceListDetails(
     enabled: !!cycleId,
     refetchInterval: poll ? PREFERENCE_LIST_POLL_MS : false,
   })
+}
+
+// False until both queries load, so the notice doesn't flash for chiefs.
+export function useOtherTeamsHidden(cycleId: string) {
+  const access = useStaffAccess()
+  const { data: myLists } = usePreferenceLists(cycleId)
+  if (access.isLoading || !myLists) return false
+  return otherTeamsHidden(myLists, managesCycle(access, cycleId))
 }
 
 function invalidateSharedEntries(
@@ -142,6 +151,10 @@ export function useUpdatePreferenceList() {
       })
       queryClient.invalidateQueries({
         queryKey: queryKeys.preferenceLists.list(vars.cycleId),
+      })
+      // Submitting is what shows a lead the other teams.
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.preferenceLists.allDetails(vars.cycleId),
       })
     },
   })

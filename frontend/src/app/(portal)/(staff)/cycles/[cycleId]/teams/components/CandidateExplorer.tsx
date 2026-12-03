@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { LayoutGrid, Rows3 } from 'lucide-react'
+import { LockedNotice } from '@/components/ui/locked-notice'
 import { SearchInput } from '@/components/ui/search-input'
 import { cn } from '@/lib/utils'
 import {
@@ -13,6 +14,7 @@ import { useApplicationFilters } from '@/app/(portal)/(staff)/cycles/[cycleId]/a
 import type { ListAction } from './AddToMyList'
 import { CandidatesBoard } from './CandidatesBoard'
 import { CompareTable } from './CompareTable'
+import { useOtherTeamsHidden } from '@/lib/queries/preference-lists'
 
 type View = 'rating' | 'team'
 
@@ -34,6 +36,7 @@ export function CandidateExplorer({
   filterable?: boolean
   fullPageHref?: (applicationId: string) => string
 }) {
+  const teamsHidden = useOtherTeamsHidden(cycleId)
   const [view, setView] = useState<View>('rating')
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<AnswerFilter[]>([])
@@ -122,6 +125,11 @@ export function CandidateExplorer({
           </div>
         </div>
       </div>
+      {teamsHidden && (
+        <LockedNotice>
+          Other teams&apos; picks show up once your team submits its list.
+        </LockedNotice>
+      )}
       {view === 'rating' ? (
         <CandidatesBoard {...viewProps} />
       ) : (

@@ -89,7 +89,8 @@ type DecisionInterviewer struct {
 //
 // Both Blind flags exist so the UI can say "withheld" rather than showing an
 // empty panel that reads as "nobody reviewed them": blind review is still in
-// force until a chief releases the cycle × role.
+// force until a chief releases the cycle × role (or, for written reviews, the
+// caller submits their own).
 type DecisionContext struct {
 	ApplicationID         string                    `json:"application_id"`
 	Interview             *InterviewDetail          `json:"interview,omitempty"`
