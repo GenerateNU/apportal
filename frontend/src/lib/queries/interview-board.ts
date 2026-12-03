@@ -60,21 +60,23 @@ export function useInterviewBoard(
       (
         ((await getInterviewBoard(cycleId, history ? { history } : undefined))
           ?.rows ?? []) as InterviewBoardRow[]
-      ).map((r): InterviewEntry => ({
-        applicationId: r.application_id,
-        applicantNuid: r.applicant_nuid,
-        name: r.full_name,
-        email: r.email,
-        roleId: r.role_id,
-        stage: r.stage,
-        returner: false,
-        scheduledAt: r.scheduled_at,
-        started: r.started,
-        done: r.done,
-        interviewers: people(r.interviewers),
-        reviewers: people(r.recording_reviewers),
-        available: r.slot_ids ?? [],
-      })),
+      ).map(
+        (r): InterviewEntry => ({
+          applicationId: r.application_id,
+          applicantNuid: r.applicant_nuid,
+          name: r.full_name,
+          email: r.email,
+          roleId: r.role_id,
+          stage: r.stage,
+          returner: false,
+          scheduledAt: r.scheduled_at,
+          started: r.started,
+          done: r.done,
+          interviewers: people(r.interviewers),
+          reviewers: people(r.recording_reviewers),
+          available: r.slot_ids ?? [],
+        })
+      ),
     enabled: !!cycleId,
   })
 }

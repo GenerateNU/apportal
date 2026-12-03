@@ -66,10 +66,12 @@ export function MyDraftClient() {
     poll: true,
   })
   const boardsPending = roleIds.length > 0 && isPending
-  const boards = roleIds.map((roleId): RoleBoard => ({
-    roleId,
-    board: boardsByRole?.[roleId],
-  }))
+  const boards = roleIds.map(
+    (roleId): RoleBoard => ({
+      roleId,
+      board: boardsByRole?.[roleId],
+    })
+  )
 
   const [roleId, setRoleId] = useState('')
 

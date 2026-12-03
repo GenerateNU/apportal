@@ -242,23 +242,25 @@ export function useReviewBoard(
       (
         ((await getReviewBoard(cycleId, history ? { history } : undefined))
           ?.rows ?? []) as BoardRow[]
-      ).map((r): BoardEntry => ({
-        applicationId: r.application_id,
-        applicantNuid: r.applicant_nuid,
-        name: r.full_name,
-        email: r.email,
-        roleId: r.role_id,
-        stage: r.stage,
-        submittedAt: r.submitted_at,
-        returner: r.returner,
-        reviewers: (r.reviewers ?? []).map((x) => ({
-          assignmentId: x.assignment_id,
-          leadNuid: x.lead_nuid,
-          name: x.full_name,
-          submitted: x.submitted,
-          started: x.started,
-        })),
-      })),
+      ).map(
+        (r): BoardEntry => ({
+          applicationId: r.application_id,
+          applicantNuid: r.applicant_nuid,
+          name: r.full_name,
+          email: r.email,
+          roleId: r.role_id,
+          stage: r.stage,
+          submittedAt: r.submitted_at,
+          returner: r.returner,
+          reviewers: (r.reviewers ?? []).map((x) => ({
+            assignmentId: x.assignment_id,
+            leadNuid: x.lead_nuid,
+            name: x.full_name,
+            submitted: x.submitted,
+            started: x.started,
+          })),
+        })
+      ),
     enabled: !!cycleId,
   })
 }
