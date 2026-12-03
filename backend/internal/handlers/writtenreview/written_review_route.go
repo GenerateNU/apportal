@@ -29,7 +29,7 @@ func Route(api huma.API, db *gorm.DB) {
 		Method:      http.MethodGet,
 		Path:        "/applications/{id}/written-reviews",
 		Summary:     "List an application's written reviews",
-		Description: "Leads see only their own review until a chief releases the cycle's written reviews; chiefs and admins always see every review.",
+		Description: "Leads see only their own review of an application until they submit it or a chief releases the cycle's written reviews; chiefs and admins always see every review.",
 		Tags:        []string{"Written reviews"},
 		Errors:      []int{http.StatusUnauthorized},
 	}, s.list)

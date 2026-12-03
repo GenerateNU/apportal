@@ -8211,7 +8211,7 @@ paths:
         - Written reviews
   /applications/{id}/written-reviews:
     get:
-      description: Leads see only their own review until a chief releases the cycle's written reviews; chiefs and admins always see every review.
+      description: Leads see only their own review of an application until they submit it or a chief releases the cycle's written reviews; chiefs and admins always see every review.
       operationId: list-written-reviews
       parameters:
         - description: Application ID
@@ -12080,7 +12080,7 @@ paths:
         - Preference lists
   /cycles/{id}/preference-lists/details:
     get:
-      description: Reviewer only. Bundles every group's members and ranked entries in one call, for viewing every group side by side. Personal entries and comments are chief/admin only — a lead sees every group's picks, not other leads' private working notes.
+      description: Reviewer only. Bundles every group's members and ranked entries in one call, for viewing every group side by side. A lead sees only their own groups until one of them is submitted, then every group. Personal entries and comments are chief/admin only — a lead sees every group's picks, not other leads' private working notes.
       operationId: list-preference-list-details
       parameters:
         - description: Cycle ID

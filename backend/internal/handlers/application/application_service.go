@@ -85,8 +85,29 @@ func (s *applicationService) get(ctx context.Context, in *ApplicationIDInput) (*
 	return &ApplicationOutput{Body: app}, nil
 }
 
+func (s *applicationService) requireReadablePreferenceLists(ctx context.Context, cycle access.CycleAccess, cycleID string, cols []*ListColumn) error {
+	wanted := []ListColumn{}
+	for _, c := range cols {
+		if preferenceListColumn(*c) {
+			wanted = append(wanted, *c)
+		}
+	}
+	if len(wanted) == 0 {
+		return nil
+	}
+	r, err := s.access.ReadablePreferenceLists(ctx, cycle, cycleID)
+	if err != nil {
+		return err
+	}
+	return requireReadablePreferenceLists(wanted, r)
+}
+
 func (s *applicationService) listCycle(ctx context.Context, in *ListCycleApplicationsInput) (*ApplicationsOutput, error) {
-	if err := s.access.CanCycle(ctx, access.ReviewCycle, in.ID); err != nil {
+	cycle, err := s.access.Cycle(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := cycle.Can(access.ReviewCycle); err != nil {
 		return nil, err
 	}
 	filter, err := listFilter(in.ID, in.ApplicationListQuery)
@@ -118,6 +139,9 @@ func (s *applicationService) listCycle(ctx context.Context, in *ListCycleApplica
 	}
 	if filter.Sort != nil {
 		resolve = append(resolve, &filter.Sort.Column)
+	}
+	if err := s.requireReadablePreferenceLists(ctx, cycle, in.ID, resolve); err != nil {
+		return nil, err
 	}
 	if err := s.applicationDB.ResolveColumns(ctx, in.ID, resolve); err != nil {
 		return nil, utils.StoreErr(err)

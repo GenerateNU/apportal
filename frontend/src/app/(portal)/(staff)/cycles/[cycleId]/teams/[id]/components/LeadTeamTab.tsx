@@ -22,7 +22,6 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   GripVertical,
-  Lock,
   Columns2,
   ListOrdered,
   MessageSquare,
@@ -39,6 +38,7 @@ import { ListActionChip, type ListAction } from '../../components/AddToMyList'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { LockedNotice } from '@/components/ui/locked-notice'
 import { PanelHeading } from '@/components/ui/panel-heading'
 import {
   Select,
@@ -318,11 +318,10 @@ export function LeadTeamTab({
       </div>
 
       {roleLocked && (
-        <p className="text-text-muted flex items-center gap-2 border border-gray-200 px-4 py-3 text-sm">
-          <Lock size={14} className="shrink-0" />
+        <LockedNotice>
           The {roleLabel(role)} deadline has passed, so the team list is
           read-only.
-        </p>
+        </LockedNotice>
       )}
 
       <div

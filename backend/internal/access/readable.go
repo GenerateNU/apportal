@@ -23,7 +23,8 @@ func (r Readable) Has(id string) bool {
 	return false
 }
 
-// Work that stays blind to other reviewers until a chief releases it.
+// Work that stays blind to other reviewers until a chief releases it (or, for
+// written reviews, until the caller submits their own).
 var blindWork = map[workflow.Work]models.ReviewKind{
 	workflow.WorkWrittenReview:   models.ReviewKindWritten,
 	workflow.WorkRecordingReview: models.ReviewKindRecording,
@@ -62,6 +63,20 @@ func (c *Checker) Readable(ctx context.Context, ids []string, want Level, w work
 		return out, utils.StoreErr(err)
 	}
 	for _, id := range released {
+		out.Peers[id] = true
+	}
+	if w != workflow.WorkWrittenReview {
+		return out, nil
+	}
+	// Submitting your own written review of an applicant unlocks everyone else's.
+	var submitted []string
+	err = c.db.WithContext(ctx).Model(&models.WrittenReview{}).
+		Where("application_id IN ? AND reviewer_nuid = ? AND submitted_at IS NOT NULL", out.IDs, utils.CurrentActor(ctx).NUID).
+		Pluck("application_id", &submitted).Error
+	if err != nil {
+		return out, utils.StoreErr(err)
+	}
+	for _, id := range submitted {
 		out.Peers[id] = true
 	}
 	return out, nil

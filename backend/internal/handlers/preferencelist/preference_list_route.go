@@ -46,7 +46,7 @@ func Route(api huma.API, db *gorm.DB) {
 		Method:      http.MethodGet,
 		Path:        "/cycles/{id}/preference-lists/details",
 		Summary:     "List every preference list group's full detail for a cycle",
-		Description: "Reviewer only. Bundles every group's members and ranked entries in one call, for viewing every group side by side. Personal entries and comments are chief/admin only — a lead sees every group's picks, not other leads' private working notes.",
+		Description: "Reviewer only. Bundles every group's members and ranked entries in one call, for viewing every group side by side. A lead sees only their own groups until one of them is submitted, then every group. Personal entries and comments are chief/admin only — a lead sees every group's picks, not other leads' private working notes.",
 		Tags:        []string{"Preference lists"},
 		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity},
 	}, s.listDetails)

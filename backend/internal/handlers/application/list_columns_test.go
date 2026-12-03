@@ -178,3 +178,18 @@ func TestCycleListColumnsAndSort(t *testing.T) {
 	_, err = list2("", "team_rank:"+otherList+":asc", 0, "")
 	testutil.WantStatus(t, err, http.StatusUnprocessableEntity)
 }
+
+func TestPreferenceListColumnsFollowListVisibility(t *testing.T) {
+	own := access.PreferenceListsReadable{Own: map[string]bool{tagA: true}}
+	ok := []ListColumn{{Kind: ColumnRating}, {Kind: ColumnTeamRank, Ref: tagA}}
+	if err := requireReadablePreferenceLists(ok, own); err != nil {
+		t.Fatalf("own group's rank: %v", err)
+	}
+	for _, cols := range [][]ListColumn{{{Kind: ColumnTeamRank, Ref: tagB}}, {{Kind: ColumnTeamsCount}}} {
+		testutil.WantStatus(t, requireReadablePreferenceLists(cols, own), http.StatusForbidden)
+	}
+	all := access.PreferenceListsReadable{All: true}
+	if err := requireReadablePreferenceLists([]ListColumn{{Kind: ColumnTeamRank, Ref: tagB}, {Kind: ColumnTeamsCount}}, all); err != nil {
+		t.Fatalf("unlocked: %v", err)
+	}
+}
