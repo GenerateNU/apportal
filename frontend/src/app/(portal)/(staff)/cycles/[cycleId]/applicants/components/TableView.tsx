@@ -20,6 +20,7 @@ import {
   useInterviewsByApplicationIdBatches,
 } from '@/lib/queries/interviews'
 import { cycleHref } from '@/lib/cycle-paths'
+import { useRoleLookup } from '@/lib/queries/roles'
 
 const TRAILING_COLUMNS = ['Stage', 'Submitted', 'Availability']
 
@@ -99,7 +100,9 @@ export function TableView({
     () => columns.filter((q) => !isAvailabilityQuestion(q.question_text)),
     [columns]
   )
-  const columnCount = 2 + tableColumns.length + TRAILING_COLUMNS.length
+  const columnCount = 3 + tableColumns.length + TRAILING_COLUMNS.length
+
+  const { roleLabel, roleChipClass } = useRoleLookup()
 
   // Batch fetch interviews for the current page of applications. One request for
   // the whole page rather than one per row, following the pattern in CLAUDE.md.
@@ -196,6 +199,9 @@ export function TableView({
         <table className="h-full w-full min-w-180">
           <thead className="sticky top-0 z-20">
             <tr>
+              <th className={cn(HEAD_CELL, 'min-w-36 whitespace-nowrap')}>
+                Role
+              </th>
               <th className={cn(HEAD_CELL, 'min-w-48 whitespace-nowrap')}>
                 Name
               </th>
@@ -227,6 +233,8 @@ export function TableView({
                 <Fragment key={a.id}>
                   <ApplicantRow
                     applicant={a}
+                    roleLabel={roleLabel(a.role)}
+                    roleChipClass={roleChipClass(a.role)}
                     columns={tableColumns}
                     rowQuestions={
                       questionsByCycleRole[`${a.cycleId}:${a.role}`] ?? []

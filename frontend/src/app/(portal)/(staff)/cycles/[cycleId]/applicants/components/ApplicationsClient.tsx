@@ -155,7 +155,7 @@ export function ApplicationsClient({
   // Which questions the chips can be built from, and the query params they
   // translate to — shared with the preference-list applicant pool.
   // With no Role chip, every position shows; ../page.tsx prefetches the same key.
-  const { roleIds: defaultRoles } = useCycleRoles(activeCycle)
+  const { roleIds: defaultRoles, roleLabel } = useCycleRoles(activeCycle)
   const {
     roleOptions,
     columns,
@@ -250,6 +250,38 @@ export function ApplicationsClient({
     return map
   }, [applications, answersByApplicationId, availabilityQuestionIdByRole])
 
+  // The cards drive the same Role chip the filter menu builds, so the two never disagree.
+  const roleChip = filters.find((f) => f.special === 'role')
+  const selectedRoleLabels = roleChip
+    ? Array.isArray(roleChip.values)
+      ? roleChip.values
+      : [roleChip.values]
+    : []
+  const selectedRoleIds = summary
+    .map((p) => p.role_id)
+    .filter((id) => selectedRoleLabels.includes(roleLabel(id)))
+
+  function toggleRole(roleId: string) {
+    const label = roleLabel(roleId)
+    const next = selectedRoleLabels.includes(label)
+      ? selectedRoleLabels.filter((l) => l !== label)
+      : [...selectedRoleLabels, label]
+    setFilters((prev) => {
+      const rest = prev.filter((f) => f.special !== 'role')
+      if (next.length === 0) return rest
+      const chip: AnswerFilter = {
+        question_id: '__role__',
+        question_text: 'Role',
+        question_type: 'dropdown',
+        values: next,
+        special: 'role',
+      }
+      return roleChip
+        ? prev.map((f) => (f.special === 'role' ? chip : f))
+        : [...prev, chip]
+    })
+  }
+
   // Search, availability and stage are all in the query, so these rows are the page as the database returned it.
   const filtered = rows
 
@@ -296,7 +328,11 @@ export function ApplicationsClient({
       />
 
       {inApplications && summary.length > 0 && (
-        <ApplicationSummary positions={summary} />
+        <ApplicationSummary
+          positions={summary}
+          selectedRoleIds={selectedRoleIds}
+          onToggleRole={toggleRole}
+        />
       )}
 
       <div className="flex min-h-0 flex-1 flex-col">
