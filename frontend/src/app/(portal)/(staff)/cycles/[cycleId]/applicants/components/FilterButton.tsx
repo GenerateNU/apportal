@@ -51,13 +51,7 @@ export interface AnswerFilter {
 }
 
 export type SpecialFilter =
-  | 'rating'
-  | 'stage'
-  | 'availability'
-  | 'role'
-  | 'returner'
-  | 'tag'
-  | 'wanted'
+  'rating' | 'stage' | 'availability' | 'role' | 'returner' | 'tag' | 'wanted'
 
 const SPECIAL_FILTER_ID: Record<SpecialFilter, string> = {
   tag: '__tag__',

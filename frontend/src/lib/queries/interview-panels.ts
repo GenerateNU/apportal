@@ -19,13 +19,11 @@ export function useInterviewPanels(cycleId: string) {
     queryFn: async () =>
       (
         ((await listInterviewPanels(cycleId)) ?? []) as InterviewPanelDetail[]
-      ).map(
-        (p): InterviewPanel => ({
-          id: p.id,
-          name: p.name,
-          members: p.members ?? [],
-        })
-      ),
+      ).map((p): InterviewPanel => ({
+        id: p.id,
+        name: p.name,
+        members: p.members ?? [],
+      })),
     enabled: !!cycleId,
   })
 }
