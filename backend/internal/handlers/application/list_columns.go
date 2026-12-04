@@ -408,13 +408,9 @@ func preferenceListColumn(c ListColumn) bool {
 	return c.Kind == ColumnTeamRank || c.Kind == ColumnTeamsCount
 }
 
-// requireReadablePreferenceLists 403s columns that would show groups' rankings the caller can't see yet.
-func requireReadablePreferenceLists(cols []ListColumn, r access.PreferenceListsReadable) error {
-	for _, c := range cols {
-		if r.All || !preferenceListColumn(c) || (c.Kind == ColumnTeamRank && r.Has(c.Ref)) {
-			continue
-		}
-		return huma.Error403Forbidden("other groups' preference lists stay hidden until your group submits its own")
+func lockedColumn(c ListColumn, r access.PreferenceListsReadable) bool {
+	if r.All || !preferenceListColumn(c) {
+		return false
 	}
-	return nil
+	return c.Kind != ColumnTeamRank || !r.Has(c.Ref)
 }

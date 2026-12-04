@@ -85,21 +85,31 @@ func (s *applicationService) get(ctx context.Context, in *ApplicationIDInput) (*
 	return &ApplicationOutput{Body: app}, nil
 }
 
-func (s *applicationService) requireReadablePreferenceLists(ctx context.Context, cycle access.CycleAccess, cycleID string, cols []*ListColumn) error {
-	wanted := []ListColumn{}
-	for _, c := range cols {
-		if preferenceListColumn(*c) {
-			wanted = append(wanted, *c)
-		}
-	}
-	if len(wanted) == 0 {
-		return nil
+func (s *applicationService) dropLockedColumns(ctx context.Context, cycle access.CycleAccess, cycleID string, filter *ApplicationFilter, columns []ListColumn) ([]ListColumn, []string, error) {
+	sortLocked := filter.Sort != nil && preferenceListColumn(filter.Sort.Column)
+	if !sortLocked && !slices.ContainsFunc(columns, preferenceListColumn) {
+		return columns, nil, nil
 	}
 	r, err := s.access.ReadablePreferenceLists(ctx, cycle, cycleID)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	return requireReadablePreferenceLists(wanted, r)
+	kept := make([]ListColumn, 0, len(columns))
+	locked := []string{}
+	for _, c := range columns {
+		if lockedColumn(c, r) {
+			locked = append(locked, c.Key)
+		} else {
+			kept = append(kept, c)
+		}
+	}
+	if sortLocked && lockedColumn(filter.Sort.Column, r) {
+		if !slices.Contains(locked, filter.Sort.Column.Key) {
+			locked = append(locked, filter.Sort.Column.Key)
+		}
+		filter.Sort = nil
+	}
+	return kept, locked, nil
 }
 
 func (s *applicationService) listCycle(ctx context.Context, in *ListCycleApplicationsInput) (*ApplicationsOutput, error) {
@@ -110,45 +120,23 @@ func (s *applicationService) listCycle(ctx context.Context, in *ListCycleApplica
 	if err := cycle.Can(access.ReviewCycle); err != nil {
 		return nil, err
 	}
-	filter, err := listFilter(in.ID, in.ApplicationListQuery)
+	filter, columns, err := s.applicationDB.cycleListFilter(ctx, in.ID, in.CycleListQuery)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	columns, locked, err := s.dropLockedColumns(ctx, cycle, in.ID, &filter, columns)
 	if err != nil {
 		return nil, err
-	}
-	if filter.ScoreFilters, err = parseScoreFilters(in.ScoreFilters); err != nil {
-		return nil, err
-	}
-	if filter.InterviewAnswers, err = parseInterviewAnswerFilters(in.InterviewAnswerFilters); err != nil {
-		return nil, err
-	}
-	if err := s.applicationDB.ResolveInterviewAnswerFilters(ctx, in.ID, filter.InterviewAnswers); err != nil {
-		return nil, utils.StoreErr(err)
-	}
-	if err := s.applicationDB.ResolveScoreFilters(ctx, in.ID, filter.ScoreFilters); err != nil {
-		return nil, utils.StoreErr(err)
-	}
-	columns, err := parseColumns(in.Columns)
-	if err != nil {
-		return nil, err
-	}
-	if filter.Sort, err = parseSort(in.Sort); err != nil {
-		return nil, err
-	}
-	resolve := make([]*ListColumn, 0, len(columns)+1)
-	for i := range columns {
-		resolve = append(resolve, &columns[i])
-	}
-	if filter.Sort != nil {
-		resolve = append(resolve, &filter.Sort.Column)
-	}
-	if err := s.requireReadablePreferenceLists(ctx, cycle, in.ID, resolve); err != nil {
-		return nil, err
-	}
-	if err := s.applicationDB.ResolveColumns(ctx, in.ID, resolve); err != nil {
-		return nil, utils.StoreErr(err)
 	}
 	out, err := s.listPage(ctx, filter, false)
-	if err != nil || len(columns) == 0 {
-		return out, err
+	if err != nil {
+		return nil, err
+	}
+	if len(locked) > 0 {
+		out.Body.LockedColumns = locked
+	}
+	if len(columns) == 0 {
+		return out, nil
 	}
 	ids := make([]string, len(out.Body.Applications))
 	for i, a := range out.Body.Applications {

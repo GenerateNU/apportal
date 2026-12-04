@@ -9,6 +9,7 @@ A write the workflow flags as an override or destructive answers 409 with an err
  */
 import type { ApplicationsOutputBodyApplications } from './applicationsOutputBodyApplications';
 import type { ApplicationsOutputBodyColumns } from './applicationsOutputBodyColumns';
+import type { ApplicationsOutputBodyLockedColumns } from './applicationsOutputBodyLockedColumns';
 import type { ApplicationsOutputBodyStageCounts } from './applicationsOutputBodyStageCounts';
 
 export interface ApplicationsOutputBody {
@@ -17,6 +18,8 @@ export interface ApplicationsOutputBody {
   applications: ApplicationsOutputBodyApplications;
   /** Requested columns per application id */
   columns?: ApplicationsOutputBodyColumns;
+  /** Requested columns, or the sort, left out because they show other groups' rankings the caller can't see until their group submits */
+  locked_columns?: ApplicationsOutputBodyLockedColumns;
   next_cursor?: string;
   stage_counts: ApplicationsOutputBodyStageCounts;
   total: number;

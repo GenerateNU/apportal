@@ -94,7 +94,7 @@ func TestCycleListColumnsAndSort(t *testing.T) {
 	s := &applicationService{access: access.NewChecker(db), applicationDB: NewApplicationDB(db)}
 	ctx := testutil.WithActor(middleware.Actor{NUID: chief, Roles: []models.UserRole{models.UserRoleApplicant}})
 	list2 := func(columns, sort string, limit int, cursor string) (*ApplicationsOutput, error) {
-		in := &ListCycleApplicationsInput{ID: cycle, Columns: columns, Sort: sort}
+		in := &ListCycleApplicationsInput{ID: cycle, CycleListQuery: CycleListQuery{Columns: columns, Sort: sort}}
 		in.Limit, in.Cursor = limit, cursor
 		return s.listCycle(ctx, in)
 	}
@@ -177,19 +177,69 @@ func TestCycleListColumnsAndSort(t *testing.T) {
 	}
 	_, err = list2("", "team_rank:"+otherList+":asc", 0, "")
 	testutil.WantStatus(t, err, http.StatusUnprocessableEntity)
+
+	lead := "l" + id()[:12]
+	exec("INSERT INTO users (nuid, email, full_name) VALUES (?, ?, 'Lead')", lead, lead+"@test.example")
+	exec("INSERT INTO cycle_staff (cycle_id, user_nuid, role) VALUES (?, ?, 'lead')", cycle, lead)
+	asLead := testutil.WithActor(middleware.Actor{NUID: lead, Roles: []models.UserRole{models.UserRoleApplicant}})
+	leadList := func() *ApplicationsOutput {
+		t.Helper()
+		in := &ListCycleApplicationsInput{ID: cycle, CycleListQuery: CycleListQuery{
+			Columns: "rating,team_rank:" + list + ",teams_count", Sort: "team_rank:" + list + ":asc"}}
+		out, err := s.listCycle(asLead, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	out = leadList()
+	if !slices.Equal(out.Body.LockedColumns, []string{"team_rank:" + list, "teams_count"}) {
+		t.Errorf("locked = %v", out.Body.LockedColumns)
+	}
+	if len(out.Body.Applications) != 4 {
+		t.Errorf("lead got %d applications, want all 4", len(out.Body.Applications))
+	}
+	for app, row := range out.Body.Columns {
+		if _, ok := row["team_rank:"+list]; ok {
+			t.Errorf("%s leaked a locked rank: %v", apps[app], row)
+		}
+		if _, ok := row["teams_count"]; ok {
+			t.Errorf("%s leaked a locked count: %v", apps[app], row)
+		}
+	}
+	for app, name := range apps {
+		if name == "ana" && out.Body.Columns[app]["rating"] != models.InterviewRating("must_hire") {
+			t.Errorf("ana's rating missing: %v", out.Body.Columns[app])
+		}
+	}
+
+	exec("INSERT INTO preference_list_members (preference_list_id, lead_nuid, added_by) VALUES (?, ?, ?)", list, lead, chief)
+	out = leadList()
+	if !slices.Equal(out.Body.LockedColumns, []string{"teams_count"}) {
+		t.Errorf("own group: locked = %v", out.Body.LockedColumns)
+	}
+	if got := names(out); !slices.Equal(got[:2], []string{"ben", "ana"}) {
+		t.Errorf("own group's rank should sort: %v", got)
+	}
 }
 
 func TestPreferenceListColumnsFollowListVisibility(t *testing.T) {
 	own := access.PreferenceListsReadable{Own: map[string]bool{tagA: true}}
-	ok := []ListColumn{{Kind: ColumnRating}, {Kind: ColumnTeamRank, Ref: tagA}}
-	if err := requireReadablePreferenceLists(ok, own); err != nil {
-		t.Fatalf("own group's rank: %v", err)
+	for _, c := range []ListColumn{{Kind: ColumnRating}, {Kind: ColumnTeamRank, Ref: tagA}} {
+		if lockedColumn(c, own) {
+			t.Fatalf("%+v locked for its own group", c)
+		}
 	}
-	for _, cols := range [][]ListColumn{{{Kind: ColumnTeamRank, Ref: tagB}}, {{Kind: ColumnTeamsCount}}} {
-		testutil.WantStatus(t, requireReadablePreferenceLists(cols, own), http.StatusForbidden)
+	for _, c := range []ListColumn{{Kind: ColumnTeamRank, Ref: tagB}, {Kind: ColumnTeamsCount}} {
+		if !lockedColumn(c, own) {
+			t.Fatalf("%+v open before the group submits", c)
+		}
 	}
 	all := access.PreferenceListsReadable{All: true}
-	if err := requireReadablePreferenceLists([]ListColumn{{Kind: ColumnTeamRank, Ref: tagB}, {Kind: ColumnTeamsCount}}, all); err != nil {
-		t.Fatalf("unlocked: %v", err)
+	for _, c := range []ListColumn{{Kind: ColumnTeamRank, Ref: tagB}, {Kind: ColumnTeamsCount}} {
+		if lockedColumn(c, all) {
+			t.Fatalf("%+v locked once unlocked", c)
+		}
 	}
 }

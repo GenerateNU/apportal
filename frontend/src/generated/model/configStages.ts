@@ -8,17 +8,4 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 
-export interface CandidateView {
-  /** A URL to the JSON Schema for this object. */
-  readonly $schema?: string;
-  /** Filters, layout and sort, as the frontend defines them */
-  config: unknown;
-  created_at: string;
-  created_by: string;
-  cycle_id: string;
-  display_order: number;
-  id: string;
-  name: string;
-  role_id: string;
-  updated_at: string;
-}
+export type ConfigStages = string[] | null;

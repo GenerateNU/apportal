@@ -27,12 +27,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  CandidateView,
   CreateInputBody,
   ErrorModel,
+  ListCandidateViewColumns200,
+  ListCandidateViewColumnsParams,
   ListCandidateViews200,
   ListCandidateViewsParams,
-  UpdateInputBody
+  UpdateInputBody,
+  View
 } from '.././model';
 
 import { customInstance } from '../../lib/api/orval-mutator';
@@ -141,7 +143,7 @@ export const updateCandidateView = (
  options?: SecondParameter<typeof customInstance>,) => {
       
       
-      return customInstance<CandidateView>(
+      return customInstance<View>(
       {url: `/candidate-views/${id}`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: updateInputBody
@@ -197,6 +199,106 @@ export const useUpdateCandidateView = <TError = ErrorModel | ErrorModel | ErrorM
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Reviewer only. Every key here can go in a view's columns or sort; groupable ones can be a kanban view's group_by.
+ * @summary List the columns a position's candidate views can use
+ */
+export const listCandidateViewColumns = (
+    id: string,
+    params?: ListCandidateViewColumnsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<ListCandidateViewColumns200>(
+      {url: `/cycles/${id}/candidate-view-columns`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListCandidateViewColumnsQueryKey = (id?: string,
+    params?: ListCandidateViewColumnsParams,) => {
+    return [
+    `/cycles/${id}/candidate-view-columns`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListCandidateViewColumnsQueryOptions = <TData = Awaited<ReturnType<typeof listCandidateViewColumns>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(id: string,
+    params?: ListCandidateViewColumnsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidateViewColumns>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCandidateViewColumnsQueryKey(id,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCandidateViewColumns>>> = ({ signal }) => listCandidateViewColumns(id,params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCandidateViewColumns>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCandidateViewColumnsQueryResult = NonNullable<Awaited<ReturnType<typeof listCandidateViewColumns>>>
+export type ListCandidateViewColumnsQueryError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+
+export function useListCandidateViewColumns<TData = Awaited<ReturnType<typeof listCandidateViewColumns>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params: undefined |  ListCandidateViewColumnsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidateViewColumns>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCandidateViewColumns>>,
+          TError,
+          Awaited<ReturnType<typeof listCandidateViewColumns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCandidateViewColumns<TData = Awaited<ReturnType<typeof listCandidateViewColumns>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params?: ListCandidateViewColumnsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidateViewColumns>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCandidateViewColumns>>,
+          TError,
+          Awaited<ReturnType<typeof listCandidateViewColumns>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListCandidateViewColumns<TData = Awaited<ReturnType<typeof listCandidateViewColumns>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params?: ListCandidateViewColumnsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidateViewColumns>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List the columns a position's candidate views can use
+ */
+
+export function useListCandidateViewColumns<TData = Awaited<ReturnType<typeof listCandidateViewColumns>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params?: ListCandidateViewColumnsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCandidateViewColumns>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCandidateViewColumnsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
  * Reviewer only. Everyone reviewing the cycle sees every view.
  * @summary List a position's saved candidate views
  */
@@ -307,7 +409,7 @@ export const createCandidateView = (
 ) => {
       
       
-      return customInstance<CandidateView>(
+      return customInstance<View>(
       {url: `/cycles/${id}/candidate-views`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createInputBody, signal
