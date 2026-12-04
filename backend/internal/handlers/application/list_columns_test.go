@@ -94,7 +94,7 @@ func TestCycleListColumnsAndSort(t *testing.T) {
 	s := &applicationService{access: access.NewChecker(db), applicationDB: NewApplicationDB(db)}
 	ctx := testutil.WithActor(middleware.Actor{NUID: chief, Roles: []models.UserRole{models.UserRoleApplicant}})
 	list2 := func(columns, sort string, limit int, cursor string) (*ApplicationsOutput, error) {
-		in := &ListCycleApplicationsInput{ID: cycle, Columns: columns, Sort: sort}
+		in := &ListCycleApplicationsInput{ID: cycle, CycleListQuery: CycleListQuery{Columns: columns, Sort: sort}}
 		in.Limit, in.Cursor = limit, cursor
 		return s.listCycle(ctx, in)
 	}

@@ -132,6 +132,33 @@ components:
         - workflow
         - preview
       type: object
+    AnswerFilterInput:
+      additionalProperties: false
+      properties:
+        question_id:
+          type: string
+        question_ids:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        question_type:
+          enum:
+            - short_answer
+            - long_answer
+            - multiple_choice
+            - checkbox
+            - dropdown
+            - url
+            - file
+            - url_or_file
+            - score
+          type: string
+        values: {}
+      required:
+        - question_type
+      type: object
     Applicant:
       additionalProperties: false
       properties:
@@ -787,48 +814,6 @@ components:
         - name
         - created_at
       type: object
-    CandidateView:
-      additionalProperties: false
-      properties:
-        $schema:
-          description: A URL to the JSON Schema for this object.
-          examples:
-            - https://example.com/schemas/CandidateView.json
-          format: uri
-          readOnly: true
-          type: string
-        config:
-          description: Filters, layout and sort, as the frontend defines them
-        created_at:
-          format: date-time
-          type: string
-        created_by:
-          type: string
-        cycle_id:
-          type: string
-        display_order:
-          format: int64
-          type: integer
-        id:
-          type: string
-        name:
-          type: string
-        role_id:
-          type: string
-        updated_at:
-          format: date-time
-          type: string
-      required:
-        - id
-        - cycle_id
-        - role_id
-        - name
-        - config
-        - display_order
-        - created_by
-        - created_at
-        - updated_at
-      type: object
     ChallengeAttempt:
       additionalProperties: false
       properties:
@@ -1090,6 +1075,112 @@ components:
         - submission_url
         - submitted_at
       type: object
+    ColumnOption:
+      additionalProperties: false
+      properties:
+        groupable:
+          description: Whether a kanban view can use it as group_by
+          type: boolean
+        key:
+          description: What to put in columns, sort or group_by
+          type: string
+        kind:
+          enum:
+            - rating
+            - teams_count
+            - score_avg
+            - score_total
+            - interview_answer
+            - answer
+            - team_rank
+          type: string
+        label:
+          description: The section, question or team name
+          type: string
+        question_type:
+          enum:
+            - short_answer
+            - long_answer
+            - multiple_choice
+            - checkbox
+            - dropdown
+            - url
+            - file
+            - url_or_file
+            - score
+          type: string
+        section:
+          description: "Interview answers only: the section the question sits in"
+          type: string
+      required:
+        - key
+        - kind
+        - label
+        - groupable
+      type: object
+    Config:
+      additionalProperties: false
+      properties:
+        answer_filters:
+          items:
+            $ref: "#/components/schemas/AnswerFilterInput"
+          type:
+            - array
+            - "null"
+        columns:
+          description: Column keys as GET /cycles/{id}/applications takes them, e.g. score_avg:<section id>, rating
+          items:
+            type: string
+          maxItems: 20
+          type:
+            - array
+            - "null"
+        group_by:
+          description: "Kanban only: one of columns; each value is a lane"
+          type: string
+        interview_answer_filters:
+          items:
+            $ref: "#/components/schemas/InterviewAnswerFilterInput"
+          type:
+            - array
+            - "null"
+        layout:
+          enum:
+            - table
+            - kanban
+          type: string
+        rating_filters:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        returner:
+          type: boolean
+        score_filters:
+          items:
+            $ref: "#/components/schemas/ScoreFilterInput"
+          type:
+            - array
+            - "null"
+        sort:
+          description: e.g. score_avg:total:desc
+          type: string
+        stages:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        tag_ids:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - layout
+      type: object
     Conflict:
       additionalProperties: false
       properties:
@@ -1285,7 +1376,8 @@ components:
           format: uri
           readOnly: true
           type: string
-        config: {}
+        config:
+          $ref: "#/components/schemas/Config"
         display_order:
           format: int64
           type: integer
@@ -2410,6 +2502,21 @@ components:
         - question_id
         - answered_by
         - updated_at
+      type: object
+    InterviewAnswerFilterInput:
+      additionalProperties: false
+      properties:
+        max:
+          format: int64
+          type: integer
+        min:
+          format: int64
+          type: integer
+        question_id:
+          type: string
+        values: {}
+      required:
+        - question_id
       type: object
     InterviewAnswerSubmission:
       additionalProperties: false
@@ -4570,6 +4677,24 @@ components:
         - name
         - created_at
       type: object
+    ScoreFilterInput:
+      additionalProperties: false
+      properties:
+        average:
+          type: boolean
+        max:
+          format: double
+          type: number
+        min:
+          format: double
+          type: number
+        section_ids:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      type: object
     SelectionsOutputBody:
       additionalProperties: false
       properties:
@@ -5281,7 +5406,8 @@ components:
           format: uri
           readOnly: true
           type: string
-        config: {}
+        config:
+          $ref: "#/components/schemas/Config"
         display_order:
           format: int64
           type: integer
@@ -5892,6 +6018,48 @@ components:
       required:
         - users
         - has_more
+      type: object
+    View:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/View.json
+          format: uri
+          readOnly: true
+          type: string
+        config:
+          $ref: "#/components/schemas/Config"
+        created_at:
+          format: date-time
+          type: string
+        created_by:
+          type: string
+        cycle_id:
+          type: string
+        display_order:
+          format: int64
+          type: integer
+        id:
+          type: string
+        name:
+          type: string
+        role_id:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - cycle_id
+        - role_id
+        - name
+        - config
+        - display_order
+        - created_by
+        - created_at
+        - updated_at
       type: object
     WorkflowChange:
       additionalProperties: false
@@ -8491,7 +8659,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CandidateView"
+                $ref: "#/components/schemas/View"
           description: OK
         "401":
           content:
@@ -9326,6 +9494,69 @@ paths:
       summary: List someone's assignments in a cycle
       tags:
         - Applications
+  /cycles/{id}/candidate-view-columns:
+    get:
+      description: Reviewer only. Every key here can go in a view's columns or sort; groupable ones can be a kanban view's group_by.
+      operationId: list-candidate-view-columns
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+        - description: The position whose views to list
+          explode: false
+          in: query
+          name: role_id
+          schema:
+            description: The position whose views to list
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/ColumnOption"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List the columns a position's candidate views can use
+      tags:
+        - Candidate views
   /cycles/{id}/candidate-views:
     get:
       description: Reviewer only. Everyone reviewing the cycle sees every view.
@@ -9351,7 +9582,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: "#/components/schemas/CandidateView"
+                  $ref: "#/components/schemas/View"
                 type:
                   - array
                   - "null"
@@ -9405,7 +9636,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CandidateView"
+                $ref: "#/components/schemas/View"
           description: Created
         "401":
           content:

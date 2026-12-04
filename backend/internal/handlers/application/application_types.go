@@ -59,6 +59,10 @@ type ApplicationListQuery struct {
 
 type ListCycleApplicationsInput struct {
 	ID string `path:"id" doc:"Cycle ID"`
+	CycleListQuery
+}
+
+type CycleListQuery struct {
 	ApplicationListQuery
 	InterviewAnswerFilters string `query:"interview_answer_filters" doc:"JSON array of interview form answer filters, e.g. [{\"question_id\":\"…\",\"values\":[\"Backend\"]}] or [{\"question_id\":\"…\",\"min\":4}]. The question's type decides the match: choice and checkbox answers match any value, text contains a value, and score answers match a value or the min/max; separate filters are AND'd."`
 	Columns                string `query:"columns" doc:"Comma-separated extra values to return per row in columns: rating, teams_count, score_avg:<section id|total>, score_total:<section id|total>, interview_answer:<question id>, answer:<question id>, team_rank:<preference list id>"`

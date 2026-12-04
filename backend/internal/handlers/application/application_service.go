@@ -89,37 +89,8 @@ func (s *applicationService) listCycle(ctx context.Context, in *ListCycleApplica
 	if err := s.access.CanCycle(ctx, access.ReviewCycle, in.ID); err != nil {
 		return nil, err
 	}
-	filter, err := listFilter(in.ID, in.ApplicationListQuery)
+	filter, columns, err := s.applicationDB.cycleListFilter(ctx, in.ID, in.CycleListQuery)
 	if err != nil {
-		return nil, err
-	}
-	if filter.ScoreFilters, err = parseScoreFilters(in.ScoreFilters); err != nil {
-		return nil, err
-	}
-	if filter.InterviewAnswers, err = parseInterviewAnswerFilters(in.InterviewAnswerFilters); err != nil {
-		return nil, err
-	}
-	if err := s.applicationDB.ResolveInterviewAnswerFilters(ctx, in.ID, filter.InterviewAnswers); err != nil {
-		return nil, utils.StoreErr(err)
-	}
-	if err := s.applicationDB.ResolveScoreFilters(ctx, in.ID, filter.ScoreFilters); err != nil {
-		return nil, utils.StoreErr(err)
-	}
-	columns, err := parseColumns(in.Columns)
-	if err != nil {
-		return nil, err
-	}
-	if filter.Sort, err = parseSort(in.Sort); err != nil {
-		return nil, err
-	}
-	resolve := make([]*ListColumn, 0, len(columns)+1)
-	for i := range columns {
-		resolve = append(resolve, &columns[i])
-	}
-	if filter.Sort != nil {
-		resolve = append(resolve, &filter.Sort.Column)
-	}
-	if err := s.applicationDB.ResolveColumns(ctx, in.ID, resolve); err != nil {
 		return nil, utils.StoreErr(err)
 	}
 	out, err := s.listPage(ctx, filter, false)

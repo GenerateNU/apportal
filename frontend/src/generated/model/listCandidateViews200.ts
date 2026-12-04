@@ -7,6 +7,6 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
-import type { CandidateView } from './candidateView';
+import type { View } from './view';
 
-export type ListCandidateViews200 = CandidateView[] | null;
+export type ListCandidateViews200 = View[] | null;
