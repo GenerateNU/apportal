@@ -96,6 +96,7 @@ export function SavedViewContent({
     content = (
       <ViewBoard
         lanes={data.lanes}
+        groupField={catalog.find((f) => f.key === config.group_by)}
         byId={data.byId}
         columns={data.columns}
         fields={fields}

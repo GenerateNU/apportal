@@ -37,7 +37,7 @@ export function ViewTabs({
   const active = views.find((v) => v.id === value)
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <div className="max-w-full overflow-x-auto">
+      <div className="max-w-full min-w-0 overflow-x-auto">
         <SegmentedTabs
           tabs={[
             ...BUILT_IN_VIEWS,
@@ -48,7 +48,7 @@ export function ViewTabs({
         />
       </div>
       {canManage && (
-        <>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {active && (
             <>
               <Button
@@ -73,10 +73,10 @@ export function ViewTabs({
               </Button>
             </>
           )}
-          <Button type="button" variant="outline" size="sm" onClick={onNew}>
+          <Button type="button" size="sm" onClick={onNew}>
             <Plus size={14} /> New view
           </Button>
-        </>
+        </div>
       )}
     </div>
   )

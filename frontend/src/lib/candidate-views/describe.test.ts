@@ -52,16 +52,16 @@ describe('describeFilters', () => {
         ctx
       )
     ).toEqual([
-      'Rating: Must hire or Great hire',
-      'Craft avg at least 4',
-      'Interview score total at most 20',
-      'Track: Research or Visual',
-      'Visual design between 3 and 5',
-      'Notes contains “portfolio”',
-      'Deleted question: x',
-      'Year: 2nd',
-      'Tagged Strong',
-      'First-time only',
+      { field: 'Rating', op: 'is one of', value: 'Must hire, Great hire' },
+      { field: 'Craft avg', op: 'at least', value: '4' },
+      { field: 'Interview score total', op: 'at most', value: '20' },
+      { field: 'Track', op: 'is one of', value: 'Research, Visual' },
+      { field: 'Visual design', op: 'between', value: '3 – 5' },
+      { field: 'Notes', op: 'contains', value: 'portfolio' },
+      { field: 'Deleted question', op: 'is', value: 'x' },
+      { field: 'Year', op: 'is', value: '2nd' },
+      { field: 'Tag', op: 'is', value: 'Strong' },
+      { field: 'Returner', op: 'is', value: 'First-time' },
     ])
   })
 })
@@ -78,15 +78,15 @@ describe('describeLayout', () => {
         view({ group_by: 'rating', sort: 'score_avg:s1:desc' }),
         catalog
       )
-    ).toEqual([
-      'Grouped by Interview rating',
-      'Sorted by Craft avg, highest first',
-    ])
+    ).toEqual({
+      groupBy: 'Interview rating',
+      sort: { field: 'Craft avg', desc: true },
+    })
     expect(
       describeLayout(
         view({ layout: 'table', sort: 'score_avg:s1:asc' }),
         catalog
       )
-    ).toEqual(['Sorted by Craft avg, lowest first'])
+    ).toEqual({ sort: { field: 'Craft avg', desc: false } })
   })
 })

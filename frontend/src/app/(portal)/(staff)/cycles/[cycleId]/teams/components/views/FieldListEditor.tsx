@@ -19,28 +19,35 @@ export function FieldListEditor({
   catalog,
   value,
   onChange,
-  pinned,
+  omit,
 }: {
   catalog: FieldOption[]
   value: string[]
   onChange: (next: string[]) => void
-  // Kept in the list but not removable here, e.g. a kanban's group_by.
-  pinned?: string
+  // Left out of the list and the picker, e.g. a board's group_by, which cards don't repeat.
+  omit?: string
 }) {
+  const shown = value.filter((k) => k !== omit)
   const chosen = new Set(value)
-  const remaining = catalog.filter((f) => f.showable && !chosen.has(f.key))
+  const remaining = catalog.filter(
+    (f) => f.showable && !chosen.has(f.key) && f.key !== omit
+  )
+  // Reorders and removals act on the visible list; the omitted key keeps its place up front.
+  const commit = (next: string[]) =>
+    onChange(omit && value.includes(omit) ? [omit, ...next] : next)
   const labelOf = (k: string) =>
     catalog.find((c) => c.key === k)?.label ?? 'Unavailable field'
 
+  const iconButton = 'size-7'
   return (
     <div className="flex flex-col gap-2">
-      {value.length > 0 && (
-        <ol className="border border-gray-200">
-          {value.map((f, i) => (
-            <li
-              key={f}
-              className="flex items-center gap-2 px-3 py-1.5 not-first:border-t not-first:border-gray-200"
-            >
+      {shown.length > 0 && (
+        <ol className="divide-y divide-gray-200 border border-gray-200">
+          {shown.map((f, i) => (
+            <li key={f} className="flex items-center gap-1 py-1 pr-1 pl-3">
+              <span className="text-text-subtle w-5 text-xs tabular-nums">
+                {i + 1}
+              </span>
               <span className="text-ink min-w-0 flex-1 truncate text-sm">
                 {labelOf(f)}
               </span>
@@ -48,9 +55,10 @@ export function FieldListEditor({
                 type="button"
                 size="icon"
                 variant="ghost"
+                className={iconButton}
                 aria-label={`Move ${labelOf(f)} up`}
                 disabled={i === 0}
-                onClick={() => onChange(move(value, i, -1))}
+                onClick={() => commit(move(shown, i, -1))}
               >
                 <ArrowUp size={14} />
               </Button>
@@ -58,9 +66,10 @@ export function FieldListEditor({
                 type="button"
                 size="icon"
                 variant="ghost"
+                className={iconButton}
                 aria-label={`Move ${labelOf(f)} down`}
-                disabled={i === value.length - 1}
-                onClick={() => onChange(move(value, i, 1))}
+                disabled={i === shown.length - 1}
+                onClick={() => commit(move(shown, i, 1))}
               >
                 <ArrowDown size={14} />
               </Button>
@@ -68,9 +77,9 @@ export function FieldListEditor({
                 type="button"
                 size="icon"
                 variant="ghost"
+                className={iconButton}
                 aria-label={`Remove ${labelOf(f)}`}
-                disabled={f === pinned}
-                onClick={() => onChange(value.filter((_, j) => j !== i))}
+                onClick={() => commit(shown.filter((_, j) => j !== i))}
               >
                 <X size={14} />
               </Button>

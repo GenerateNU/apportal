@@ -138,21 +138,6 @@ const SPECIAL_QUESTIONS: { special: SpecialFilter; question: Question }[] = [
   },
 ]
 
-// A chip for one of the specials, as the picker would have built it.
-export function specialFilter(
-  special: SpecialFilter,
-  values: string[]
-): AnswerFilter {
-  const q = SPECIAL_QUESTIONS.find((s) => s.special === special)!.question
-  return {
-    question_id: q.id,
-    question_text: q.question_text,
-    question_type: q.question_type,
-    values,
-    special,
-  }
-}
-
 // The tag chip's options depend on the cycle, so it carries them separately.
 function withTagOptions(question: Question, tagNames: string[]): Question {
   return question.id === SPECIAL_FILTER_ID.tag

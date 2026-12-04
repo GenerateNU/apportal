@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_VIEW_CONFIG,
+  buildFilterRequest,
   buildViewRequest,
   formatSort,
+  hasBadRange,
   parseSort,
   parseViewConfig,
   toSavedConfig,
@@ -86,8 +88,16 @@ describe('toSavedConfig', () => {
           { question_id: 'd', min: 3 },
         ],
         score_filters: [{ average: true }, { min: 6 }],
+        answer_filters: [
+          { question_id: 'y', question_type: 'dropdown', values: [] },
+          { question_id: 'w', question_type: 'long_answer', values: '' },
+          { question_id: 'z', question_type: 'dropdown', values: ['2nd'] },
+        ],
       })
     )
+    expect(saved.answer_filters).toEqual([
+      { question_id: 'z', question_type: 'dropdown', values: ['2nd'] },
+    ])
     expect(saved.interview_answer_filters).toEqual([
       { question_id: 'c', values: ['X'] },
       { question_id: 'd', min: 3 },
@@ -145,5 +155,30 @@ describe('withGroupBy', () => {
       'teams_count'
     )
     expect(c.columns).toEqual(['teams_count', 'rating'])
+  })
+})
+
+describe('hasBadRange', () => {
+  it('flags a min above its max', () => {
+    expect(hasBadRange(view({ score_filters: [{ min: 5, max: 3 }] }))).toBe(
+      true
+    )
+    expect(
+      hasBadRange(
+        view({
+          interview_answer_filters: [{ question_id: 'q', min: 2, max: 2 }],
+        })
+      )
+    ).toBe(false)
+  })
+})
+
+describe('buildFilterRequest', () => {
+  it('keeps the filters and drops columns and sort', () => {
+    expect(
+      buildFilterRequest(
+        view({ sort: 'rating:desc', rating_filters: ['great'] })
+      )
+    ).toEqual({ rating_filters: 'great' })
   })
 })

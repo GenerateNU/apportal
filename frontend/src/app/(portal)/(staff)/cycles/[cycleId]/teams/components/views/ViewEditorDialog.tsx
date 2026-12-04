@@ -6,24 +6,14 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { SegmentedTabs } from '@/components/ui/segmented-tabs'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   DEFAULT_VIEW_CONFIG,
-  formatSort,
-  parseSort,
+  hasBadRange,
   withGroupBy,
   type ViewConfig,
 } from '@/lib/candidate-views/config'
@@ -36,9 +26,10 @@ import { useInterviewForm } from '@/lib/queries/interview-forms'
 import { FieldListEditor } from './FieldListEditor'
 import { FieldSelect } from './FieldSelect'
 import { FilterSetEditor } from './FilterSetEditor'
+import { LayoutPicker } from './LayoutPicker'
+import { SortPicker } from './SortPicker'
+import { useMatchCount } from './useMatchCount'
 import { useViewFields } from './useViewFields'
-
-const NO_SORT = '__none__'
 
 function Section({
   title,
@@ -46,14 +37,14 @@ function Section({
   children,
 }: {
   title: string
-  hint?: string
+  hint?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-2 border-t border-gray-200 pt-4">
-      <div>
+    <section className="flex flex-col gap-3 border-t border-gray-200 py-5 first:border-t-0 first:pt-0">
+      <div className="flex flex-col gap-0.5">
         <h3 className="text-ink text-sm font-semibold">{title}</h3>
-        {hint && <p className="text-text-muted text-sm">{hint}</p>}
+        {hint && <p className="text-text-muted text-xs">{hint}</p>}
       </div>
       {children}
     </section>
@@ -82,7 +73,7 @@ export function ViewEditorDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
         {open && (
           <Editor
             cycleId={cycleId}
@@ -134,9 +125,10 @@ function Editor({
   const set = (patch: Partial<ViewConfig>) =>
     setConfig((c) => ({ ...c, ...patch }))
   const board = config.layout === 'kanban'
-  const sort = parseSort(config.sort)
-  const groupable = catalog.filter((f) => f.groupable)
-  const ready = !!name.trim() && (!board || !!config.group_by)
+  const badRange = hasBadRange(config)
+  const ready = !!name.trim() && (!board || !!config.group_by) && !badRange
+
+  const preview = useMatchCount(cycleId, roleId, config)
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -155,17 +147,19 @@ function Editor({
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-4">
-      <DialogHeader>
+    <form onSubmit={save} className="flex min-h-0 flex-col">
+      <DialogHeader className="border-b border-gray-200 px-6 pt-5 pb-4">
         <DialogTitle>{view ? 'Edit view' : 'New view'}</DialogTitle>
         <DialogDescription>
           For {roleName}. Everyone reviewing this cycle can switch to it.
         </DialogDescription>
       </DialogHeader>
 
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex min-w-60 flex-1 flex-col gap-1.5">
-          <Label htmlFor="view-name">Name</Label>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <Section title="Name">
+          <Label htmlFor="view-name" className="sr-only">
+            Name
+          </Label>
           <Input
             id="view-name"
             autoFocus
@@ -173,119 +167,103 @@ function Editor({
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Strong technical"
           />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>Layout</Label>
-          <SegmentedTabs
-            tabs={[
-              { id: 'kanban', label: 'Board' },
-              { id: 'table', label: 'Table' },
-            ]}
+        </Section>
+
+        <Section title="Layout">
+          <LayoutPicker
             value={config.layout}
             onChange={(layout) => set({ layout })}
           />
-        </div>
-      </div>
+          {board && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-text-muted text-sm">
+                One column for each
+              </span>
+              <FieldSelect
+                label="Group by"
+                placeholder="Pick a field…"
+                options={catalog.filter((f) => f.groupable)}
+                value={config.group_by}
+                onChange={(key) => setConfig((c) => withGroupBy(c, key))}
+              />
+              {!config.group_by && (
+                <span className="text-destructive text-xs">
+                  Pick a field to group the board by.
+                </span>
+              )}
+            </div>
+          )}
+        </Section>
 
-      <Section
-        title="Who's in it"
-        hint="Everyone in Decisions for this position who matches all of these."
-      >
-        <FilterSetEditor
-          cycleId={cycleId}
-          roleId={roleId}
-          value={config}
-          onChange={(f) => set(f)}
-          sections={sections}
-          interviewQuestions={interviewQuestions}
-        />
-      </Section>
-
-      {board && (
         <Section
-          title="Group the board by"
-          hint={
-            config.group_by
-              ? 'One board column for each value.'
-              : 'Pick a field to group by before saving.'
-          }
+          title="Who's in it"
+          hint={`Everyone in Decisions for ${roleName} who matches all of these.`}
         >
-          <FieldSelect
-            label="Group by"
-            placeholder="Group by…"
-            options={groupable}
-            value={config.group_by}
-            onChange={(key) => setConfig((c) => withGroupBy(c, key))}
+          <FilterSetEditor
+            cycleId={cycleId}
+            roleId={roleId}
+            value={config}
+            onChange={(f) => set(f)}
+            sections={sections}
+            interviewQuestions={interviewQuestions}
           />
         </Section>
-      )}
 
-      <Section
-        title={board ? 'On each card' : 'Table columns'}
-        hint={
-          board
-            ? 'Details shown under each name. The field the board is grouped by stays in the list.'
-            : undefined
-        }
-      >
-        <FieldListEditor
-          catalog={catalog}
-          value={config.columns}
-          onChange={(columns) => set({ columns })}
-          pinned={board ? config.group_by : undefined}
-        />
-      </Section>
-
-      <Section title={board ? 'Card order' : 'Sort'}>
-        <div className="flex flex-wrap gap-2">
-          <FieldSelect
-            label="Sort by"
-            options={catalog}
-            value={sort?.key}
-            placeholder="Default order"
-            onChange={(key) =>
-              set({ sort: formatSort(key, sort?.desc ?? true) })
-            }
+        <Section
+          title={board ? 'On each card' : 'Columns'}
+          hint={
+            board
+              ? 'Details shown under each name.'
+              : 'In this order, after the name.'
+          }
+        >
+          <FieldListEditor
+            catalog={catalog}
+            value={config.columns}
+            onChange={(columns) => set({ columns })}
+            omit={board ? config.group_by : undefined}
           />
-          <Select
-            value={sort ? (sort.desc ? 'desc' : 'asc') : NO_SORT}
-            onValueChange={(v) =>
-              set({
-                sort:
-                  v === NO_SORT || !sort
-                    ? undefined
-                    : formatSort(sort.key, v === 'desc'),
-              })
-            }
-            disabled={!sort}
-          >
-            <SelectTrigger aria-label="Sort direction" className="h-9 w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="desc">Highest first</SelectItem>
-              <SelectItem value="asc">Lowest first</SelectItem>
-              <SelectItem value={NO_SORT}>Default order</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </Section>
+        </Section>
 
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          Couldn&apos;t save the view. Check its filters and columns and try
-          again.
+        <Section
+          title="Order"
+          hint={board ? 'How cards are ordered in each column.' : undefined}
+        >
+          <SortPicker
+            catalog={catalog}
+            value={config.sort}
+            onChange={(sort) => set({ sort })}
+          />
+        </Section>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 px-6 py-4">
+        <p className="text-text-muted text-sm" aria-live="polite">
+          {error ? (
+            <span role="alert" className="text-destructive">
+              Couldn&apos;t save the view. Check its filters and try again.
+            </span>
+          ) : badRange || preview.isError ? (
+            'Fix the highlighted filters to see who matches.'
+          ) : preview.isLoading ? (
+            'Counting…'
+          ) : (
+            <>
+              <span className="text-ink font-medium tabular-nums">
+                {preview.count ?? 0}
+              </span>{' '}
+              {preview.count === 1 ? 'candidate matches' : 'candidates match'}
+            </>
+          )}
         </p>
-      )}
-
-      <DialogFooter>
+        <span className="flex-1" />
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={saving || !ready}>
           {view ? 'Save changes' : 'Create view'}
         </Button>
-      </DialogFooter>
+      </div>
     </form>
   )
 }

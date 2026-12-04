@@ -102,6 +102,9 @@ export function toSavedConfig(c: ViewConfig): Config {
     kanban && !c.columns.includes(c.group_by!)
       ? [c.group_by!, ...c.columns]
       : c.columns
+  const answers = c.answer_filters.filter((f) =>
+    Array.isArray(f.values) ? f.values.length > 0 : !!f.values
+  )
   const interview = c.interview_answer_filters.filter(
     (f) => (f.values?.length ?? 0) > 0 || hasBound(f)
   )
@@ -111,7 +114,7 @@ export function toSavedConfig(c: ViewConfig): Config {
     ...(columns.length > 0 && { columns: columns.slice(0, MAX_COLUMNS) }),
     ...(kanban && { group_by: c.group_by }),
     ...(c.sort && { sort: c.sort }),
-    ...(c.answer_filters.length > 0 && { answer_filters: c.answer_filters }),
+    ...(answers.length > 0 && { answer_filters: answers }),
     ...(c.rating_filters.length > 0 && { rating_filters: c.rating_filters }),
     ...(c.tag_ids.length > 0 && { tag_ids: c.tag_ids }),
     ...(c.returner !== undefined && { returner: c.returner }),
@@ -145,4 +148,20 @@ export function withGroupBy(c: ViewConfig, key: string): ViewConfig {
   const replaced = c.columns.map((k) => (k === old ? key : k))
   const columns = replaced.includes(key) ? replaced : [key, ...replaced]
   return { ...c, group_by: key, columns: [...new Set(columns)] }
+}
+
+export const badRange = (f: { min?: number; max?: number }) =>
+  f.min !== undefined && f.max !== undefined && f.min > f.max
+
+// The backend rejects a filter whose min is above its max.
+export function hasBadRange(c: ViewConfig) {
+  return [...c.interview_answer_filters, ...c.score_filters].some(badRange)
+}
+
+// Just the filters, for counting matches without computing any columns.
+export function buildFilterRequest(c: ViewConfig) {
+  const req = buildViewRequest(c)
+  delete req.columns
+  delete req.sort
+  return req
 }

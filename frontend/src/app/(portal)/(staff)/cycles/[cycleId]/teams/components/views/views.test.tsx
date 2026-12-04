@@ -6,6 +6,7 @@ import { DEFAULT_VIEW_CONFIG } from '@/lib/candidate-views/config'
 import type { CandidateView } from '@/lib/queries/candidate-views'
 import { CandidateCard } from './CandidateCard'
 import { ViewBoard } from './ViewBoard'
+import { ViewTable } from './ViewTable'
 import { ViewSummary } from './ViewSummary'
 import { ViewTabs } from './ViewTabs'
 
@@ -73,6 +74,46 @@ describe('ViewBoard', () => {
   })
 })
 
+describe('colours', () => {
+  const rating: FieldOption = {
+    key: 'rating',
+    kind: 'rating',
+    label: 'Interview rating',
+    group: 'Interview',
+    groupable: true,
+    showable: true,
+  }
+
+  it('colours rating lanes and edges their cards to match', () => {
+    const html = renderToStaticMarkup(
+      <ViewBoard
+        lanes={[{ key: 'must_hire', label: 'Must hire', appIds: ['a'] }]}
+        byId={new Map([['a', app('a', 'Ana')]])}
+        columns={{}}
+        fields={[]}
+        groupField={rating}
+        tagById={new Map()}
+        onOpen={noop}
+      />
+    )
+    expect(html).toContain('bg-green-100')
+    expect(html).toContain('border-l-green-400')
+  })
+
+  it('shows ratings in a table as coloured badges', () => {
+    const html = renderToStaticMarkup(
+      <ViewTable
+        rows={[app('a', 'Ana')]}
+        columns={{ a: { rating: 'do_not_hire' } }}
+        fields={[rating]}
+        tagById={new Map()}
+        onOpen={noop}
+      />
+    )
+    expect(html).toMatch(/bg-red-100[^>]*>Do not hire/)
+  })
+})
+
 describe('ViewTabs', () => {
   const view = {
     id: 'v1',
@@ -111,21 +152,34 @@ describe('ViewTabs', () => {
 })
 
 describe('ViewSummary', () => {
-  it("lists the view's filters, count and layout", () => {
+  const pill = (n: number) => ({ field: `F${n}`, op: 'is', value: `V${n}` })
+
+  it('shows the count, each filter as field / op / value, and the layout', () => {
     const html = renderToStaticMarkup(
       <ViewSummary
-        filters={['Rating: Must hire', 'Craft avg at least 4']}
-        layout={['Grouped by Track']}
+        filters={[{ field: 'Craft avg', op: 'at least', value: '4' }]}
+        layout={{ groupBy: 'Track', sort: { field: 'Craft avg', desc: true } }}
         count={3}
       />
     )
-    expect(html).toContain('Rating: Must hire')
-    expect(html).toContain('Craft avg at least 4')
-    expect(html).toContain('3 candidates · Grouped by Track')
+    expect(html).toContain('3 candidates')
+    expect(html).toContain('title="Craft avg at least 4"')
+    expect(html).toMatch(/Grouped by<\/span><span[^>]*>Track/)
+    expect(html).toMatch(/title="Highest first"/)
+    expect(html).not.toContain('·')
+  })
+
+  it('folds filters past the fourth behind a toggle', () => {
+    const html = renderToStaticMarkup(
+      <ViewSummary filters={[1, 2, 3, 4, 5, 6].map(pill)} layout={{}} />
+    )
+    expect(html).toContain('F4')
+    expect(html).not.toContain('F5')
+    expect(html).toContain('+2 more')
   })
 
   it('says when a view has no filters', () => {
-    const html = renderToStaticMarkup(<ViewSummary filters={[]} layout={[]} />)
+    const html = renderToStaticMarkup(<ViewSummary filters={[]} layout={{}} />)
     expect(html).toContain('everyone in Decisions')
   })
 })

@@ -13,6 +13,8 @@ export interface FieldOption {
   showable: boolean
   // A kanban's lanes, in order, before any data loads.
   options?: LaneOption[]
+  // Low-to-high values (a score scale, a count), so lanes are shaded as a scale.
+  ordinal?: boolean
 }
 
 const CHOICE = ['multiple_choice', 'checkbox', 'dropdown']
@@ -78,6 +80,7 @@ function describe(
         ...base,
         label: o.label,
         group: 'Interview',
+        ordinal: o.question_type === 'score',
         options: answerOptions(interviewQuestions.find((q) => q.id === ref)),
       }
     case 'answer':
@@ -85,10 +88,16 @@ function describe(
         ...base,
         label: o.label,
         group: 'Application',
+        ordinal: o.question_type === 'score',
         options: answerOptions(questions.find((q) => q.id === ref)),
       }
     case 'teams_count':
-      return { ...base, label: 'Teams interested', group: 'Teams' }
+      return {
+        ...base,
+        label: 'Teams interested',
+        group: 'Teams',
+        ordinal: true,
+      }
     case 'team_rank':
       return { ...base, label: `${o.label} rank`, group: 'Teams' }
   }

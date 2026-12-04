@@ -6,6 +6,7 @@ import {
   formatFieldValue,
   type FieldOption,
 } from '@/lib/candidate-views/fields'
+import { cn } from '@/lib/utils'
 import type { ListAction } from '../AddToMyList'
 
 // One applicant on a view board: name, the view's chosen details, tags.
@@ -16,7 +17,10 @@ export function CandidateCard({
   tagById,
   listAction,
   onOpen,
+  accent,
 }: {
+  // A border-l colour class tying the card to its lane.
+  accent?: string
   app: ApplicationSummary
   fields: FieldOption[]
   values: Record<string, unknown> | undefined
@@ -26,7 +30,12 @@ export function CandidateCard({
 }) {
   const tags = app.tag_ids ?? []
   return (
-    <div className="flex flex-col gap-2 border border-gray-200 bg-white p-3 transition-colors hover:border-gray-300 hover:bg-gray-50">
+    <div
+      className={cn(
+        'flex flex-col gap-2 border border-gray-200 bg-white p-3 transition-colors hover:border-gray-300 hover:bg-gray-50',
+        accent && `border-l-[3px] ${accent}`
+      )}
+    >
       <button
         type="button"
         onClick={() => onOpen(app.id)}

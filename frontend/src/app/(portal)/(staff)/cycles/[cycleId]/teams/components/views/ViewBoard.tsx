@@ -2,7 +2,9 @@
 
 import type { ApplicationSummary, CycleTag } from '@/lib/api/types'
 import type { ColumnValues, Lane } from '@/lib/candidate-views/board'
+import { laneTones } from '@/lib/candidate-views/colors'
 import type { FieldOption } from '@/lib/candidate-views/fields'
+import { cn } from '@/lib/utils'
 import type { ListAction } from '../AddToMyList'
 import { CandidateCard } from './CandidateCard'
 
@@ -11,11 +13,14 @@ export function ViewBoard({
   byId,
   columns,
   fields,
+  groupField,
   tagById,
   listAction,
   onOpen,
 }: {
   lanes: Lane[]
+  // What the lanes are grouped by, which decides their colours.
+  groupField?: FieldOption
   byId: Map<string, ApplicationSummary>
   columns: ColumnValues
   fields: FieldOption[]
@@ -23,6 +28,7 @@ export function ViewBoard({
   listAction?: ListAction
   onOpen: (id: string) => void
 }) {
+  const tones = laneTones(groupField, lanes)
   return (
     <div
       className="grid min-h-0 gap-3 overflow-x-auto pb-2"
@@ -37,7 +43,13 @@ export function ViewBoard({
           className="flex min-w-0 flex-col gap-2"
         >
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="text-ink truncate bg-gray-100 px-2 py-0.5 text-xs font-medium">
+            <span
+              className={cn(
+                'truncate px-2 py-0.5 text-xs font-medium',
+                tones.get(lane.key)?.bg,
+                tones.get(lane.key)?.text
+              )}
+            >
               {lane.label}
             </span>
             <span className="text-text-subtle text-xs tabular-nums">
@@ -61,6 +73,7 @@ export function ViewBoard({
                     tagById={tagById}
                     listAction={listAction}
                     onOpen={onOpen}
+                    accent={tones.get(lane.key)?.accent}
                   />
                 ) : null
               })

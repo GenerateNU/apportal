@@ -8,6 +8,7 @@ import {
   formatFieldValue,
   type FieldOption,
 } from '@/lib/candidate-views/fields'
+import { ratingTone } from '@/lib/candidate-views/colors'
 import { cn } from '@/lib/utils'
 import type { ListAction } from '../AddToMyList'
 
@@ -74,7 +75,7 @@ export function ViewTable({
                   key={f.key}
                   className="text-ink max-w-48 truncate px-4 py-2.5 tabular-nums"
                 >
-                  {formatFieldValue(f, columns[a.id]?.[f.key])}
+                  <Cell field={f} value={columns[a.id]?.[f.key]} />
                 </td>
               ))}
               {listAction && (
@@ -90,5 +91,18 @@ export function ViewTable({
         </tbody>
       </table>
     </div>
+  )
+}
+
+// Ratings get their usual colour badge; everything else is plain text.
+function Cell({ field, value }: { field: FieldOption; value: unknown }) {
+  const text = formatFieldValue(field, value)
+  const tone = field.kind === 'rating' ? ratingTone(value) : undefined
+  return tone ? (
+    <span className={cn('px-2 py-0.5 text-xs font-medium', tone.bg, tone.text)}>
+      {text}
+    </span>
+  ) : (
+    text
   )
 }
