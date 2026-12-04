@@ -1,10 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { LayoutGrid, Rows3 } from 'lucide-react'
 import { LockedNotice } from '@/components/ui/locked-notice'
 import { SearchInput } from '@/components/ui/search-input'
-import { cn } from '@/lib/utils'
 import {
   FilterChips,
   type AnswerFilter,
@@ -15,13 +13,18 @@ import type { ListAction } from './AddToMyList'
 import { CandidatesBoard } from './CandidatesBoard'
 import { CompareTable } from './CompareTable'
 import { useOtherTeamsHidden } from '@/lib/queries/preference-lists'
-
-type View = 'rating' | 'team'
-
-const VIEWS: { id: View; label: string; Icon: typeof LayoutGrid }[] = [
-  { id: 'rating', label: 'By rating', Icon: LayoutGrid },
-  { id: 'team', label: 'By team', Icon: Rows3 },
-]
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { managesCycle } from '@/lib/blind-review'
+import {
+  useCandidateViews,
+  useDeleteCandidateView,
+  type CandidateView,
+} from '@/lib/queries/candidate-views'
+import { useStaffAccess } from '@/lib/queries/cycle-staff'
+import { useCycleRoles } from '@/lib/queries/roles'
+import { SavedViewContent } from './views/SavedViewContent'
+import { ViewEditorDialog } from './views/ViewEditorDialog'
+import { ViewTabs, isBuiltIn } from './views/ViewTabs'
 
 export function CandidateExplorer({
   cycleId,
@@ -37,7 +40,17 @@ export function CandidateExplorer({
   fullPageHref?: (applicationId: string) => string
 }) {
   const teamsHidden = useOtherTeamsHidden(cycleId)
-  const [view, setView] = useState<View>('rating')
+  const [picked, setPicked] = useState('rating')
+  const { data: views = [] } = useCandidateViews(cycleId, roleId)
+  const saved = views.find((v) => v.id === picked)
+  // A deleted view, or one from another position, falls back to the default.
+  const view = saved ? saved.id : isBuiltIn(picked) ? picked : 'rating'
+  const access = useStaffAccess()
+  const canManage = !access.isLoading && managesCycle(access, cycleId)
+  const { roleLabel } = useCycleRoles(cycleId)
+  const [editing, setEditing] = useState<CandidateView | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<CandidateView | null>(null)
+  const remove = useDeleteCandidateView()
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState<AnswerFilter[]>([])
   const defaultRoles = useMemo(() => (roleId ? [roleId] : []), [roleId])
@@ -75,6 +88,15 @@ export function CandidateExplorer({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      <ViewTabs
+        views={views}
+        value={view}
+        onChange={setPicked}
+        canManage={canManage}
+        onNew={() => setEditing('new')}
+        onEdit={setEditing}
+        onDelete={setDeleting}
+      />
       <div className="flex flex-wrap items-start gap-3">
         <SearchInput
           value={search}
@@ -82,7 +104,7 @@ export function CandidateExplorer({
           placeholder="Search applicants"
           className="sm:w-64"
         />
-        {filterable && (
+        {filterable && !saved && (
           <div className="min-w-0 flex-1">
             <FilterChips
               size="lg"
@@ -97,43 +119,59 @@ export function CandidateExplorer({
             />
           </div>
         )}
-        <div className="ml-auto flex items-center gap-2">
-          <div
-            role="radiogroup"
-            aria-label="View"
-            className="inline-flex h-9 border border-gray-200 bg-white"
-          >
-            {VIEWS.map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={view === id}
-                aria-label={label}
-                title={label}
-                onClick={() => setView(id)}
-                className={cn(
-                  'flex w-9 items-center justify-center transition-colors not-last:border-r not-last:border-gray-200',
-                  view === id
-                    ? 'text-ink bg-gray-100'
-                    : 'text-text-muted hover:text-ink'
-                )}
-              >
-                <Icon size={16} />
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
       {teamsHidden && (
         <LockedNotice>
           Other teams&apos; picks show up once your team submits its list.
         </LockedNotice>
       )}
-      {view === 'rating' ? (
+      {saved ? (
+        <SavedViewContent
+          key={saved.id}
+          view={saved}
+          cycleId={cycleId}
+          roleId={roleId}
+          search={search}
+          listAction={listAction}
+          fullPageHref={fullPageHref}
+        />
+      ) : view === 'rating' ? (
         <CandidatesBoard {...viewProps} />
       ) : (
         <CompareTable {...viewProps} />
+      )}
+
+      {canManage && (
+        <>
+          <ViewEditorDialog
+            open={editing !== null}
+            onOpenChange={(open) => !open && setEditing(null)}
+            cycleId={cycleId}
+            roleId={roleId}
+            roleName={roleLabel(roleId)}
+            view={editing === 'new' ? undefined : (editing ?? undefined)}
+            nextOrder={views.length}
+            onSaved={(v) => setPicked(v.id)}
+          />
+          <ConfirmDialog
+            open={deleting !== null}
+            onOpenChange={(open) => !open && setDeleting(null)}
+            title={`Delete “${deleting?.name}”?`}
+            description="It disappears for everyone reviewing this cycle."
+            confirmLabel="Delete view"
+            confirmVariant="destructive"
+            pending={remove.isPending}
+            onConfirm={() =>
+              deleting &&
+              remove.mutate(deleting, {
+                onSuccess: () => {
+                  setDeleting(null)
+                  setPicked('rating')
+                },
+              })
+            }
+          />
+        </>
       )}
     </div>
   )

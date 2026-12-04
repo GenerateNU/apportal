@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { Question } from '@/lib/api/types'
 import { useQuestionsByCycleRoles } from '@/lib/queries/questions'
@@ -171,103 +171,106 @@ export function useApplicationFilters({
   // label ("Monday 6:00-7:30 PM") and the wording drifts between cycles.
   // Expanding each day to the matching labels here — where the options are
   // already loaded — keeps the server filter an exact any-of match.
-  const availabilityFilter = useMemo(() => {
-    const chip = filters.find((f) => f.special === 'availability')
-    const questionIds = Object.values(availabilityQuestionIdByRole)
-    if (!chip || questionIds.length === 0) return null
-    const labels = Array.isArray(chip.values) ? chip.values : [chip.values]
-    const days = AVAILABILITY_DAY_OPTIONS.filter((d) =>
-      labels.includes(d.label)
-    )
-    const slots = new Set(labels)
-    // Every role's option labels, since one filter now spans all of their
-    // question ids and the answer has to match against its own role's wording.
-    const options = roles.flatMap(
-      (role) =>
-        questionsByCycleRole[`${cycleId}:${role}`]?.find(
-          (q) => q.id === availabilityQuestionIdByRole[role]
-        )?.options ?? []
-    )
-    const values = [
-      ...new Set(
-        options.filter(
-          (o) =>
-            slots.has(slotLabel(o)) ||
-            days.some((d) => o.toLowerCase().includes(d.day))
-        )
-      ),
-    ]
-    if (values.length === 0) return null
-    return {
-      question_id: questionIds[0],
-      question_ids: questionIds.slice(1),
-      question_type: 'checkbox' as const,
-      values,
-    }
-  }, [
-    filters,
-    availabilityQuestionIdByRole,
-    questionsByCycleRole,
-    cycleId,
-    roles,
-  ])
+  const availabilityFilterFor = useCallback(
+    (chips: AnswerFilter[]) => {
+      const chip = chips.find((f) => f.special === 'availability')
+      const questionIds = Object.values(availabilityQuestionIdByRole)
+      if (!chip || questionIds.length === 0) return null
+      const labels = Array.isArray(chip.values) ? chip.values : [chip.values]
+      const days = AVAILABILITY_DAY_OPTIONS.filter((d) =>
+        labels.includes(d.label)
+      )
+      const slots = new Set(labels)
+      // Every role's option labels, since one filter now spans all of their
+      // question ids and the answer has to match against its own role's wording.
+      const options = roles.flatMap(
+        (role) =>
+          questionsByCycleRole[`${cycleId}:${role}`]?.find(
+            (q) => q.id === availabilityQuestionIdByRole[role]
+          )?.options ?? []
+      )
+      const values = [
+        ...new Set(
+          options.filter(
+            (o) =>
+              slots.has(slotLabel(o)) ||
+              days.some((d) => o.toLowerCase().includes(d.day))
+          )
+        ),
+      ]
+      if (values.length === 0) return null
+      return {
+        question_id: questionIds[0],
+        question_ids: questionIds.slice(1),
+        question_type: 'checkbox' as const,
+        values,
+      }
+    },
+    [availabilityQuestionIdByRole, questionsByCycleRole, cycleId, roles]
+  )
 
   // Every filter is applied in SQL, so what comes back is already the answer —
   // nothing downstream narrows it further. Each param is omitted when inactive
   // so an unfiltered list keys identically to the server prefetch.
-  const filterParams = useMemo(() => {
-    const answerFilters = [
-      ...answerFiltersForChips(filters, questionIdsByText),
-      ...(availabilityFilter ? [availabilityFilter] : []),
-    ]
+  // Takes any chip set, so a saved view's board lanes can each build their own.
+  const paramsFor = useCallback(
+    (chips: AnswerFilter[]) => {
+      const availabilityFilter = availabilityFilterFor(chips)
+      const answerFilters = [
+        ...answerFiltersForChips(chips, questionIdsByText),
+        ...(availabilityFilter ? [availabilityFilter] : []),
+      ]
 
-    // The checkbox lists show labels; the API takes the enum values.
-    const ratingValues = filters
-      .filter((f) => f.special === 'rating')
-      .flatMap((f) => (Array.isArray(f.values) ? f.values : [f.values]))
-      .map((label) => RATING_OPTIONS.find((r) => r.label === label)?.value)
-      .filter(Boolean)
+      // The checkbox lists show labels; the API takes the enum values.
+      const ratingValues = chips
+        .filter((f) => f.special === 'rating')
+        .flatMap((f) => (Array.isArray(f.values) ? f.values : [f.values]))
+        .map((label) => RATING_OPTIONS.find((r) => r.label === label)?.value)
+        .filter(Boolean)
 
-    const stageValues = filters
-      .filter((f) => f.special === 'stage')
-      .flatMap((f) => (Array.isArray(f.values) ? f.values : [f.values]))
-      .map((label) => ORDERED_STAGES.find((s) => stageLabel[s] === label))
-      .filter(Boolean)
+      const stageValues = chips
+        .filter((f) => f.special === 'stage')
+        .flatMap((f) => (Array.isArray(f.values) ? f.values : [f.values]))
+        .map((label) => ORDERED_STAGES.find((s) => stageLabel[s] === label))
+        .filter(Boolean)
 
-    // The flag is binary, so checking both sides is the same as not filtering
-    // — and checking neither can't be satisfied by anyone. Both collapse to
-    // "no filter" rather than an empty result.
-    const returnerLabels = filters
-      .filter((f) => f.special === 'returner')
-      .flatMap((f) => (Array.isArray(f.values) ? f.values : [f.values]))
-    const wantsReturner = returnerLabels.includes(RETURNER_OPTION)
-    const wantsFirstTime = returnerLabels.includes(FIRST_TIME_OPTION)
-    const returner =
-      wantsReturner === wantsFirstTime ? undefined : wantsReturner
+      // The flag is binary, so checking both sides is the same as not filtering
+      // — and checking neither can't be satisfied by anyone. Both collapse to
+      // "no filter" rather than an empty result.
+      const returnerLabels = chips
+        .filter((f) => f.special === 'returner')
+        .flatMap((f) => (Array.isArray(f.values) ? f.values : [f.values]))
+      const wantsReturner = returnerLabels.includes(RETURNER_OPTION)
+      const wantsFirstTime = returnerLabels.includes(FIRST_TIME_OPTION)
+      const returner =
+        wantsReturner === wantsFirstTime ? undefined : wantsReturner
 
-    // Any-of, like the server. A name no longer in the catalog (deleted since
-    // the chip was made) maps to nothing and is dropped.
-    const tagIds = filters
-      .filter((f) => f.special === 'tag')
-      .flatMap((f) => (Array.isArray(f.values) ? f.values : [f.values]))
-      .map((name) => cycleTags.find((t) => t.name === name)?.id)
-      .filter(Boolean)
+      // Any-of, like the server. A name no longer in the catalog (deleted since
+      // the chip was made) maps to nothing and is dropped.
+      const tagIds = chips
+        .filter((f) => f.special === 'tag')
+        .flatMap((f) => (Array.isArray(f.values) ? f.values : [f.values]))
+        .map((name) => cycleTags.find((t) => t.name === name)?.id)
+        .filter(Boolean)
 
-    return {
-      // Single role travels as `role_id`, which is what the server prefetch
-      // sends — same key, same warm cache.
-      ...(roles.length === 1
-        ? { role_id: roles[0] }
-        : { role_ids: roles.join(',') }),
-      ...(answerFilters.length > 0 && { answer_filters: answerFilters }),
-      ...(ratingValues.length > 0 && {
-        rating_filters: ratingValues.join(','),
-      }),
-      ...(stageValues.length > 0 && { stages: stageValues.join(',') }),
-      ...(returner === undefined ? {} : { returner }),
-      ...(tagIds.length > 0 && { tag_ids: tagIds.join(',') }),
-    }
-  }, [filters, availabilityFilter, questionIdsByText, roles, cycleTags])
+      return {
+        // Single role travels as `role_id`, which is what the server prefetch
+        // sends — same key, same warm cache.
+        ...(roles.length === 1
+          ? { role_id: roles[0] }
+          : { role_ids: roles.join(',') }),
+        ...(answerFilters.length > 0 && { answer_filters: answerFilters }),
+        ...(ratingValues.length > 0 && {
+          rating_filters: ratingValues.join(','),
+        }),
+        ...(stageValues.length > 0 && { stages: stageValues.join(',') }),
+        ...(returner === undefined ? {} : { returner }),
+        ...(tagIds.length > 0 && { tag_ids: tagIds.join(',') }),
+      }
+    },
+    [availabilityFilterFor, questionIdsByText, roles, cycleTags]
+  )
+  const filterParams = useMemo(() => paramsFor(filters), [paramsFor, filters])
 
   const availabilityOptions = useMemo(
     () =>
@@ -292,5 +295,6 @@ export function useApplicationFilters({
     hasAvailability,
     tagNames,
     filterParams,
+    paramsFor,
   }
 }
