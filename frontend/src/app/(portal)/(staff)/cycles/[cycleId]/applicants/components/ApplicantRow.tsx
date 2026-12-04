@@ -12,6 +12,8 @@ const CELL = cn(TABLE_CELL, 'py-2')
 
 export function ApplicantRow({
   applicant,
+  roleLabel,
+  roleChipClass,
   columns,
   rowQuestions,
   answers,
@@ -23,6 +25,8 @@ export function ApplicantRow({
   fullPageHref,
 }: {
   applicant: ApplicantApplication
+  roleLabel: string
+  roleChipClass: string
   columns: Question[]
   rowQuestions: Question[]
   answers: WrittenAnswer[]
@@ -65,6 +69,14 @@ export function ApplicantRow({
         isSelected ? 'bg-gray-100' : 'bg-white hover:bg-gray-50'
       )}
     >
+      <td
+        className={cn(
+          CELL,
+          'min-w-36 border-r border-gray-100 whitespace-nowrap'
+        )}
+      >
+        <Badge className={roleChipClass}>{roleLabel}</Badge>
+      </td>
       <td
         className={cn(
           CELL,

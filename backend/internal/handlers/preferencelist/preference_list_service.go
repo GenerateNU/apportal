@@ -119,9 +119,19 @@ func (s *preferenceListService) listDetails(ctx context.Context, in *ListPrefere
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.preferenceListDB.ListPreferenceListDetails(ctx, in.ID)
+	readable, err := s.access.ReadablePreferenceLists(ctx, cycle, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.preferenceListDB.ListPreferenceListDetails(ctx, in.ID)
 	if err != nil {
 		return nil, utils.StoreErr(err)
+	}
+	items := []models.PreferenceListDetail{}
+	for _, d := range all {
+		if readable.Has(d.ID) {
+			items = append(items, d)
+		}
 	}
 	// Comparing your group's picks against every other group is what leads
 	// open this for, and a ranked list is the shared artifact. Personal

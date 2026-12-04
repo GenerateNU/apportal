@@ -16,7 +16,7 @@ import { chunkIds, MAX_BULK_APPLICATIONS } from './interviews'
 import { queryKeys } from './keys'
 
 // A lead's written review of an application. The list is blind: a lead sees only
-// their own review until a chief releases the cycle+role (chiefs/admins see all).
+// their own review until they submit it or a chief releases the cycle+role.
 export function useWrittenReviews(
   applicationId: string,
   opts?: RequestOptions
