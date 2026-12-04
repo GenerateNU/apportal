@@ -81,11 +81,7 @@ export function ViewSummary({
           {count} {count === 1 ? 'candidate' : 'candidates'}
         </span>
       )}
-      {filters.length === 0 ? (
-        <span className="text-text-muted">
-          No filters, showing everyone in Decisions
-        </span>
-      ) : (
+      {filters.length > 0 && (
         <ul
           aria-label="Filters"
           className="flex flex-wrap items-center gap-1.5"

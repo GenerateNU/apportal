@@ -178,8 +178,9 @@ describe('ViewSummary', () => {
     expect(html).toContain('+2 more')
   })
 
-  it('says when a view has no filters', () => {
+  it('shows nothing about filters when a view has none', () => {
     const html = renderToStaticMarkup(<ViewSummary filters={[]} layout={{}} />)
-    expect(html).toContain('everyone in Decisions')
+    expect(html).not.toContain('Filters')
+    expect(html).not.toContain('No filters')
   })
 })
