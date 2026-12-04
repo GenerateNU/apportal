@@ -24,9 +24,10 @@ type ApplicationsOutput struct {
 		Total int `json:"total"`
 		// StageCounts is the same match broken down by stage, ignoring any
 		// stage filter, so each tab can show a live count.
-		StageCounts map[string]int            `json:"stage_counts"`
-		NextCursor  string                    `json:"next_cursor,omitempty"`
-		Columns     map[string]map[string]any `json:"columns,omitempty" doc:"Requested columns per application id"`
+		StageCounts   map[string]int            `json:"stage_counts"`
+		NextCursor    string                    `json:"next_cursor,omitempty"`
+		Columns       map[string]map[string]any `json:"columns,omitempty" doc:"Requested columns per application id"`
+		LockedColumns []string                  `json:"locked_columns,omitempty" doc:"Requested columns, or the sort, left out because they show other groups' rankings the caller can't see until their group submits"`
 	}
 }
 

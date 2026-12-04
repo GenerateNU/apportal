@@ -481,6 +481,13 @@ components:
             type: object
           description: Requested columns per application id
           type: object
+        locked_columns:
+          description: Requested columns, or the sort, left out because they show other groups' rankings the caller can't see until their group submits
+          items:
+            type: string
+          type:
+            - array
+            - "null"
         next_cursor:
           type: string
         stage_counts:

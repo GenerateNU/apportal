@@ -44,6 +44,7 @@ export * from './applicationTemplateStatus';
 export * from './applicationsOutputBody';
 export * from './applicationsOutputBodyApplications';
 export * from './applicationsOutputBodyColumns';
+export * from './applicationsOutputBodyLockedColumns';
 export * from './applicationsOutputBodyStageCounts';
 export * from './assignableApplication';
 export * from './assignableApplicationStaff';

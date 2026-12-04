@@ -2,7 +2,7 @@ package application
 
 import "context"
 
-func (a *ApplicationDB) cycleListFilter(ctx context.Context, cycleID string, q CycleListQuery, checkColumns func([]*ListColumn) error) (ApplicationFilter, []ListColumn, error) {
+func (a *ApplicationDB) cycleListFilter(ctx context.Context, cycleID string, q CycleListQuery) (ApplicationFilter, []ListColumn, error) {
 	filter, err := listFilter(cycleID, q.ApplicationListQuery)
 	if err != nil {
 		return filter, nil, err
@@ -33,11 +33,6 @@ func (a *ApplicationDB) cycleListFilter(ctx context.Context, cycleID string, q C
 	if filter.Sort != nil {
 		resolve = append(resolve, &filter.Sort.Column)
 	}
-	if checkColumns != nil {
-		if err := checkColumns(resolve); err != nil {
-			return filter, nil, err
-		}
-	}
 	if err := a.ResolveColumns(ctx, cycleID, resolve); err != nil {
 		return filter, nil, err
 	}
@@ -45,6 +40,6 @@ func (a *ApplicationDB) cycleListFilter(ctx context.Context, cycleID string, q C
 }
 
 func (a *ApplicationDB) CheckCycleListQuery(ctx context.Context, cycleID string, q CycleListQuery) error {
-	_, _, err := a.cycleListFilter(ctx, cycleID, q, nil)
+	_, _, err := a.cycleListFilter(ctx, cycleID, q)
 	return err
 }
