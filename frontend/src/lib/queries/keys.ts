@@ -47,6 +47,10 @@ export const queryKeys = {
       answer_filters?: AnswerFilterParam[]
       returner?: boolean
       tag_ids?: string
+      interview_answer_filters?: unknown[]
+      score_filters?: unknown[]
+      columns?: string
+      sort?: string
     }) => [...queryKeys.applications.lists(), params ?? {}] as const,
     // Namespaced away from `list` because an infinite query caches
     // `{ pages, pageParams }` rather than a single response — sharing a key
@@ -125,6 +129,14 @@ export const queryKeys = {
     lists: () => [...queryKeys.reviewQuestions.all, 'list'] as const,
     list: (cycleId: string, roleId?: string) =>
       [...queryKeys.reviewQuestions.lists(), cycleId, roleId ?? 'any'] as const,
+  },
+
+  candidateViews: {
+    all: ['candidate-views'] as const,
+    list: (cycleId: string, roleId: string) =>
+      [...queryKeys.candidateViews.all, cycleId, roleId] as const,
+    columns: (cycleId: string, roleId: string) =>
+      [...queryKeys.candidateViews.all, 'columns', cycleId, roleId] as const,
   },
 
   interviewForms: {

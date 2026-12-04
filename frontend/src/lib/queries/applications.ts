@@ -25,6 +25,10 @@ import type {
   ApplicationStage,
   ApplicationSummary,
 } from '@/lib/api/types'
+import type {
+  InterviewAnswerFilter,
+  ScoreFilter,
+} from '@/lib/candidate-views/config'
 import { queryKeys } from './keys'
 
 export interface ApplicationListParams {
@@ -57,6 +61,11 @@ export interface ApplicationListParams {
   // assignment planner all need the full set.
   limit?: number
   cursor?: string
+  // Candidate views: interview-form filters, plus extra per-row values and a sort.
+  interview_answer_filters?: InterviewAnswerFilter[]
+  score_filters?: ScoreFilter[]
+  columns?: string
+  sort?: string
 }
 
 // fetchApplicationPage is the shared queryFn. The cache always holds the whole
@@ -121,6 +130,19 @@ export function useApplications(
   })
 }
 
+// The whole envelope, for callers that need the requested `columns` alongside the rows.
+export function useApplicationPage(
+  params?: ApplicationListParams,
+  opts?: RequestOptions,
+  { enabled = true }: { enabled?: boolean } = {}
+) {
+  return useQuery({
+    queryKey: queryKeys.applications.list(params),
+    queryFn: () => fetchApplicationPage(params, opts),
+    enabled,
+  })
+}
+
 // useInfiniteApplications walks the same paged endpoint one cursor at a time,
 // accumulating rows for a scroll-to-load table. `params` carries the page size
 // but never the cursor, so every filter change starts a fresh scroll from the top.
@@ -179,11 +201,23 @@ function toListParams(
     | 'recording_reviewer_nuid'
   >
 ): ListCycleApplicationsParams {
-  const { answer_filters, returner, ...rest } = params
+  const {
+    answer_filters,
+    returner,
+    interview_answer_filters,
+    score_filters,
+    ...rest
+  } = params
   return {
     ...rest,
     ...(answer_filters?.length
       ? { answer_filters: JSON.stringify(answer_filters) }
+      : {}),
+    ...(interview_answer_filters?.length
+      ? { interview_answer_filters: JSON.stringify(interview_answer_filters) }
+      : {}),
+    ...(score_filters?.length
+      ? { score_filters: JSON.stringify(score_filters) }
       : {}),
     ...(returner === undefined
       ? {}
