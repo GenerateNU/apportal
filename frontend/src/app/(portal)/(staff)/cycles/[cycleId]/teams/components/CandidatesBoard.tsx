@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TagPill } from '@/components/ui/tag-select'
 import type { InterviewRating } from '@/lib/api/types'
+import { RATING_TONES } from '@/lib/candidate-views/colors'
 import { RATING_COLORS, RATING_OPTIONS } from '@/lib/interview-ratings'
 import {
   useApplications,
@@ -134,6 +135,8 @@ export function CandidatesBoard({
           )
           if (col.value === 'unrated' && cards.length === 0) return null
           const tone = col.value === 'unrated' ? null : RATING_COLORS[col.value]
+          const accent =
+            col.value === 'unrated' ? undefined : RATING_TONES[col.value].accent
           return (
             <section key={col.value} className="flex min-w-0 flex-col gap-2">
               <div className="flex items-center justify-between px-1">
@@ -159,7 +162,10 @@ export function CandidatesBoard({
                   return (
                     <div
                       key={a.id}
-                      className="flex flex-col gap-2 border border-gray-200 bg-white p-3 transition-colors hover:border-gray-300 hover:bg-gray-50"
+                      className={cn(
+                        'flex flex-col gap-2 border border-gray-200 bg-white p-3 transition-colors hover:border-gray-300 hover:bg-gray-50',
+                        accent && `border-l-[3px] ${accent}`
+                      )}
                     >
                       <button
                         type="button"
