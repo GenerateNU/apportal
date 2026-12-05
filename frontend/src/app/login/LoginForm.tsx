@@ -74,7 +74,7 @@ export default function LoginForm() {
         <Info className="text-ink mt-0.5 size-4 shrink-0" aria-hidden />
         <div className="flex flex-col gap-0.5 text-sm">
           <p className="font-display text-ink text-xs font-bold tracking-wide uppercase">
-            Applied in Fall 2026?
+            Had an account for Fall 2026?
           </p>
           <p className="text-text-muted">
             We&apos;re starting fresh for Spring 2027, so please{' '}
