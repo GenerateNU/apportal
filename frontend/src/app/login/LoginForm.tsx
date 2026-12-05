@@ -4,6 +4,7 @@ import { AUTH_SUBMIT } from '@/components/auth/AuthShell'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import Link from 'next/link'
+import { Info } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { ensureProfile } from '@/lib/auth/ensure-profile'
 import { safeRedirect, withRedirect } from '@/lib/auth/redirect'
@@ -66,6 +67,28 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
+      <div
+        role="note"
+        className="border-ink flex gap-3 border-l-4 bg-gray-50 px-3 py-2.5"
+      >
+        <Info className="text-ink mt-0.5 size-4 shrink-0" aria-hidden />
+        <div className="flex flex-col gap-0.5 text-sm">
+          <p className="font-display text-ink text-xs font-bold tracking-wide uppercase">
+            Had an account for Fall 2026?
+          </p>
+          <p className="text-text-muted">
+            We&apos;re starting fresh for Spring 2027, so please{' '}
+            <Link
+              href={withRedirect('/signup', redirectTo)}
+              className="text-ink font-medium underline underline-offset-2"
+            >
+              create a new account
+            </Link>
+            .
+          </p>
+        </div>
+      </div>
+
       {sessionExpired && (
         <p className="bg-amber-50 px-3 py-2 text-sm text-amber-700">
           Your session expired. Please sign in again.
