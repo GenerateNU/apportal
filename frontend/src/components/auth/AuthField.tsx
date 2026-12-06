@@ -43,7 +43,7 @@ export function AuthField({
         aria-invalid={visible}
         aria-describedby={visible ? `${id}-error` : undefined}
         className={cn(
-          'text-text-default focus:ring-ink h-10 border px-3 text-sm outline-none focus:ring-1',
+          'text-text-default focus:ring-ink h-11 border px-3 text-base outline-none focus:ring-1 sm:h-10 sm:text-sm',
           visible
             ? 'border-red-500 focus:border-red-500'
             : 'focus:border-ink border-gray-300'

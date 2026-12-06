@@ -321,12 +321,10 @@ export function QuestionField({
     <Card
       onBlur={onBlur}
       id={`question-${question.id}`}
-      padding="lg"
-      className={cn(
-        'focus-within:border-ink flex scroll-mt-24 flex-col gap-4 transition-colors'
-      )}
+      padding="none"
+      className="focus-within:border-ink flex scroll-mt-24 flex-col gap-4 p-4 transition-colors sm:p-6"
     >
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-3 sm:gap-4">
         <span className="font-display text-text-subtle pt-0.5 text-sm font-bold">
           {String(index + 1).padStart(2, '0')}
         </span>

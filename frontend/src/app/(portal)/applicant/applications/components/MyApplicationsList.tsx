@@ -99,7 +99,7 @@ function ApplicationList({
 }
 
 const ROW =
-  'grid items-center gap-x-4 gap-y-1 px-5 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 sm:px-5 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]'
 
 function ApplicationRows({
   applications,
@@ -147,19 +147,22 @@ function ApplicationRows({
             <span className="text-ink truncate font-semibold">
               {roleLabel(application.role_id)}
             </span>
-            <span className="text-text-muted truncate text-sm">
+            <span className="text-text-muted truncate text-sm lg:hidden">
+              {[cycle?.name, branch?.name].filter(Boolean).join(' · ') || '—'}
+            </span>
+            <span className="text-text-muted hidden truncate text-sm lg:block">
               {cycle?.name ?? '—'}
             </span>
-            <span className="text-text-muted truncate text-sm">
+            <span className="text-text-muted hidden truncate text-sm lg:block">
               {branch?.name ?? '—'}
             </span>
-            <span className="text-text-subtle text-sm">
+            <span className="text-text-subtle col-span-2 text-sm lg:col-span-1">
               <span className="mr-1.5 lg:hidden">
                 {application.submitted_at ? 'Submitted' : 'Edited'}
               </span>
               {formatDate(application.submitted_at ?? application.updated_at)}
             </span>
-            <span>
+            <span className="col-start-2 row-start-1 lg:col-start-auto lg:row-start-auto">
               {isDraft ? (
                 <Badge>In progress</Badge>
               ) : (
