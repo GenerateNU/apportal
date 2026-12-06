@@ -53,10 +53,10 @@ export function ApplicationRoleCard({
     <button
       type="button"
       onClick={handleClick}
-      className="group hover:border-ink flex min-w-0 flex-col gap-4 border border-gray-200 bg-white p-5 text-left transition-colors"
+      className="group hover:border-ink flex min-w-0 flex-col gap-4 border border-gray-200 bg-white p-4 text-left transition-colors sm:p-5"
     >
       <div className="flex w-full items-start justify-between gap-3">
-        <h4 className="text-ink min-w-0 truncate text-base font-semibold">
+        <h4 className="text-ink line-clamp-2 min-w-0 text-base font-semibold sm:truncate">
           {roleLabel(role) || template.title}
         </h4>
         {status ? (

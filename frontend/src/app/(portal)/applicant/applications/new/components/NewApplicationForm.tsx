@@ -914,8 +914,8 @@ function Form({
                 )}
               </div>
 
-              <div className="sticky bottom-0 z-10 -mx-4 mt-8 -mb-8 grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-gray-200 bg-white/95 px-4 py-4 backdrop-blur sm:mx-0 sm:-mb-12 sm:px-0">
-                <div className="flex min-w-0 items-center gap-3">
+              <div className="sticky bottom-0 z-10 -mx-5 mt-8 -mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-gray-200 bg-white/95 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:mx-0 sm:-mb-12 sm:grid-cols-[1fr_auto_1fr] sm:gap-y-0 sm:px-0 sm:py-4">
+                <div className="flex min-w-0 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
                   <SaveIndicator
                     status={saveStatus}
                     className="w-auto justify-start"
@@ -923,22 +923,32 @@ function Form({
                   {submitError && (
                     <p className="text-destructive text-xs">{submitError}</p>
                   )}
+                  {!submitError &&
+                    (pageIndex < lastPage ? pageMissing : missing.length) >
+                      0 && (
+                      <p className="text-text-subtle text-xs sm:hidden">
+                        {pageIndex < lastPage ? pageMissing : missing.length}{' '}
+                        required left
+                      </p>
+                    )}
                 </div>
                 {totalPages > 1 ? (
-                  <SectionDots
-                    titles={sectionTitles}
-                    current={pageIndex}
-                    reachableThrough={
-                      missing.length
-                        ? Math.min(...missing.map((m) => m.page))
-                        : lastPage
-                    }
-                    onSelect={goToPage}
-                  />
+                  <div className="col-span-2 row-start-1 flex justify-center sm:col-span-1 sm:col-start-2">
+                    <SectionDots
+                      titles={sectionTitles}
+                      current={pageIndex}
+                      reachableThrough={
+                        missing.length
+                          ? Math.min(...missing.map((m) => m.page))
+                          : lastPage
+                      }
+                      onSelect={goToPage}
+                    />
+                  </div>
                 ) : (
-                  <span />
+                  <span className="hidden sm:block" />
                 )}
-                <div className="flex items-center justify-end gap-3">
+                <div className="flex items-center justify-end gap-2 sm:gap-3">
                   {pageIndex > 0 && (
                     <Button variant="outline" onClick={handlePrevPage}>
                       <ArrowLeft size={14} />
