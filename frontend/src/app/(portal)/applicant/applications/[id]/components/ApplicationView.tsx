@@ -67,7 +67,6 @@ export function ApplicationView({
           back={<Breadcrumbs items={[origin, { label: roleLabel(role) }]} />}
           title={roleLabel(role)}
           subtitle={cycleName}
-          titleClassName="leading-none"
         />
 
         <div>

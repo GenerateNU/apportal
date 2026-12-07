@@ -270,7 +270,6 @@ function SubmittedOverview({
             }
             title={roleLabel(role)}
             subtitle={cycleName}
-            titleClassName="leading-none"
           />
         </header>
         <RoleOverview
@@ -827,7 +826,6 @@ function Form({
             }
             title={roleLabel(role)}
             subtitle={cycleName}
-            titleClassName="leading-none"
           />
         </header>
 
