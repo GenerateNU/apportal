@@ -146,18 +146,20 @@ function Dashboard({ user }: { user: User }) {
           />
         ) : (
           groups.map((group) => (
-            <section key={group.branchId} className="flex flex-col gap-4">
+            <section key={group.branchId} className="flex flex-col gap-1">
               <h2 className="font-display text-ink text-lg font-bold tracking-tight uppercase">
                 {group.branch?.name ?? '…'}
               </h2>
-              {group.cycles.map(({ cycle, templates }) => (
-                <CycleRoles
-                  key={cycle.id}
-                  cycle={cycle}
-                  templates={templates}
-                  applications={applications}
-                />
-              ))}
+              <div className="flex flex-col gap-4">
+                {group.cycles.map(({ cycle, templates }) => (
+                  <CycleRoles
+                    key={cycle.id}
+                    cycle={cycle}
+                    templates={templates}
+                    applications={applications}
+                  />
+                ))}
+              </div>
             </section>
           ))
         )}

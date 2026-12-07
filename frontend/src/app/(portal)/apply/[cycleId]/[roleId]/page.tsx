@@ -8,6 +8,7 @@ import { listCycleChallenges } from '@/generated/code-challenges/code-challenges
 import { getCycle } from '@/generated/cycles/cycles'
 import { listCycleQuestions } from '@/generated/questions/questions'
 import { getServerRequestOptions } from '@/lib/api/server-request-options'
+import { requireSignedIn } from '@/lib/auth/guards'
 import { queryKeys } from '@/lib/queries/keys'
 import { prefetchRoles } from '@/lib/queries/server-prefetch'
 import { NewApplicationForm } from '@/app/(portal)/applicant/applications/new/components/NewApplicationForm'
@@ -20,6 +21,7 @@ export default async function ApplyPage({
   params: Promise<{ cycleId: string; roleId: string }>
 }) {
   const { cycleId, roleId: role } = await params
+  await requireSignedIn()
 
   const queryClient = new QueryClient()
   const requestOptions = await getServerRequestOptions()
