@@ -20,6 +20,7 @@ export function PageHeader({
   className,
   crumbSpace = true,
   stickyClassName,
+  titleClassName,
 }: {
   title: React.ReactNode
   subtitle?: React.ReactNode
@@ -29,6 +30,7 @@ export function PageHeader({
   className?: string
   crumbSpace?: boolean
   stickyClassName?: string
+  titleClassName?: string
 }) {
   return (
     <div className={cn('flex flex-col gap-3', className)}>
@@ -46,7 +48,8 @@ export function PageHeader({
           <h1
             className={cn(
               'font-display text-ink font-bold tracking-tight uppercase',
-              size === 'lg' ? 'text-2xl sm:text-3xl' : 'text-xl'
+              size === 'lg' ? 'text-2xl sm:text-3xl' : 'text-xl',
+              titleClassName
             )}
           >
             {title}

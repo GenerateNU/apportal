@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { ArrowRight, Calendar, FileQuestion } from 'lucide-react'
 import type { Application, ApplicationTemplate, Cycle } from '@/lib/api/types'
 import { cn, formatDate } from '@/lib/utils'
@@ -29,7 +29,6 @@ export function ApplicationRoleCard({
   template: ApplicationTemplate
   application?: Application
 }) {
-  const router = useRouter()
   const { roleLabel } = useRoleLookup()
   const [now] = useState(() => Date.now())
   const role = template.role_id
@@ -41,18 +40,14 @@ export function ApplicationRoleCard({
     : null
   const action = isDraft ? 'Continue' : application ? 'View' : 'Apply'
 
-  const handleClick = () => {
-    router.push(
-      application && !isDraft
-        ? `/applicant/applications/${application.id}`
-        : `/apply/${cycle.id}/${role}`
-    )
-  }
+  const href =
+    application && !isDraft
+      ? `/applicant/applications/${application.id}`
+      : `/apply/${cycle.id}/${role}`
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
+    <Link
+      href={href}
       className="group hover:border-ink flex min-w-0 flex-col gap-4 border border-gray-200 bg-white p-4 text-left transition-colors sm:p-5"
     >
       <div className="flex w-full items-start justify-between gap-3">
@@ -102,6 +97,6 @@ export function ApplicationRoleCard({
           />
         </span>
       </div>
-    </button>
+    </Link>
   )
 }

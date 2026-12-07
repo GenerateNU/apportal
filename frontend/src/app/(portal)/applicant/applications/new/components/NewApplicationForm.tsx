@@ -51,7 +51,7 @@ import {
 } from '../../lib/validation'
 import type { AnswerValue } from '../../components/QuestionField'
 import { PageHeader } from '@/components/ui/page-header'
-import { PageSkeletonBody } from '@/components/ui/skeleton'
+import { ApplicationFormSkeleton } from '../../components/ApplicationFormSkeleton'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { ApplicantPage, useOriginCrumb } from '../../components/ApplicantPage'
 import { SectionDots } from './SectionDots'
@@ -76,16 +76,6 @@ function apiErrorDetail(err: unknown): string {
   } catch {
     return DEFAULT_SUBMIT_ERROR
   }
-}
-
-function Loading() {
-  return (
-    <ApplicantPage>
-      <div className="flex flex-col gap-8">
-        <PageSkeletonBody />
-      </div>
-    </ApplicantPage>
-  )
 }
 
 function isTypingTarget(target: EventTarget | null) {
@@ -121,7 +111,7 @@ export function NewApplicationForm({
   const router = useRouter()
   const { data: currentUser, isLoading } = useCurrentUser()
 
-  if (isLoading) return <Loading />
+  if (isLoading) return <ApplicationFormSkeleton />
 
   if (!currentUser) {
     return (
@@ -236,7 +226,7 @@ function ResumeGate({
     )
   }
 
-  if (!initialData) return <Loading />
+  if (!initialData) return <ApplicationFormSkeleton />
 
   return (
     <Form
@@ -280,6 +270,7 @@ function SubmittedOverview({
             }
             title={roleLabel(role)}
             subtitle={cycleName}
+            titleClassName="leading-none"
           />
         </header>
         <RoleOverview
@@ -836,6 +827,7 @@ function Form({
             }
             title={roleLabel(role)}
             subtitle={cycleName}
+            titleClassName="leading-none"
           />
         </header>
 
