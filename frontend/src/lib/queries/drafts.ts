@@ -10,6 +10,8 @@ import {
   replaceDraftPick,
   finishDraft,
   resetDraft,
+  setDraftMaxPicks,
+  setDraftTeamMaxPicks,
   setDraftTeams,
   updateDraft,
 } from '@/generated/draft/draft'
@@ -63,11 +65,13 @@ export function useDraftBoards(
       )) ?? []) as DraftBoard[]
       const byRole: Record<string, DraftBoard> = {}
       for (const board of boards) {
-        byRole[board.role_id] = board
-        queryClient.setQueryData(
-          queryKeys.drafts.board(cycleId, board.role_id),
-          board
-        )
+        for (const roleId of board.role_id ? [board.role_id] : roleIds) {
+          byRole[roleId] = board
+          queryClient.setQueryData(
+            queryKeys.drafts.board(cycleId, roleId),
+            board
+          )
+        }
       }
       return byRole
     },
@@ -109,13 +113,9 @@ export function ownerOfSlot(board: DraftBoard, slot: number) {
 // for the test that holds it to those two.
 export function withOnTheClock(board: DraftBoard): DraftBoard {
   const filled = new Set(board.picks.map((p) => p.pick_number))
-  let slot = 0
-  for (let n = 1; n <= board.rounds * board.teams.length; n++) {
-    if (!filled.has(n)) {
-      slot = n
-      break
-    }
-  }
+  const slot =
+    (board.slots ?? []).find((s) => !filled.has(s.pick_number))?.pick_number ??
+    0
   if (slot === 0 || board.status !== 'active' || board.teams.length === 0) {
     return { ...board, on_the_clock: 0, on_the_clock_team_id: undefined }
   }
@@ -211,12 +211,48 @@ export function useOpenDraft() {
     (vars: {
       cycleId: string
       roleId: string
+      allRoles?: boolean
       rounds?: number
       opts?: RequestOptions
     }) =>
       openDraft(
         vars.cycleId,
-        { role_id: vars.roleId, ...(vars.rounds && { rounds: vars.rounds }) },
+        {
+          ...(vars.allRoles ? { all_roles: true } : { role_id: vars.roleId }),
+          ...(vars.rounds && { rounds: vars.rounds }),
+        },
+        vars.opts
+      )
+  )
+}
+
+export function useSetDraftMaxPicks() {
+  return useDraftMutation(
+    (vars: {
+      cycleId: string
+      roleId: string
+      draftId: string
+      maxPicks: number | null
+      opts?: RequestOptions
+    }) =>
+      setDraftMaxPicks(vars.draftId, { max_picks: vars.maxPicks }, vars.opts)
+  )
+}
+
+export function useSetDraftTeamMaxPicks() {
+  return useDraftMutation(
+    (vars: {
+      cycleId: string
+      roleId: string
+      draftId: string
+      teamId: string
+      maxPicks: number | null
+      opts?: RequestOptions
+    }) =>
+      setDraftTeamMaxPicks(
+        vars.draftId,
+        vars.teamId,
+        { max_picks: vars.maxPicks },
         vars.opts
       )
   )
@@ -263,7 +299,7 @@ export function useSetDraftTeams() {
 // Name and email are only for the predicted row — the caller has them from
 // the pool it picked out of, and without them the board shows a bare id until
 // the refetch lands.
-type PickApplicant = { fullName: string; email: string }
+type PickApplicant = { fullName: string; email: string; roleId?: string }
 
 // picked_by, previous_stage and picked_at are the server's to assign and
 // nothing renders them; they're here to fill the shape until the refetch
@@ -283,6 +319,7 @@ function predictedPick(
     application_id: applicationId,
     full_name: applicant?.fullName ?? '',
     email: applicant?.email ?? '',
+    role_id: applicant?.roleId ?? '',
     picked_at: new Date().toISOString(),
     picked_by: '',
     previous_stage: '',

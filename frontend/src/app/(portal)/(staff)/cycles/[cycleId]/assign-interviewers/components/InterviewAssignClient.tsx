@@ -1,7 +1,10 @@
 'use client'
 
-import { useState } from 'react'
-import { Check, Plus, Sparkles, Users, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Check, Pencil, Plus, Sparkles, Users, X } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { DueLine } from '@/components/ui/due-line'
 import { Tooltip } from '@/components/Tooltip'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -14,7 +17,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DateTimePicker } from '@/components/ui/datetime-picker'
+import { ShortDue } from '../../components/ProgressCells'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Breadcrumbs } from '@/components/ui/breadcrumbs'
+import { DeadlinePicker } from '@/components/ui/deadline-picker'
+import { useCycleHref } from '@/hooks/useCycleHref'
+import {
+  AssignmentBadge,
+  PositionList,
+  StopRowClick,
+} from '../../components/PositionList'
 import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
 import { PAGE_SHELL } from '@/components/ui/page-shell'
@@ -73,16 +85,36 @@ export function useInterviewSetup(cycleId: string) {
   }
 }
 
-export function InterviewAssignClient() {
+export function InterviewAssignClient({ roleId }: { roleId?: string }) {
   const scope = useCycleScope()
+  const toCycle = useCycleHref()
+  const roleIds = scope.roles.roleIds
+  const known = !!roleId && roleIds.includes(roleId)
   const { withRecording } = useInterviewSetup(scope.cycleId)
   return (
     <div className={PAGE_SHELL}>
       <PageHeader
+        back={
+          roleId && (
+            <Breadcrumbs
+              items={[
+                {
+                  label: withRecording
+                    ? 'Assign interviewers & reviewers'
+                    : 'Assign interviewers',
+                  href: toCycle('/cycle/assign-interviewers'),
+                },
+                { label: known ? scope.roles.roleLabel(roleId) : '' },
+              ]}
+            />
+          )
+        }
         title={
-          withRecording
-            ? 'Assign interviewers & reviewers'
-            : 'Assign interviewers'
+          known
+            ? scope.roles.roleLabel(roleId)
+            : withRecording
+              ? 'Assign interviewers & reviewers'
+              : 'Assign interviewers'
         }
         subtitle={
           withRecording
@@ -98,37 +130,115 @@ export function InterviewAssignClient() {
           )
         }
       />
-      {!scope.cycleId || !scope.roleId ? (
+      {!scope.cycleId || roleIds.length === 0 ? (
         scope.isLoading || scope.roles.isLoading ? (
           <LoadingText />
         ) : (
           <EmptyState title="Add an opening first" />
         )
-      ) : (
+      ) : !roleId ? (
+        <InterviewersOverview
+          cycleId={scope.cycleId}
+          roleIds={roleIds}
+          roleLabel={scope.roles.roleLabel}
+        />
+      ) : known ? (
         <Board
           cycleId={scope.cycleId}
-          roleIds={scope.roles.roleIds}
           roleLabel={scope.roles.roleLabel}
-          roleId={scope.roleId}
-          setRoleId={scope.setRoleId}
+          roleId={roleId}
         />
+      ) : (
+        <EmptyState title="This position isn't in this cycle" />
       )}
     </div>
   )
 }
 
-function Board({
+function InterviewersOverview({
   cycleId,
   roleIds,
   roleLabel,
-  roleId,
-  setRoleId,
 }: {
   cycleId: string
   roleIds: string[]
   roleLabel: (id: string) => string
+}) {
+  const toCycle = useCycleHref()
+  const router = useRouter()
+  const { data: board = [] } = useInterviewBoard(cycleId, { history: true })
+  const { ivEach, withRecording, recEach } = useInterviewSetup(cycleId)
+  const { data: workflow } = useWorkflow(cycleId)
+  const only = roleIds.length === 1 ? roleIds[0] : null
+  useEffect(() => {
+    if (only) router.replace(toCycle(`/cycle/assign-interviewers/${only}`))
+  }, [only, router, toCycle])
+  if (only) return <LoadingText />
+
+  const assigned = (r: InterviewEntry) =>
+    r.interviewers.length + (withRecording ? r.reviewers.length : 0)
+  const short = (r: InterviewEntry) =>
+    !r.done &&
+    (r.interviewers.length < ivEach ||
+      (withRecording && r.reviewers.length < recEach))
+
+  return (
+    <PositionList
+      columns={[
+        { label: 'Applicants' },
+        { label: withRecording ? 'Interviewers & reviewers' : 'Interviewers' },
+        { label: 'Due date', width: 'minmax(14rem,1.4fr)' },
+        { label: 'Release to interviewers', width: 'minmax(10rem,1.2fr)' },
+      ]}
+      rows={roleIds.map((id) => {
+        const rows = board.filter(
+          (r) => r.roleId === id && IN_INTERVIEWS.has(r.stage)
+        )
+        return {
+          id,
+          name: roleLabel(id),
+          href: toCycle(`/cycle/assign-interviewers/${id}`),
+          cells: [
+            rows.length,
+            <AssignmentBadge
+              key="assigned"
+              unassigned={
+                rows.length > 0 && rows.every((r) => assigned(r) === 0)
+              }
+              short={rows.filter(short).length}
+            />,
+            <StopRowClick key="due">
+              <InterviewDue
+                cycleId={cycleId}
+                roleId={id}
+                field="interview_closes_at"
+              />
+            </StopRowClick>,
+            <StopRowClick key="release">
+              <ReleaseInterviews
+                cycleId={cycleId}
+                roleId={id}
+                name={roleLabel(id)}
+                released={isReleased(workflow, 'interviews', id)}
+                blocked={releaseBlocked(workflow, 'interviews', id)}
+                withRecording={withRecording}
+              />
+            </StopRowClick>,
+          ],
+        }
+      })}
+    />
+  )
+}
+
+function Board({
+  cycleId,
+  roleLabel,
+  roleId,
+}: {
+  cycleId: string
+  roleLabel: (id: string) => string
   roleId: string
-  setRoleId: (id: string) => void
 }) {
   const { data: board = [], isLoading } = useInterviewBoard(cycleId, {
     history: true,
@@ -358,40 +468,6 @@ function Board({
 
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_17rem]">
         <Card padding="none">
-          {roleIds.length > 1 && (
-            <div className="flex flex-wrap items-center gap-x-6 border-b border-gray-200 px-5">
-              <nav className="flex gap-6 overflow-x-auto">
-                {roleIds.map((id) => {
-                  const n = shortIn(id)
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => {
-                        setRoleId(id)
-                        setPlan(null)
-                        setOnlyShort(false)
-                      }}
-                      className={cn(
-                        '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 py-3 text-sm font-medium transition-colors',
-                        id === roleId
-                          ? 'border-ink text-ink'
-                          : 'text-text-muted hover:text-ink border-transparent'
-                      )}
-                    >
-                      {roleLabel(id)}
-                      {n > 0 && (
-                        <span className="text-xs font-normal text-amber-600 tabular-nums">
-                          {n} short
-                        </span>
-                      )}
-                    </button>
-                  )
-                })}
-              </nav>
-            </div>
-          )}
-
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-2">
             <div className="text-text-muted flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span>
@@ -887,15 +963,11 @@ function Chips({
   )
 }
 
-function DueLink({
-  cycleId,
-  roleId,
-  field,
-}: {
-  cycleId: string
-  roleId: string
+function useInterviewDue(
+  cycleId: string,
+  roleId: string,
   field: 'interview_closes_at' | 'interview_review_closes_at'
-}) {
+) {
   const { data: workflow } = useWorkflow(cycleId)
   const { setDeadline: update } = useWorkflowMutations(cycleId)
   const toast = useToast()
@@ -908,29 +980,106 @@ function DueLink({
   const due = at(kind) ?? undefined
   const interviews = at('interviewer')
   const recordings = at('recording_reviewer')
-  function tooEarly(date: Date) {
-    if (field === 'interview_review_closes_at')
-      return !!interviews && date <= interviews
-    return !!recordings && date >= recordings
+  function save(date: Date) {
+    const tooEarly =
+      field === 'interview_review_closes_at'
+        ? !!interviews && date <= interviews
+        : !!recordings && date >= recordings
+    if (tooEarly)
+      return toast('Recording reviews have to be due after interviews.', {
+        variant: 'error',
+      })
+    update
+      .mutateAsync({
+        roleId,
+        step: 'interviews',
+        kind,
+        dueAt: date.toISOString(),
+      })
+      .catch((err) => toast(apiErrorDetail(err), { variant: 'error' }))
   }
+  return { due, save, pending: update.isPending }
+}
+
+function InterviewDue({
+  cycleId,
+  roleId,
+  field,
+}: {
+  cycleId: string
+  roleId: string
+  field: 'interview_closes_at' | 'interview_review_closes_at'
+}) {
+  const { due, save, pending } = useInterviewDue(cycleId, roleId, field)
+  return (
+    <DeadlinePicker
+      value={due?.toISOString()}
+      disabled={pending}
+      onValueChange={save}
+    />
+  )
+}
+
+export function EditableDue({
+  cycleId,
+  roleId,
+  field,
+  label,
+  icon,
+  short = false,
+}: {
+  cycleId: string
+  roleId: string
+  field: 'interview_closes_at' | 'interview_review_closes_at'
+  label: string
+  icon?: LucideIcon
+  short?: boolean
+}) {
+  const { due, save, pending } = useInterviewDue(cycleId, roleId, field)
+  if (short)
+    return <ShortDue due={due} onSave={save} disabled={pending} label={label} />
   return (
     <DateTimePicker
       value={due}
-      disabled={update.isPending}
-      onValueChange={(date) =>
-        tooEarly(date)
-          ? toast('Recording reviews have to be due after interviews.', {
-              variant: 'error',
-            })
-          : update
-              .mutateAsync({
-                roleId,
-                step: 'interviews',
-                kind,
-                dueAt: date.toISOString(),
-              })
-              .catch((err) => toast(apiErrorDetail(err), { variant: 'error' }))
+      disabled={pending}
+      onValueChange={save}
+      trigger={
+        <button
+          type="button"
+          className="group -mx-1.5 flex items-center gap-2 px-1.5 py-0.5 text-left hover:bg-gray-50"
+        >
+          {due ? (
+            <DueLine date={due} label={label} icon={icon} />
+          ) : (
+            <span className="text-text-subtle text-sm">
+              Set {label.toLowerCase()} date
+            </span>
+          )}
+          <Pencil
+            size={13}
+            className="text-text-subtle group-hover:text-ink shrink-0"
+          />
+        </button>
       }
+    />
+  )
+}
+
+function DueLink({
+  cycleId,
+  roleId,
+  field,
+}: {
+  cycleId: string
+  roleId: string
+  field: 'interview_closes_at' | 'interview_review_closes_at'
+}) {
+  const { due, save, pending } = useInterviewDue(cycleId, roleId, field)
+  return (
+    <DateTimePicker
+      value={due}
+      disabled={pending}
+      onValueChange={save}
       trigger={
         <button
           type="button"

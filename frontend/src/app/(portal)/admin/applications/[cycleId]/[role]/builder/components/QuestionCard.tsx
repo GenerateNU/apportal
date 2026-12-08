@@ -414,7 +414,7 @@ export function QuestionCard({
               {meta.label}
             </span>
           )}
-          {question.role_id === null && (
+          {!question.role_id && (
             <span className="bg-chip-8-bg text-chip-8-text rounded-md px-2 py-1 text-sm font-medium">
               All roles
             </span>

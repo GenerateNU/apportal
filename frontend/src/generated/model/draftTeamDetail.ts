@@ -12,6 +12,7 @@ import type { DraftTeamDetailMemberNames } from './draftTeamDetailMemberNames';
 export interface DraftTeamDetail {
   draft_id: string;
   id: string;
+  max_picks?: number;
   member_names: DraftTeamDetailMemberNames;
   name: string;
   position: number;

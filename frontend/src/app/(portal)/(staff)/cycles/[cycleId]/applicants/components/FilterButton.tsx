@@ -192,6 +192,7 @@ interface FilterChipsProps {
   // h-9, to line up with the page's other toolbar controls.
   size?: 'default' | 'lg'
   wantedFilter?: boolean
+  compact?: boolean
 }
 
 export function FilterChips({
@@ -205,6 +206,7 @@ export function FilterChips({
   tagNames = [],
   size = 'default',
   wantedFilter = false,
+  compact = false,
 }: FilterChipsProps) {
   const lg = size === 'lg'
   const specials = withRoleOptions(roleOptions, availabilityOptions)
@@ -278,17 +280,19 @@ export function FilterChips({
     clearFilterValue(q.id)
   }
 
+  const chips = filters.map((filter) => (
+    <FilterChip
+      key={filter.question_id}
+      filter={filter}
+      question={questionForFilter(filter, columns, specials, tagNames)}
+      onUpdate={(values) => onFilterChange({ ...filter, values }, 'update')}
+      onRemove={() => onFilterChange(filter, 'remove')}
+    />
+  ))
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {filters.map((filter) => (
-        <FilterChip
-          key={filter.question_id}
-          filter={filter}
-          question={questionForFilter(filter, columns, specials, tagNames)}
-          onUpdate={(values) => onFilterChange({ ...filter, values }, 'update')}
-          onRemove={() => onFilterChange(filter, 'remove')}
-        />
-      ))}
+    <div className={compact ? 'contents' : 'flex flex-wrap items-center gap-2'}>
+      {!compact && chips}
 
       <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
         <DropdownMenuTrigger asChild>
@@ -299,21 +303,35 @@ export function FilterChips({
               setSearchTerm('')
             }}
             className={`text-text-muted inline-flex items-center justify-center rounded-md border border-gray-200 bg-white transition-colors hover:bg-gray-50 ${
-              filters.length === 0
-                ? lg
-                  ? 'h-9 gap-1.5 px-3 text-sm'
-                  : 'h-8 gap-1.5 px-2.5 text-xs'
-                : 'size-6'
+              compact
+                ? 'h-8 min-w-8 gap-1 px-2 text-xs'
+                : filters.length === 0
+                  ? lg
+                    ? 'h-9 gap-1.5 px-3 text-sm'
+                    : 'h-8 gap-1.5 px-2.5 text-xs'
+                  : 'size-6'
             }`}
             title="Add filter"
+            aria-label="Add filter"
           >
-            {filters.length === 0 && (
+            {compact ? (
+              <>
+                <ListFilter className="h-3.5 w-3.5" />
+                {filters.length > 0 && (
+                  <span className="text-ink font-medium tabular-nums">
+                    {filters.length}
+                  </span>
+                )}
+              </>
+            ) : filters.length === 0 ? (
               <>
                 <ListFilter className="h-3 w-3" />
                 Filter
+                <Plus className="h-3 w-3" />
               </>
+            ) : (
+              <Plus className="h-3 w-3" />
             )}
-            <Plus className="h-3 w-3" />
           </button>
         </DropdownMenuTrigger>
 
@@ -377,6 +395,11 @@ export function FilterChips({
           </div>
         </DropdownMenuContent>
       </DropdownMenu>
+      {compact && filters.length > 0 && (
+        <div className="order-last flex basis-full flex-wrap items-center gap-2">
+          {chips}
+        </div>
+      )}
     </div>
   )
 }

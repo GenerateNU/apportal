@@ -73,7 +73,7 @@ export function ReviewFormsClient() {
                   roleId={roleId}
                   roleName={scope.roles.roleLabel(roleId)}
                   questions={reviewQuestions.filter(
-                    (q) => q.role_id === null || q.role_id === roleId
+                    (q) => !q.role_id || q.role_id === roleId
                   )}
                 />
               ))

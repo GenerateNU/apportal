@@ -38,7 +38,7 @@ import { useCycleHref } from '@/hooks/useCycleHref'
 type Status = ApplicationTemplate['status']
 
 const ROW =
-  'grid items-center px-5 grid-cols-[minmax(8rem,1.4fr)_auto_minmax(4.5rem,0.5fr)_minmax(5.5rem,0.7fr)_minmax(4rem,0.5fr)_minmax(15.5rem,1.6fr)_auto] gap-4'
+  'grid items-center px-5 grid-cols-[minmax(8rem,1.4fr)_7rem_minmax(4.5rem,0.5fr)_minmax(5.5rem,0.7fr)_minmax(4rem,0.5fr)_minmax(15.5rem,1.6fr)_7rem] gap-4'
 
 const NEXT_ACTION: Record<Status, { label: string; to: Status } | null> = {
   draft: { label: 'Release', to: 'open' },
@@ -97,7 +97,7 @@ export function ApplicationHubClient() {
           drafts.length > 1 &&
           releasable.length > 0 && (
             <Button
-              variant="brutal-ink"
+              size="lg"
               disabled={setStep.isPending}
               title={
                 releasable.length < drafts.length

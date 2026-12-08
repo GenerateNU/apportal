@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowRight, Check, ChevronRight, Clock } from 'lucide-react'
+import { ArrowRight, Check, Clock } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { DueLine } from '@/components/ui/due-line'
 import { Card } from '@/components/ui/card'
@@ -24,6 +24,19 @@ import {
   usePositions,
 } from '../../assign-reviewers/components/ReviewsClient'
 import { useCycleHref } from '@/hooks/useCycleHref'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { useToast } from '@/components/ui/toast'
+import { apiErrorDetail } from '@/lib/api/client'
+import { useWorkflowMutations } from '@/lib/queries/workflow'
+import { StopRowClick } from '../../components/PositionList'
+import {
+  ListHead,
+  PEOPLE_GRID,
+  Ratio,
+  ShortDue,
+  ViewCell,
+  WorkBadge,
+} from '../../components/ProgressCells'
 
 type View = 'everyone' | 'mine'
 
@@ -127,9 +140,17 @@ export function ReviewingClient() {
   )
 }
 
-function Progress({ done, total }: { done: number; total: number }) {
+function Progress({
+  done,
+  total,
+  thin = false,
+}: {
+  done: number
+  total: number
+  thin?: boolean
+}) {
   return (
-    <span className="block h-1.5 w-full bg-gray-100">
+    <span className={cn('block w-full bg-gray-100', thin ? 'h-1' : 'h-1.5')}>
       <span
         className="bg-ink block h-full transition-[width]"
         style={{ width: `${total ? (done / total) * 100 : 0}%` }}
@@ -143,6 +164,33 @@ function Label({ children }: { children: React.ReactNode }) {
     <span className="font-display text-text-subtle text-[11px] tracking-wider uppercase">
       {children}
     </span>
+  )
+}
+
+function ReviewDue({
+  cycleId,
+  position,
+}: {
+  cycleId: string
+  position: PositionState
+}) {
+  const { setDeadline } = useWorkflowMutations(cycleId)
+  const toast = useToast()
+  return (
+    <ShortDue
+      due={position.reviewClosesAt ?? undefined}
+      disabled={setDeadline.isPending}
+      onSave={(date) =>
+        setDeadline
+          .mutateAsync({
+            roleId: position.roleId,
+            step: 'reviews',
+            kind: 'reviewer',
+            dueAt: date.toISOString(),
+          })
+          .catch((err) => toast(apiErrorDetail(err), { variant: 'error' }))
+      }
+    />
   )
 }
 
@@ -207,13 +255,6 @@ function MyReviews({
                     ? 'To be reviewed'
                     : TASK_STATE[state].label}
                 </Badge>
-                <span className="text-text-subtle group-hover:text-ink flex w-20 items-center justify-end gap-1 text-sm font-medium transition-colors">
-                  {state === 'done' ? 'View' : 'Review'}
-                  <ArrowRight
-                    size={14}
-                    className="transition-transform group-hover:translate-x-1"
-                  />
-                </span>
               </Link>
             ))}
           </div>
@@ -222,8 +263,6 @@ function MyReviews({
     </div>
   )
 }
-
-type Tab = 'reviewers' | 'waiting' | 'done'
 
 function Everyone({
   cycleId,
@@ -235,9 +274,9 @@ function Everyone({
   positions: PositionState[]
 }) {
   const [picked, setPicked] = useState('')
-  const [tab, setTab] = useState<Tab>('reviewers')
   const [expanded, setExpanded] = useState<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const [view, setView] = useState<'applicants' | 'reviewers'>('applicants')
 
   const withReviews = positions.filter((p) =>
     rows.some((r) => r.roleId === p.roleId)
@@ -275,85 +314,95 @@ function Everyone({
     r.reviewers.length > 0 && r.reviewers.every((x) => x.submitted)
   const waiting = inOpening.filter((r) => !complete(r))
   const done = inOpening.filter(complete)
-  const shown = tab === 'done' ? done : waiting
+  const shown = [...waiting, ...done]
   const opened = rows.find((r) => r.applicationId === open)
 
   if (!position) return null
 
   return (
     <>
-      <Card padding="none">
-        {withReviews.length > 1 && (
-          <nav className="flex gap-6 overflow-x-auto border-b border-gray-200 px-5">
-            {withReviews.map((p) => (
-              <button
-                key={p.roleId}
-                type="button"
-                onClick={() => {
-                  setPicked(p.roleId)
-                  setExpanded(null)
-                }}
-                className={cn(
-                  '-mb-px shrink-0 border-b-2 py-3 text-sm font-medium transition-colors',
-                  p.roleId === position.roleId
-                    ? 'border-ink text-ink'
-                    : 'text-text-muted hover:text-ink border-transparent'
-                )}
-              >
-                {p.name}
-              </button>
-            ))}
-          </nav>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4">
-          {position.reviewClosesAt ? (
-            <DueLine date={position.reviewClosesAt} label="Reviews due" />
-          ) : (
-            <span className="text-text-subtle text-sm">No due date</span>
-          )}
-          <div className="flex w-56 flex-col gap-1.5">
-            <span className="flex items-baseline justify-between">
-              <Label>Reviews in</Label>
-              <span className="text-ink text-sm font-semibold tabular-nums">
-                {submitted}
-                <span className="text-text-subtle font-normal">
-                  {' '}
-                  / {reviews.length}
-                </span>
+      {withReviews.length > 1 && (
+        <UnderlineTabs
+          className="border-b border-gray-200"
+          tabs={withReviews.map((p) => ({ id: p.roleId, label: p.name }))}
+          value={position.roleId}
+          onChange={(id) => {
+            setPicked(id)
+            setExpanded(null)
+          }}
+        />
+      )}
+      <div
+        role="tablist"
+        className="grid border border-gray-200 bg-white sm:grid-cols-2"
+      >
+        <ViewCell
+          active={view === 'applicants'}
+          onSelect={() => setView('applicants')}
+          title="Applicants"
+          value={
+            <Ratio
+              done={done.length}
+              total={inOpening.length}
+              unit="fully reviewed"
+            />
+          }
+          bar={[
+            { label: 'Fully reviewed', fill: 'bg-ink', count: done.length },
+            {
+              label: 'Waiting on reviews',
+              fill: 'bg-gray-200',
+              count: waiting.length,
+            },
+          ]}
+          foot={
+            waiting.length > 0 ? (
+              <span>{waiting.length} waiting on reviews</span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <Check size={12} strokeWidth={3} />
+                All reviewed
               </span>
-            </span>
-            <Progress done={submitted} total={reviews.length} />
-          </div>
-        </div>
+            )
+          }
+        />
+        <ViewCell
+          active={view === 'reviewers'}
+          onSelect={() => setView('reviewers')}
+          title="Reviewers"
+          value={
+            <Ratio done={submitted} total={reviews.length} unit="reviews in" />
+          }
+          bar={[
+            { label: 'Submitted', fill: 'bg-ink', count: submitted },
+            {
+              label: 'In progress',
+              fill: 'bg-gray-400',
+              count: reviews.filter((x) => !x.submitted && x.started).length,
+            },
+            {
+              label: 'Not started',
+              fill: 'bg-gray-200',
+              count: reviews.filter((x) => !x.submitted && !x.started).length,
+            },
+          ]}
+          foot={
+            <StopRowClick>
+              <ReviewDue cycleId={cycleId} position={position} />
+            </StopRowClick>
+          }
+        />
+      </div>
 
-        <div className="flex flex-wrap items-center gap-1 border-y border-gray-100 px-4 py-2">
-          {(
-            [
-              ['reviewers', 'Reviewers', people.length],
-              ['waiting', 'Waiting on reviews', waiting.length],
-              ['done', 'All reviews in', done.length],
-            ] as const
-          ).map(([id, label, n]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={cn(
-                'px-3 py-1 text-sm transition-colors',
-                tab === id
-                  ? 'bg-ink text-white'
-                  : 'text-text-muted hover:text-ink hover:bg-gray-50'
-              )}
-            >
-              {label}
-              <span className="ml-1.5 tabular-nums opacity-70">{n}</span>
-            </button>
-          ))}
-        </div>
-
-        {tab === 'reviewers' ? (
-          <div className="max-h-[60vh] overflow-y-auto">
+      {view === 'reviewers' ? (
+        <Card padding="none">
+          <ListHead className={PEOPLE_GRID}>
+            <span>Reviewer</span>
+            <span>Progress</span>
+            <span className="text-right">Reviews</span>
+            <span>Status</span>
+          </ListHead>
+          <div className="max-h-[45vh] overflow-y-auto">
             {people.map((p) => {
               const isOpen = expanded === p.nuid
               return (
@@ -365,40 +414,29 @@ function Everyone({
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setExpanded(isOpen ? null : p.nuid)}
-                    className="group flex w-full items-center gap-6 px-5 py-3 text-left transition-colors hover:bg-gray-50"
+                    className={cn(
+                      PEOPLE_GRID,
+                      'w-full px-5 py-3 text-left transition-colors hover:bg-gray-50'
+                    )}
                   >
-                    <span className="text-ink flex w-48 shrink-0 items-center gap-1.5 truncate text-sm font-medium">
-                      <ChevronRight
-                        size={14}
-                        className={cn(
-                          'text-text-subtle shrink-0 transition-transform',
-                          isOpen && 'rotate-90'
-                        )}
-                      />
+                    <span className="text-ink min-w-0 truncate text-sm font-medium">
                       {p.name}
                     </span>
-                    <span className="flex-1">
-                      <Progress done={p.done} total={p.total} />
-                    </span>
-                    <span className="text-ink w-16 shrink-0 text-right text-sm tabular-nums">
+                    <Progress done={p.done} total={p.total} thin />
+                    <span className="text-ink text-right text-sm tabular-nums">
                       {p.done}
                       <span className="text-text-subtle"> / {p.total}</span>
                     </span>
-                    <span
-                      className={cn(
-                        'w-20 shrink-0 text-right text-xs',
-                        p.done === p.total
-                          ? 'text-emerald-600'
-                          : p.started > 0
-                            ? 'text-ink'
-                            : 'text-text-subtle'
-                      )}
-                    >
-                      {p.done === p.total
-                        ? 'Done'
-                        : p.started > 0
-                          ? 'In progress'
-                          : 'Not started'}
+                    <span className="flex">
+                      <WorkBadge
+                        state={
+                          p.done === p.total
+                            ? 'done'
+                            : p.started > 0 || p.done > 0
+                              ? 'in_progress'
+                              : 'not_started'
+                        }
+                      />
                     </span>
                   </button>
                   {isOpen && (
@@ -424,25 +462,18 @@ function Everyone({
                               <span className="text-ink truncate">
                                 {row.name}
                               </span>
-                              <span
-                                className={cn(
-                                  'flex shrink-0 items-center gap-1 text-xs',
+                              <WorkBadge
+                                state={
                                   review.submitted
-                                    ? 'text-emerald-600'
+                                    ? 'done'
                                     : review.started
-                                      ? 'text-ink'
-                                      : 'text-text-subtle'
-                                )}
-                              >
-                                {review.submitted && (
-                                  <Check size={12} strokeWidth={3} />
-                                )}
-                                {review.submitted
-                                  ? 'Submitted'
-                                  : review.started
-                                    ? 'In progress'
-                                    : 'Not started'}
-                              </span>
+                                      ? 'in_progress'
+                                      : 'not_started'
+                                }
+                                label={
+                                  review.submitted ? 'Submitted' : undefined
+                                }
+                              />
                             </button>
                           </li>
                         ))}
@@ -452,60 +483,69 @@ function Everyone({
               )
             })}
           </div>
-        ) : shown.length === 0 ? (
-          <p className="text-text-subtle px-5 py-6 text-center text-sm">
-            {tab === 'done'
-              ? 'No one is fully reviewed yet.'
-              : 'All reviews are in.'}
-          </p>
-        ) : (
-          <div className="max-h-[60vh] overflow-y-auto">
-            {shown.map((r) => {
-              const count = r.reviewers.filter((x) => x.submitted).length
-              return (
-                <button
-                  key={r.applicationId}
-                  type="button"
-                  onClick={() => setOpen(r.applicationId)}
-                  className="flex w-full items-center gap-4 border-b border-gray-100 px-5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-gray-50"
-                >
-                  <span className="text-ink w-48 shrink-0 truncate text-sm font-medium">
-                    {r.name}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                    {r.reviewers.map((x) => (
-                      <span
-                        key={x.assignmentId}
-                        title={
-                          x.submitted
-                            ? `${x.name} reviewed`
-                            : `${x.name} hasn’t reviewed yet`
-                        }
-                        className={cn(
-                          'inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium',
-                          x.submitted
-                            ? 'bg-emerald-50 text-emerald-800'
-                            : 'text-text-muted bg-gray-100'
-                        )}
-                      >
-                        {x.submitted ? (
-                          <Check size={12} strokeWidth={3} />
-                        ) : (
-                          <Clock size={12} />
-                        )}
-                        {x.name}
+        </Card>
+      ) : (
+        <Card padding="none">
+          {shown.length === 0 ? (
+            <p className="text-text-subtle px-5 py-6 text-center text-sm">
+              No applicants in this position yet.
+            </p>
+          ) : (
+            <>
+              <ListHead>
+                <span className="w-48">Applicant</span>
+                <span className="flex-1">Reviewers</span>
+                <span className="w-10 text-right">Done</span>
+              </ListHead>
+              <div className="max-h-[45vh] overflow-y-auto">
+                {shown.map((r) => {
+                  const count = r.reviewers.filter((x) => x.submitted).length
+                  return (
+                    <button
+                      key={r.applicationId}
+                      type="button"
+                      onClick={() => setOpen(r.applicationId)}
+                      className="flex w-full items-center gap-4 border-b border-gray-100 px-5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-gray-50"
+                    >
+                      <span className="text-ink w-48 shrink-0 truncate text-sm font-medium">
+                        {r.name}
                       </span>
-                    ))}
-                  </span>
-                  <span className="text-text-muted w-10 shrink-0 text-right text-xs tabular-nums">
-                    {count}/{r.reviewers.length}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        )}
-      </Card>
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                        {r.reviewers.map((x) => (
+                          <span
+                            key={x.assignmentId}
+                            title={
+                              x.submitted
+                                ? `${x.name} reviewed`
+                                : `${x.name} hasn’t reviewed yet`
+                            }
+                            className={cn(
+                              'inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium',
+                              x.submitted
+                                ? 'bg-emerald-50 text-emerald-800'
+                                : 'text-text-muted bg-gray-100'
+                            )}
+                          >
+                            {x.submitted ? (
+                              <Check size={12} strokeWidth={3} />
+                            ) : (
+                              <Clock size={12} />
+                            )}
+                            {x.name}
+                          </span>
+                        ))}
+                      </span>
+                      <span className="text-text-muted w-10 shrink-0 text-right text-xs tabular-nums">
+                        {count}/{r.reviewers.length}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </Card>
+      )}
 
       {opened && (
         <ApplicationDetail

@@ -1,10 +1,14 @@
-import { redirect } from 'next/navigation'
+import { requireChief } from '../../components/ChiefPage'
+import { ReviewsClient } from '../components/ReviewsClient'
+
+export const dynamic = 'force-dynamic'
 
 export default async function ReviewBoardPage({
   params,
 }: {
-  params: Promise<{ cycleId: string; roleId: string }>
+  params: Promise<{ roleId: string }>
 }) {
-  const { cycleId, roleId } = await params
-  redirect(`/cycles/${cycleId}/assign-reviewers?role=${roleId}`)
+  await requireChief()
+  const { roleId } = await params
+  return <ReviewsClient roleId={roleId} />
 }

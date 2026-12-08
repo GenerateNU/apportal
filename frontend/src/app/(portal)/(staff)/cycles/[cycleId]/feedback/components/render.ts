@@ -81,3 +81,41 @@ function missingVars(
 function firstName(fullName: string) {
   return fullName.trim().split(/\s+/)[0] || fullName
 }
+
+export type LetterPart =
+  | { kind: 'text'; text: string }
+  | { kind: 'blank'; name: 'feedback' | 'compliments' }
+
+export function letterParts(
+  body: string,
+  vars: Partial<Record<DecisionVar, string>>
+): LetterPart[] {
+  const parts: LetterPart[] = []
+  let last = 0
+  for (const m of body.matchAll(PLACEHOLDER)) {
+    const name = m[1]
+    if (name !== 'feedback' && name !== 'compliments') continue
+    parts.push({
+      kind: 'text',
+      text: fillTemplate(body.slice(last, m.index), vars),
+    })
+    parts.push({ kind: 'blank', name })
+    last = m.index + m[0].length
+  }
+  parts.push({ kind: 'text', text: fillTemplate(body.slice(last), vars) })
+  return parts
+}
+
+export function letterVars(
+  row: DecisionRow,
+  cycleName: string,
+  roleName: string,
+  branchName = ''
+): Partial<Record<DecisionVar, string>> {
+  return {
+    applicant_name: firstName(row.full_name),
+    branch: branchName,
+    role: roleName,
+    cycle: cycleName,
+  }
+}

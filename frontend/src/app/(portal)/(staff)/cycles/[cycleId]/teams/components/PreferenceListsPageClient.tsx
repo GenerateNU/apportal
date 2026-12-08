@@ -1,19 +1,20 @@
 'use client'
 
 import { EmptyState } from '@/components/ui/empty-state'
-import { Skeleton } from '@/components/ui/skeleton'
 import { CARD_GRID, SECTION } from '@/components/ui/page-shell'
 import { Subheading } from '@/components/ui/subheading'
 import { PageHeader } from '@/components/ui/page-header'
+import { Tooltip } from '@/components/Tooltip'
 
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCycleScope } from '@/hooks/useCycleScope'
 import { useWorkflow } from '@/lib/queries/workflow'
-import { ArrowRight, Plus, Users, X } from 'lucide-react'
+import { ArrowRight, Plus, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { DeadlinePicker } from '@/components/ui/deadline-picker'
 import {
   Dialog,
   DialogContent,
@@ -24,13 +25,11 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { DateTimePicker } from '@/components/ui/datetime-picker'
-import { cn } from '@/lib/utils'
 import { TeamCard } from './TeamCard'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   useCreatePreferenceList,
-  usePreferenceListDeadline,
+  usePreferenceListDeadlines,
   usePreferenceLists,
   useSetPreferenceListDeadline,
 } from '@/lib/queries/preference-lists'
@@ -81,6 +80,38 @@ export function PreferenceListsPageClient({ isChief }: { isChief: boolean }) {
                 </Link>
               </Button>
             )}
+            {cycleId &&
+              isChief &&
+              lists.length > 0 &&
+              (!draftLocked ? (
+                <Button asChild>
+                  <Link href={toCycle('/cycle/draft')}>
+                    Go to draft
+                    <ArrowRight size={14} />
+                  </Link>
+                </Button>
+              ) : (
+                <Tooltip
+                  side="bottom"
+                  disabled={allSubmitted}
+                  label={
+                    allSubmitted
+                      ? undefined
+                      : `Waiting on ${lists
+                          .filter((l) => l.status !== 'submitted')
+                          .map((l) => l.name)
+                          .join(', ')}`
+                  }
+                >
+                  <Button
+                    disabled={!allSubmitted}
+                    onClick={() => setClosing(true)}
+                  >
+                    Start draft
+                    <ArrowRight size={14} />
+                  </Button>
+                </Tooltip>
+              ))}
           </>
         }
       />
@@ -89,57 +120,16 @@ export function PreferenceListsPageClient({ isChief }: { isChief: boolean }) {
         <EmptyState title="No cycles yet" />
       ) : (
         <>
-          {isChief && (
+          {isChief && lists.length > 0 && (
             <section className={SECTION}>
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <Subheading
-                  title="Deadline"
-                  hint={
-                    !draftLocked
-                      ? 'Lists are closed. The draft is ready.'
-                      : lists.length > 0
-                        ? `${submitted} of ${lists.length} teams submitted. Teams can edit until the deadline.`
-                        : 'Teams can edit their lists until then.'
-                  }
-                />
-                {!draftLocked ? (
-                  <Button asChild>
-                    <Link href={toCycle('/cycle/draft')}>
-                      Start the draft
-                      <ArrowRight size={14} />
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button
-                    disabled={!allSubmitted}
-                    title={
-                      allSubmitted
-                        ? undefined
-                        : lists.length === 0
-                          ? 'Create teams first'
-                          : `${lists.length - submitted} ${lists.length - submitted === 1 ? "team hasn't" : "teams haven't"} submitted`
-                    }
-                    onClick={() => setClosing(true)}
-                  >
-                    Start the draft
-                    <ArrowRight size={14} />
-                  </Button>
-                )}
-              </div>
-              <Card padding="none" className="divide-y divide-gray-100">
-                {roleIds.map((r) => (
-                  <DeadlineEditor key={r} cycleId={cycleId} role={r} />
-                ))}
-              </Card>
+              <Subheading title="List deadlines" />
+              <ListDeadlines cycleId={cycleId} roleIds={roleIds} />
             </section>
           )}
           <section className={SECTION}>
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <Subheading
-                title="Teams"
-                hint="Each team is a group of leads who rank the applicants they want. Teams take turns picking from their lists in the draft."
-              />
-              <Button onClick={() => setDialogOpen(true)}>
+              <Subheading title="Teams" />
+              <Button variant="outline" onClick={() => setDialogOpen(true)}>
                 <Plus data-icon="inline-start" size={14} />
                 New team
               </Button>
@@ -165,7 +155,7 @@ export function PreferenceListsPageClient({ isChief }: { isChief: boolean }) {
         onOpenChange={setClosing}
         title="Close lists and start the draft?"
         description="Every team has submitted. This closes preference lists now, so teams can't edit them anymore."
-        confirmLabel="Close lists and start"
+        confirmLabel="Start draft"
         pending={closeLists.isPending}
         onConfirm={closeAndStart}
       />
@@ -179,81 +169,49 @@ export function PreferenceListsPageClient({ isChief }: { isChief: boolean }) {
   )
 }
 
-function DeadlineEditor({ cycleId, role }: { cycleId: string; role: string }) {
+function ListDeadlines({
+  cycleId,
+  roleIds,
+}: {
+  cycleId: string
+  roleIds: string[]
+}) {
   const { roleLabel } = useRoleLookup()
-  const { data: deadline, isLoading } = usePreferenceListDeadline(cycleId, role)
+  const deadlines = usePreferenceListDeadlines(cycleId, roleIds)
   const setDeadline = useSetPreferenceListDeadline()
-  const closesAt = deadline?.closes_at ? new Date(deadline.closes_at) : null
-  const [now] = useState(() => Date.now())
-  const closed = !!closesAt && closesAt.getTime() <= now
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="text-ink truncate font-semibold">
-          {roleLabel(role)}
-        </span>
-        {isLoading ? (
-          <Skeleton className="h-3 w-16" />
-        ) : (
-          <span
-            className={cn(
-              'text-xs',
-              !closesAt
-                ? 'text-amber-600'
-                : closed
-                  ? 'text-green-700'
-                  : 'text-text-muted'
-            )}
-          >
-            {!closesAt
-              ? 'Not set'
-              : closed
-                ? 'Closed'
-                : closesIn(closesAt, now)}
-          </span>
-        )}
+    <Card padding="none">
+      <div className="text-text-subtle border-border flex justify-between border-b px-5 py-2 text-xs font-medium">
+        <span>Position</span>
+        <span>Deadline</span>
       </div>
-      {closed && closesAt ? (
-        <span className="text-text-muted text-sm">
-          {closesAt.toLocaleString(undefined, {
-            month: 'short',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-          })}
-        </span>
-      ) : (
-        <div className="flex items-center gap-2">
-          {setDeadline.isError && (
-            <span className="text-xs text-red-600">Couldn&apos;t save</span>
-          )}
-          <DateTimePicker
-            value={closesAt ?? undefined}
-            onValueChange={(date) =>
-              setDeadline.mutate({
-                cycleId,
-                roleId: role,
-                closesAt: date.toISOString(),
-              })
-            }
-            placeholder="Set a deadline"
-          />
-          {closesAt && (
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="Clear deadline"
-              onClick={() =>
-                setDeadline.mutate({ cycleId, roleId: role, closesAt: null })
-              }
-            >
-              <X size={14} />
-            </Button>
-          )}
-        </div>
-      )}
-    </div>
+      <ul className="divide-border divide-y">
+        {roleIds.map((r) => (
+          <li
+            key={r}
+            className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+          >
+            <span className="text-ink text-sm font-medium">{roleLabel(r)}</span>
+            <div className="flex items-center gap-3">
+              {setDeadline.isError && setDeadline.variables?.roleId === r && (
+                <span className="text-xs text-red-600">Couldn&apos;t save</span>
+              )}
+              <DeadlinePicker
+                value={deadlines[r]}
+                onValueChange={(date) =>
+                  setDeadline.mutate({
+                    cycleId,
+                    roleId: r,
+                    closesAt: date.toISOString(),
+                  })
+                }
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 
@@ -325,12 +283,4 @@ function CreateListDialog({
       </DialogContent>
     </Dialog>
   )
-}
-
-function closesIn(at: Date, now: number) {
-  const mins = Math.max(1, Math.round((at.getTime() - now) / 60_000))
-  if (mins < 60) return `Closes in ${mins}m`
-  const hours = Math.round(mins / 60)
-  if (hours < 48) return `Closes in ${hours}h`
-  return `Closes in ${Math.round(hours / 24)} days`
 }

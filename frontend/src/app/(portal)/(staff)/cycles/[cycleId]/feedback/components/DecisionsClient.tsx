@@ -14,16 +14,8 @@ import { Button } from '@/components/ui/button'
 import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
 import { SearchInput } from '@/components/ui/search-input'
-import { cn } from '@/lib/utils'
 import { STATUS_LABEL } from './constants'
 import { EmptyState } from '@/components/ui/empty-state'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import type { DecisionRow, DecisionStatus } from '@/lib/api/types'
 import { useCycleScope } from '@/hooks/useCycleScope'
 import { useDecisionTemplates, useDecisions } from '@/lib/queries/decisions'
@@ -32,20 +24,14 @@ import { DecisionListRow } from './DecisionListRow'
 import { NoInterviewCard } from './NoInterviewCard'
 import { useCycleRolePicker } from '@/hooks/useRoleSelection'
 import { useCycleHref } from '@/hooks/useCycleHref'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { SegmentedTabs } from '@/components/ui/segmented-tabs'
 
-type Tab = 'interviewed' | 'no_interview'
+type Tab = DecisionStatus | 'no_interview'
 
-const STATUS_HINT: Record<DecisionStatus, string> = {
-  ready: 'Open one, copy it, send it, then mark it sent.',
-  pending: "Waiting on the interviewer's paragraphs. You can write them too.",
-  sent: 'Already emailed.',
-}
+const TAB_PRIORITY: Tab[] = ['ready', 'pending', 'no_interview', 'sent']
 
-const STATUS_EMPTY: Record<DecisionStatus, string> = {
-  ready: 'Nothing ready to send',
-  pending: 'Every letter has its feedback',
-  sent: 'Nothing sent yet',
-}
+const SEARCH_FROM = 10
 
 export function DecisionsClient() {
   const toCycle = useCycleHref()
@@ -85,20 +71,15 @@ export function DecisionsClient() {
   const countOf = (st: DecisionStatus) =>
     interviewed.filter((r) => r.status === st).length
   const [tab, setTab] = useState<Tab | null>(null)
-  const [status, setStatus] = useState<DecisionStatus | null>(null)
-  const activeTab: Tab =
-    tab ??
-    (interviewed.some((r) => r.status !== 'sent') || noInterview.length === 0
-      ? 'interviewed'
-      : 'no_interview')
-  const activeStatus: DecisionStatus =
-    (status && countOf(status) > 0 ? status : null) ??
-    (countOf('ready') > 0
-      ? 'ready'
-      : countOf('pending') > 0
-        ? 'pending'
-        : 'sent')
-  const shown = interviewed.filter((r) => r.status === activeStatus)
+  const tabs = [
+    ['pending', STATUS_LABEL.pending, countOf('pending')],
+    ['ready', STATUS_LABEL.ready, countOf('ready')],
+    ['sent', STATUS_LABEL.sent, countOf('sent')],
+    ['no_interview', 'No interview', noInterview.length],
+  ] as const
+  const has = (t: Tab) => tabs.some(([id, , n]) => id === t && n > 0)
+  const activeTab: Tab = tab ?? TAB_PRIORITY.find(has) ?? 'ready'
+  const shown = interviewed.filter((r) => r.status === activeTab)
   const sent = rows.filter((r) => r.status === 'sent').length
 
   return (
@@ -126,96 +107,42 @@ export function DecisionsClient() {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          {roleIds.length > 1 && (
-            <Select value={role} onValueChange={setRole}>
-              <SelectTrigger className="h-9 w-52" aria-label="Position">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {roleIds.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {roleLabel(r)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          <SearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Search name or email"
-          />
-        </div>
-        {rows.length > 0 && (
-          <span className="text-text-muted text-sm">
-            {sent} of {rows.length} sent
-          </span>
-        )}
-      </div>
+      {roleIds.length > 1 && (
+        <UnderlineTabs
+          className="border-b border-gray-200"
+          tabs={roleIds.map((r) => ({ id: r, label: roleLabel(r) }))}
+          value={role}
+          onChange={setRole}
+        />
+      )}
 
       {isLoading ? (
         <LoadingText />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && !search ? (
         <EmptyState title="No one to write to yet" />
       ) : (
         <>
-          <nav className="flex gap-6 border-b border-gray-200">
-            {(
-              [
-                ['interviewed', 'Interviewed', interviewed.length],
-                ['no_interview', 'No interview', noInterview.length],
-              ] as const
-            ).map(([id, label, n]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={cn(
-                  '-mb-px flex items-center gap-2 border-b-2 py-3 text-sm font-medium transition-colors',
-                  activeTab === id
-                    ? 'border-ink text-ink'
-                    : 'text-text-muted hover:text-ink border-transparent'
-                )}
-              >
-                {label}
-                <span className="text-text-subtle tabular-nums">{n}</span>
-              </button>
-            ))}
-          </nav>
+          <SegmentedTabs
+            className="self-start"
+            tabs={tabs.map(([id, label, count]) => ({ id, label, count }))}
+            value={activeTab}
+            onChange={setTab}
+          />
 
-          {activeTab === 'interviewed' ? (
+          {rows.length >= SEARCH_FROM || search ? (
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search name or email"
+            />
+          ) : null}
+
+          {activeTab !== 'no_interview' ? (
             <section className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {(['ready', 'pending', 'sent'] as const).map((st) => {
-                    const n = countOf(st)
-                    return (
-                      <button
-                        key={st}
-                        type="button"
-                        disabled={n === 0}
-                        onClick={() => setStatus(st)}
-                        className={cn(
-                          'inline-flex h-8 items-center gap-1.5 border px-3 text-xs transition-colors disabled:cursor-default disabled:opacity-40',
-                          activeStatus === st
-                            ? 'border-ink text-ink bg-gray-50 font-medium'
-                            : 'text-text-muted hover:text-ink border-gray-200 bg-white'
-                        )}
-                      >
-                        {STATUS_LABEL[st]}
-                        <span className="tabular-nums">{n}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-                <span className="text-text-muted text-sm">
-                  {STATUS_HINT[activeStatus]}
-                </span>
-              </div>
               {shown.length === 0 ? (
-                <EmptyState title={STATUS_EMPTY[activeStatus]} />
+                <p className="text-text-subtle border border-gray-200 bg-white px-5 py-6 text-center text-sm">
+                  {search ? 'No one matches that search.' : 'No one here.'}
+                </p>
               ) : (
                 <div className="flex flex-col divide-y divide-gray-100 border border-gray-200 bg-white">
                   {shown.map((row) => (

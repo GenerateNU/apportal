@@ -4,18 +4,12 @@ import { useState } from 'react'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { useCycleScope } from '@/hooks/useCycleScope'
 import { useCycleRoles } from '@/lib/queries/roles'
 import { CandidateExplorer } from '../../components/CandidateExplorer'
 import { useMyTeamListAction } from '../../components/AddToMyList'
 import { useCycleHref } from '@/hooks/useCycleHref'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 
 export function CandidatesPageClient() {
   const toCycle = useCycleHref()
@@ -41,25 +35,15 @@ export function CandidatesPageClient() {
         }
         title="Compare candidates"
         subtitle="Everyone still in the running, and which teams want them."
-        actions={
-          <>
-            {roleIds.length > 1 && (
-              <Select value={activeRole} onValueChange={setRole}>
-                <SelectTrigger className="h-9 w-52" aria-label="Position">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {roleIds.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {roleLabel(r)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </>
-        }
       />
+      {roleIds.length > 1 && (
+        <UnderlineTabs
+          className="border-b border-gray-200"
+          tabs={roleIds.map((r) => ({ id: r, label: roleLabel(r) }))}
+          value={activeRole}
+          onChange={setRole}
+        />
+      )}
       {!cycleId ? (
         <EmptyState title="No cycles yet" />
       ) : (

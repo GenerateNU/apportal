@@ -2,11 +2,13 @@
 
 import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Copy, Send } from 'lucide-react'
-import { Count } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { PersonCell } from '@/components/ui/person-cell'
 import type { DecisionRow, DecisionTemplate } from '@/lib/api/types'
 import { useMarkGenericSent } from '@/lib/queries/decisions'
+import { STATUS_BADGE } from './constants'
 import { fillTemplate } from './render'
 import { useCopy } from './useCopy'
 import { useBranchName } from './useBranchName'
@@ -26,7 +28,6 @@ export function NoInterviewCard({
 }) {
   const { copy, copiedKey } = useCopy()
   const markSent = useMarkGenericSent(cycleId)
-  const [showPeople, setShowPeople] = useState(false)
   const [showLetter, setShowLetter] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
@@ -43,21 +44,23 @@ export function NoInterviewCard({
 
   return (
     <div className="flex flex-col border border-gray-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
         <div className="flex flex-col gap-0.5">
-          <span className="text-ink inline-flex items-center gap-2 text-sm font-semibold">
+          <span className="text-ink text-sm font-semibold">
             {unsent.length > 0 ? `${unsent.length} to send` : 'All sent'}
-            <span className="text-text-muted inline-flex items-center gap-1 text-xs font-normal">
-              Sent
-              <Count value={rows.length - unsent.length} />
-            </span>
           </span>
           <span className="text-text-muted text-xs">
-            Same letter for everyone. Send it once with everyone in BCC.
+            One letter for everyone. Send it once with everyone in BCC.
           </span>
         </div>
-        {unsent.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+        <span className="text-text-muted text-sm tabular-nums">
+          {rows.length - unsent.length} sent
+        </span>
+      </div>
+
+      {unsent.length > 0 && (
+        <ol className="divide-y divide-gray-100 border-t border-gray-100">
+          <Step n={1} label="Copy everyone's email for BCC">
             <Button
               variant="outline"
               onClick={() =>
@@ -75,6 +78,38 @@ export function NoInterviewCard({
               )}
               Copy {unsent.length} emails
             </Button>
+          </Step>
+          <Step
+            n={2}
+            label={
+              <>
+                Copy the letter
+                <button
+                  type="button"
+                  onClick={() => setShowLetter((v) => !v)}
+                  aria-expanded={showLetter}
+                  className="text-text-muted hover:text-ink ml-3 inline-flex items-center gap-1 text-xs"
+                >
+                  Preview
+                  {showLetter ? (
+                    <ChevronDown size={13} />
+                  ) : (
+                    <ChevronRight size={13} />
+                  )}
+                </button>
+              </>
+            }
+            below={
+              showLetter && (
+                <div className="mt-3 border border-gray-100 bg-gray-50/60 px-4 py-3 text-sm">
+                  <p className="text-ink mb-2 font-medium">{subject}</p>
+                  <p className="text-text-default whitespace-pre-wrap">
+                    {body}
+                  </p>
+                </div>
+              )
+            }
+          >
             <Button
               variant="outline"
               onClick={() => copy(`${subject}\n\n${body}`, 'letter', 'letter')}
@@ -87,53 +122,36 @@ export function NoInterviewCard({
               )}
               Copy letter
             </Button>
+          </Step>
+          <Step n={3} label="Send it, then mark it done">
             <Button onClick={() => setConfirming(true)}>
               <Send size={14} />
               Mark all sent
             </Button>
-          </div>
-        )}
+          </Step>
+        </ol>
+      )}
+
+      <div className="text-text-subtle flex items-center justify-between border-t border-gray-100 bg-gray-50/60 px-5 py-2 text-xs font-medium">
+        <span>{rows.length} people</span>
+        <span>Status</span>
       </div>
-
-      <Toggle open={showLetter} onClick={() => setShowLetter((v) => !v)}>
-        Preview letter
-      </Toggle>
-      {showLetter && (
-        <div className="border-t border-gray-100 bg-gray-50/60 px-5 py-4 text-sm">
-          <p className="text-ink mb-2 font-medium">{subject}</p>
-          <p className="text-text-default whitespace-pre-wrap">{body}</p>
-        </div>
-      )}
-
-      <Toggle open={showPeople} onClick={() => setShowPeople((v) => !v)}>
-        {rows.length} people
-      </Toggle>
-      {showPeople && (
-        <ul className="max-h-80 divide-y divide-gray-100 overflow-y-auto border-t border-gray-100">
-          {rows.map((r) => (
-            <li
-              key={r.application_id}
-              className="flex items-center justify-between gap-3 px-5 py-2 text-sm"
+      <ul className="max-h-96 divide-y divide-gray-100 overflow-y-auto border-t border-gray-100">
+        {rows.map((r) => (
+          <li
+            key={r.application_id}
+            className="flex items-center justify-between gap-3 px-5 py-2.5"
+          >
+            <PersonCell name={r.full_name} secondary={r.email} />
+            <Badge
+              size="sm"
+              className={r.sent_at ? STATUS_BADGE.sent : 'text-text-muted'}
             >
-              <span className="flex min-w-0 flex-col">
-                <span className="text-ink truncate">{r.full_name}</span>
-                <span className="text-text-faint truncate text-xs">
-                  {r.email}
-                </span>
-              </span>
-              <span
-                className={
-                  r.sent_at
-                    ? 'text-xs text-green-700'
-                    : 'text-text-subtle text-xs'
-                }
-              >
-                {r.sent_at ? 'Sent' : 'Not sent'}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+              {r.sent_at ? 'Sent' : 'Not sent'}
+            </Badge>
+          </li>
+        ))}
+      </ul>
 
       <ConfirmDialog
         open={confirming}
@@ -153,24 +171,29 @@ export function NoInterviewCard({
   )
 }
 
-function Toggle({
-  open,
-  onClick,
+function Step({
+  n,
+  label,
+  below,
   children,
 }: {
-  open: boolean
-  onClick: () => void
+  n: number
+  label: React.ReactNode
+  below?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={open}
-      className="text-text-muted hover:text-ink flex items-center gap-1.5 border-t border-gray-100 px-5 py-2.5 text-left text-xs"
-    >
-      {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-      {children}
-    </button>
+    <li className="px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-ink flex items-center gap-3 text-sm">
+          <span className="text-text-subtle flex size-6 shrink-0 items-center justify-center border border-gray-200 text-xs tabular-nums">
+            {n}
+          </span>
+          {label}
+        </span>
+        {children}
+      </div>
+      {below}
+    </li>
   )
 }

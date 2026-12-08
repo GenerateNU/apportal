@@ -39,6 +39,8 @@ import type {
   MakeDraftPickInputBody,
   OpenDraftInputBody,
   ReplaceDraftPickInputBody,
+  SetDraftMaxPicksInputBody,
+  SetDraftTeamMaxPicksInputBody,
   SetDraftTeamsInputBody,
   UpdateDraftInputBody
 } from '.././model';
@@ -626,6 +628,71 @@ export const useFinishDraft = <TError = ErrorModel | ErrorModel | ErrorModel | E
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Chief only. Like set-draft-team-max-picks for every team at once; refused if any team already has more picks than the limit.
+ * @summary Set the same limit on every team
+ */
+export const setDraftMaxPicks = (
+    id: string,
+    setDraftMaxPicksInputBody: NonReadonly<SetDraftMaxPicksInputBody>,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<DraftBoard>(
+      {url: `/drafts/${id}/max-picks`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setDraftMaxPicksInputBody
+    },
+      options);
+    }
+  
+
+
+export const getSetDraftMaxPicksMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDraftMaxPicks>>, TError,{id: string;data: NonReadonly<SetDraftMaxPicksInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setDraftMaxPicks>>, TError,{id: string;data: NonReadonly<SetDraftMaxPicksInputBody>}, TContext> => {
+
+const mutationKey = ['setDraftMaxPicks'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setDraftMaxPicks>>, {id: string;data: NonReadonly<SetDraftMaxPicksInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setDraftMaxPicks(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetDraftMaxPicksMutationResult = NonNullable<Awaited<ReturnType<typeof setDraftMaxPicks>>>
+    export type SetDraftMaxPicksMutationBody = NonReadonly<SetDraftMaxPicksInputBody>
+    export type SetDraftMaxPicksMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Set the same limit on every team
+ */
+export const useSetDraftMaxPicks = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDraftMaxPicks>>, TError,{id: string;data: NonReadonly<SetDraftMaxPicksInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setDraftMaxPicks>>,
+        TError,
+        {id: string;data: NonReadonly<SetDraftMaxPicksInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getSetDraftMaxPicksMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Chief only. Fills the lowest open slot unless pick_number names another, and moves the applicant to the accepted stage.
  * @summary Claim an applicant for the team on the clock
  */
@@ -945,6 +1012,72 @@ export const useSetDraftTeams = <TError = ErrorModel | ErrorModel | ErrorModel |
       > => {
 
       const mutationOptions = getSetDraftTeamsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Chief only. A team that reaches its limit drops out of the snake and its remaining slots go away. Null means no limit; the limit can't go below the picks the team already has.
+ * @summary Set how many applicants a team takes
+ */
+export const setDraftTeamMaxPicks = (
+    id: string,
+    teamId: string,
+    setDraftTeamMaxPicksInputBody: NonReadonly<SetDraftTeamMaxPicksInputBody>,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<DraftBoard>(
+      {url: `/drafts/${id}/teams/${teamId}/max-picks`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setDraftTeamMaxPicksInputBody
+    },
+      options);
+    }
+  
+
+
+export const getSetDraftTeamMaxPicksMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDraftTeamMaxPicks>>, TError,{id: string;teamId: string;data: NonReadonly<SetDraftTeamMaxPicksInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setDraftTeamMaxPicks>>, TError,{id: string;teamId: string;data: NonReadonly<SetDraftTeamMaxPicksInputBody>}, TContext> => {
+
+const mutationKey = ['setDraftTeamMaxPicks'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setDraftTeamMaxPicks>>, {id: string;teamId: string;data: NonReadonly<SetDraftTeamMaxPicksInputBody>}> = (props) => {
+          const {id,teamId,data} = props ?? {};
+
+          return  setDraftTeamMaxPicks(id,teamId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetDraftTeamMaxPicksMutationResult = NonNullable<Awaited<ReturnType<typeof setDraftTeamMaxPicks>>>
+    export type SetDraftTeamMaxPicksMutationBody = NonReadonly<SetDraftTeamMaxPicksInputBody>
+    export type SetDraftTeamMaxPicksMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Set how many applicants a team takes
+ */
+export const useSetDraftTeamMaxPicks = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDraftTeamMaxPicks>>, TError,{id: string;teamId: string;data: NonReadonly<SetDraftTeamMaxPicksInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setDraftTeamMaxPicks>>,
+        TError,
+        {id: string;teamId: string;data: NonReadonly<SetDraftTeamMaxPicksInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getSetDraftTeamMaxPicksMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
