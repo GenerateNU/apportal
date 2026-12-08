@@ -35,22 +35,31 @@ func TestSnakePositionGuards(t *testing.T) {
 }
 
 func TestNextOpenSlot(t *testing.T) {
+	owned := func(slots ...int) []models.DraftSlot {
+		out := make([]models.DraftSlot, len(slots))
+		for i, n := range slots {
+			out[i] = models.DraftSlot{PickNumber: n, DraftTeamID: "T"}
+		}
+		return out
+	}
+	six := owned(1, 2, 3, 4, 5, 6)
 	cases := []struct {
-		name  string
-		taken []int
-		total int
-		want  int
+		name   string
+		taken  []int
+		owners []models.DraftSlot
+		want   int
 	}{
-		{"empty board", nil, 6, 1},
-		{"in order", []int{1, 2, 3}, 6, 4},
+		{"empty board", nil, six, 1},
+		{"in order", []int{1, 2, 3}, six, 4},
 		// The reason slots are keyed rather than appended: undoing pick 2 puts
 		// that slot back on the clock, not the end of the board.
-		{"hole from an undo", []int{1, 3, 4}, 6, 2},
-		{"full", []int{1, 2, 3, 4, 5, 6}, 6, 0},
+		{"hole from an undo", []int{1, 3, 4}, six, 2},
+		{"full", []int{1, 2, 3, 4, 5, 6}, six, 0},
+		{"skips a dropped slot", []int{1, 2, 3}, owned(1, 2, 3, 5, 6), 5},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := nextOpenSlot(tc.taken, tc.total); got != tc.want {
+			if got := nextOpenSlot(tc.owners, tc.taken); got != tc.want {
 				t.Errorf("got %d, want %d", got, tc.want)
 			}
 		})
@@ -153,4 +162,44 @@ func TestSlotOwnersCoversEverySlotOnce(t *testing.T) {
 		}
 		seen[o.PickNumber] = true
 	}
+}
+
+func capped(teams []models.DraftTeamDetail, index, max int) []models.DraftTeamDetail {
+	teams[index].MaxPicks = &max
+	return teams
+}
+
+func assertDropped(t *testing.T, got map[int]string, slots ...int) {
+	t.Helper()
+	for _, s := range slots {
+		if team, ok := got[s]; ok {
+			t.Errorf("slot %d: got %q, want it dropped", s, team)
+		}
+	}
+}
+
+func TestSlotOwnersDropsTeamAtQuota(t *testing.T) {
+	owners := SlotOwners(capped(teamsInOrder("A", "B", "C"), 0, 1), nil, 3)
+	got := slotTeams(owners)
+	assertOwners(t, got, map[int]string{1: "A", 2: "B", 3: "C", 4: "C", 5: "B", 7: "B", 8: "C"})
+	assertDropped(t, got, 6, 9)
+	if len(owners) != 7 {
+		t.Errorf("got %d slots, want 7", len(owners))
+	}
+}
+
+func TestSlotOwnersCountsMadePicksTowardQuota(t *testing.T) {
+	got := slotTeams(SlotOwners(
+		capped(teamsInOrder("A", "B"), 0, 2),
+		picksBy(map[int]string{1: "A", 4: "A"}),
+		3,
+	))
+	assertOwners(t, got, map[int]string{1: "A", 2: "B", 3: "B", 4: "A", 5: "B"})
+	assertDropped(t, got, 6)
+}
+
+func TestSlotOwnersZeroQuotaSitsOut(t *testing.T) {
+	got := slotTeams(SlotOwners(capped(teamsInOrder("A", "B"), 0, 0), nil, 2))
+	assertOwners(t, got, map[int]string{1: "B", 3: "B"})
+	assertDropped(t, got, 2, 4)
 }

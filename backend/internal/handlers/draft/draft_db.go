@@ -32,6 +32,13 @@ var ErrNoChange = errors.New("nothing to change")
 // another slot on the same board.
 var ErrDraftAlreadyPicked = errors.New("applicant already drafted on this board")
 
+var ErrBelowPicksMade = errors.New("team already has more picks than that")
+
+var (
+	ErrPerRoleBoardsExist  = errors.New("the cycle already has a board per position")
+	ErrAllRolesBoardExists = errors.New("the cycle already drafts every position together")
+)
+
 // SnakePosition maps a 1-based pick number to a 0-based seat in the order.
 // Odd rounds run down the order, even rounds back up it — so the team in the
 // last seat picks the end of one round and the start of the next.
@@ -62,6 +69,17 @@ func SlotOwners(teams []models.DraftTeamDetail, picks []models.DraftPickDetail, 
 	for _, p := range picks {
 		pickerBySlot[p.PickNumber] = p.DraftTeamID
 	}
+	left := map[string]int{}
+	for _, t := range teams {
+		if t.MaxPicks != nil {
+			left[t.ID] = *t.MaxPicks
+		}
+	}
+	for _, p := range picks {
+		if _, ok := left[p.DraftTeamID]; ok {
+			left[p.DraftTeamID]--
+		}
+	}
 
 	owners := make([]models.DraftSlot, 0, rounds*count)
 	for round := 1; round <= rounds; round++ {
@@ -88,14 +106,21 @@ func SlotOwners(teams []models.DraftTeamDetail, picks []models.DraftPickDetail, 
 
 		next := 0
 		for _, teamID := range seats {
-			if picked[teamID] || next >= len(open) {
+			n, isCapped := left[teamID]
+			if picked[teamID] || next >= len(open) || (isCapped && n <= 0) {
 				continue
+			}
+			if isCapped {
+				left[teamID]--
 			}
 			assigned[open[next]] = teamID
 			next++
 		}
 
 		for k, teamID := range assigned {
+			if teamID == "" {
+				continue
+			}
 			owners = append(owners, models.DraftSlot{
 				PickNumber:  first + k,
 				DraftTeamID: teamID,
@@ -118,7 +143,7 @@ func ownerOf(owners []models.DraftSlot, slot int) string {
 
 func (d *DraftDB) GetDraft(ctx context.Context, cycleID string, role string) (models.Draft, error) {
 	var draft models.Draft
-	err := d.db.WithContext(ctx).Where("cycle_id = ? AND role_id = ?", cycleID, role).Take(&draft).Error
+	err := d.db.WithContext(ctx).Where("cycle_id = ? AND (role_id = ? OR role_id IS NULL)", cycleID, role).Take(&draft).Error
 	return draft, utils.DBErr(err)
 }
 
@@ -130,16 +155,39 @@ func (d *DraftDB) GetDraftByID(ctx context.Context, id string) (models.Draft, er
 
 // CreateDraft opens the board for a (cycle, role). A second call returns the
 // existing board, so two chiefs opening the page at once don't race.
-func (d *DraftDB) CreateDraft(ctx context.Context, cycleID string, role string, rounds int, createdBy string) (models.Draft, error) {
+func (d *DraftDB) CreateDraft(ctx context.Context, cycleID string, role *string, rounds int, createdBy string) (models.Draft, error) {
 	draft := models.Draft{CycleID: cycleID, RoleID: role, Rounds: rounds, CreatedBy: createdBy}
 	err := d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT 1 FROM cycles WHERE id = ? FOR UPDATE", cycleID).Error; err != nil {
+			return err
+		}
+		var otherKind int64
+		other := tx.Model(&models.Draft{}).Where("cycle_id = ?", cycleID)
+		if role == nil {
+			other = other.Where("role_id IS NOT NULL")
+		} else {
+			other = other.Where("role_id IS NULL")
+		}
+		if err := other.Count(&otherKind).Error; err != nil {
+			return err
+		}
+		if otherKind > 0 && role == nil {
+			return ErrPerRoleBoardsExist
+		}
+		if otherKind > 0 {
+			return ErrAllRolesBoardExists
+		}
 		res := tx.Select("cycle_id", "role_id", "rounds", "created_by").
 			Clauses(clause.OnConflict{DoNothing: true}, clause.Returning{}).Create(&draft)
 		if res.Error != nil {
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			if err := tx.Where("cycle_id = ? AND role_id = ?", cycleID, role).Take(&draft).Error; err != nil {
+			existing := tx.Where("cycle_id = ? AND role_id IS NULL", cycleID)
+			if role != nil {
+				existing = tx.Where("cycle_id = ? AND role_id = ?", cycleID, *role)
+			}
+			if err := existing.Take(&draft).Error; err != nil {
 				return utils.DBErr(err)
 			}
 		}
@@ -154,12 +202,15 @@ func (d *DraftDB) CreateDraft(ctx context.Context, cycleID string, role string, 
 	return draft, err
 }
 
-// CountUndecided is how many of the opening's applicants are still in Decisions.
-func (d *DraftDB) CountUndecided(ctx context.Context, cycleID, roleID string) (int64, error) {
+// CountUndecided is how many of the board's applicants are still in Decisions.
+func (d *DraftDB) CountUndecided(ctx context.Context, cycleID string, roleID *string) (int64, error) {
 	var n int64
-	err := d.db.WithContext(ctx).Model(&models.Application{}).
-		Where("cycle_id = ? AND role_id = ? AND stage IN ?", cycleID, roleID, workflow.Stages(models.StepDecisions)).
-		Count(&n).Error
+	q := d.db.WithContext(ctx).Model(&models.Application{}).
+		Where("cycle_id = ? AND stage IN ?", cycleID, workflow.Stages(models.StepDecisions))
+	if roleID != nil {
+		q = q.Where("role_id = ?", *roleID)
+	}
+	err := q.Count(&n).Error
 	return n, err
 }
 
@@ -212,6 +263,63 @@ func (d *DraftDB) SetDraftTeams(ctx context.Context, draftID string, preferenceL
 	})
 }
 
+func (d *DraftDB) SetTeamMaxPicks(ctx context.Context, draftID, teamID string, maxPicks *int) error {
+	return d.setMaxPicks(ctx, draftID, &teamID, maxPicks)
+}
+
+func (d *DraftDB) SetAllTeamsMaxPicks(ctx context.Context, draftID string, maxPicks *int) error {
+	return d.setMaxPicks(ctx, draftID, nil, maxPicks)
+}
+
+func (d *DraftDB) setMaxPicks(ctx context.Context, draftID string, teamID *string, maxPicks *int) error {
+	return d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockDraft(tx, draftID); err != nil {
+			return utils.DBErr(err)
+		}
+		picks := tx.Model(&models.DraftPick{}).Select("count(*)").Where("draft_id = ?", draftID).Group("draft_team_id")
+		teams := tx.Model(&models.DraftTeam{}).Where("draft_id = ?", draftID)
+		if teamID != nil {
+			picks = picks.Where("draft_team_id = ?", *teamID)
+			teams = teams.Where("id = ?", *teamID)
+		}
+		var most int64
+		if err := tx.Table("(?) AS c", picks).Select("COALESCE(MAX(count), 0)").Scan(&most).Error; err != nil {
+			return err
+		}
+		if maxPicks != nil && int64(*maxPicks) < most {
+			return ErrBelowPicksMade
+		}
+		res := teams.Update("max_picks", maxPicks)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return utils.ErrNotFound
+		}
+		return fitRoundsToLimits(tx, draftID)
+	})
+}
+
+func fitRoundsToLimits(tx *gorm.DB, draftID string) error {
+	var t struct {
+		Teams int
+		Unset int
+		Most  int
+	}
+	err := tx.Model(&models.DraftTeam{}).
+		Select("count(*) AS teams, count(*) FILTER (WHERE max_picks IS NULL) AS unset, COALESCE(MAX(max_picks), 0) AS most").
+		Where("draft_id = ?", draftID).Scan(&t).Error
+	if err != nil || t.Teams == 0 || t.Unset > 0 {
+		return err
+	}
+	var highest int
+	if err := tx.Model(&models.DraftPick{}).Select("COALESCE(MAX(pick_number), 0)").Where("draft_id = ?", draftID).Scan(&highest).Error; err != nil {
+		return err
+	}
+	rounds := max(t.Most, (highest+t.Teams-1)/t.Teams, 1)
+	return tx.Model(&models.Draft{}).Where("id = ?", draftID).Update("rounds", rounds).Error
+}
+
 func (d *DraftDB) ListDraftTeams(ctx context.Context, draftID string) ([]models.DraftTeamDetail, error) {
 	return d.draftTeams(ctx, []string{draftID})
 }
@@ -236,7 +344,7 @@ func (d *DraftDB) draftTeams(ctx context.Context, draftIDs []string) ([]models.D
 func (d *DraftDB) draftPicks(ctx context.Context, draftIDs []string) ([]models.DraftPickDetail, error) {
 	picks := []models.DraftPickDetail{}
 	err := d.db.WithContext(ctx).Table("draft_picks p").
-		Select("p.*, COALESCE(u.full_name, '') AS full_name, COALESCE(u.email, '') AS email").
+		Select("p.*, COALESCE(u.full_name, '') AS full_name, COALESCE(u.email, '') AS email, a.role_id::text AS role_id").
 		Joins("JOIN applications a ON a.id = p.application_id").
 		Joins("LEFT JOIN users u ON u.nuid = a.user_nuid").
 		Where("p.draft_id IN ?", draftIDs).
@@ -247,11 +355,11 @@ func (d *DraftDB) draftPicks(ctx context.Context, draftIDs []string) ([]models.D
 
 func (d *DraftDB) DraftBoards(ctx context.Context, cycleID string, roleIDs []string) ([]models.DraftBoard, error) {
 	q := d.db.WithContext(ctx).Table("drafts dr").Select("dr.*").
-		Joins("JOIN roles r ON r.id = dr.role_id").
+		Joins("LEFT JOIN roles r ON r.id = dr.role_id").
 		Where("dr.cycle_id = ?", cycleID).
-		Order("r.created_at").Order("dr.id")
+		Order("r.created_at NULLS FIRST").Order("dr.id")
 	if len(roleIDs) > 0 {
-		q = q.Where("dr.role_id IN ?", roleIDs)
+		q = q.Where("dr.role_id IN ? OR dr.role_id IS NULL", roleIDs)
 	}
 	var drafts []models.Draft
 	if err := q.Find(&drafts).Error; err != nil {
@@ -313,7 +421,7 @@ func assembleBoard(draft models.Draft, teams []models.DraftTeamDetail, picks []m
 	if draft.Status != models.DraftActive || len(teams) == 0 {
 		return board
 	}
-	slot := nextOpenSlot(pickNumbers(picks), draft.Rounds*len(teams))
+	slot := nextOpenSlot(board.Slots, pickNumbers(picks))
 	if slot == 0 {
 		return board
 	}
@@ -325,14 +433,14 @@ func assembleBoard(draft models.Draft, teams []models.DraftTeamDetail, picks []m
 // nextOpenSlot is the lowest unfilled pick number, so undoing a pick mid-board
 // puts that slot back on the clock instead of the end of the board. 0 when
 // every slot is filled.
-func nextOpenSlot(taken []int, total int) int {
+func nextOpenSlot(owners []models.DraftSlot, taken []int) int {
 	filled := make(map[int]bool, len(taken))
 	for _, n := range taken {
 		filled[n] = true
 	}
-	for n := 1; n <= total; n++ {
-		if !filled[n] {
-			return n
+	for _, o := range owners {
+		if !filled[o.PickNumber] {
+			return o.PickNumber
 		}
 	}
 	return 0
@@ -357,9 +465,11 @@ func lockDraft(tx *gorm.DB, draftID string) error {
 // cycle and role, so an undo has somewhere to put them back.
 func boardStage(tx *gorm.DB, draft models.Draft, applicationID string) (string, error) {
 	var app models.Application
-	err := tx.Select("stage").
-		Where("id = ? AND cycle_id = ? AND role_id = ?", applicationID, draft.CycleID, draft.RoleID).
-		Take(&app).Error
+	q := tx.Select("stage").Where("id = ? AND cycle_id = ?", applicationID, draft.CycleID)
+	if draft.RoleID != nil {
+		q = q.Where("role_id = ?", *draft.RoleID)
+	}
+	err := q.Take(&app).Error
 	return string(app.Stage), utils.DBErr(err)
 }
 
@@ -408,11 +518,12 @@ func (d *DraftDB) MakeDraftPick(ctx context.Context, draft models.Draft, slot in
 		if err != nil {
 			return err
 		}
-		total := draft.Rounds * len(teams)
+		owners := SlotOwners(teams, picks, draft.Rounds)
 		if slot == 0 {
-			slot = nextOpenSlot(pickNumbers(picks), total)
+			slot = nextOpenSlot(owners, pickNumbers(picks))
 		}
-		if slot < 1 || slot > total {
+		owner := ownerOf(owners, slot)
+		if owner == "" {
 			return utils.ErrNotFound
 		}
 		for _, p := range picks {
@@ -428,7 +539,7 @@ func (d *DraftDB) MakeDraftPick(ctx context.Context, draft models.Draft, slot in
 		pick = models.DraftPick{
 			DraftID:       draft.ID,
 			PickNumber:    slot,
-			DraftTeamID:   ownerOf(SlotOwners(teams, picks, draft.Rounds), slot),
+			DraftTeamID:   owner,
 			ApplicationID: applicationID,
 			PreviousStage: previousStage,
 			PickedBy:      pickedBy,
