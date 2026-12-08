@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { ArrowRight, Check, ShieldAlert, Sparkles, X } from 'lucide-react'
@@ -18,6 +19,13 @@ import {
 } from '@/components/ui/dialog'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Breadcrumbs } from '@/components/ui/breadcrumbs'
+import { DeadlinePicker } from '@/components/ui/deadline-picker'
+import {
+  AssignmentBadge,
+  PositionList,
+  StopRowClick,
+} from '../../components/PositionList'
 import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
 import { SearchableSelect } from '@/components/ui/searchable-select'
@@ -49,7 +57,6 @@ import {
   useStaffing,
 } from '@/lib/queries/reviewer-pools'
 import { useReviewerProgressByRoles } from '@/lib/queries/reviewer-progress'
-import { cn } from '@/lib/utils'
 import type { ApplicationStage } from '@/lib/api/types'
 import { stageLabel } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/constants'
 import { ConflictsEditor } from '../../components/PositionTeams'
@@ -106,8 +113,7 @@ export function usePositions() {
       closed: openingIn(workflow, 'applications', roleId)?.state === 'closed',
       hasRubric: reviewQuestions.some(
         (q) =>
-          q.question_type === 'score' &&
-          (q.role_id === null || q.role_id === roleId)
+          q.question_type === 'score' && (!q.role_id || q.role_id === roleId)
       ),
       assigned: new Set(items.map((x) => x.application_id)).size,
       reviewed: items.filter((x) => x.submitted_at).length,
@@ -155,28 +161,115 @@ function Shell({
   )
 }
 
-export function ReviewsClient() {
-  const { scope, cycleId, positions, coverage, isLoading } = usePositions()
+export function ReviewsClient({ roleId }: { roleId?: string }) {
+  const { cycleId, positions, coverage, isLoading } = usePositions()
+  const toCycle = useCycleHref()
+  const position = positions.find((p) => p.roleId === roleId)
   return (
     <Shell
-      title="Assign reviewers"
+      title={
+        roleId ? (position?.name ?? 'Assign reviewers') : 'Assign reviewers'
+      }
       subtitle="Auto-assign or pick by hand, then release each opening."
+      back={
+        roleId && (
+          <Breadcrumbs
+            items={[
+              {
+                label: 'Assign reviewers',
+                href: toCycle('/cycle/assign-reviewers'),
+              },
+              { label: position?.name ?? '' },
+            ]}
+          />
+        )
+      }
       actions={cycleId && <ConflictsButton cycleId={cycleId} />}
     >
       {(id) =>
         positions.length === 0 || isLoading ? (
           <LoadingText />
-        ) : (
+        ) : !roleId ? (
+          <ReviewersOverview
+            cycleId={id}
+            positions={positions}
+            coverage={coverage}
+          />
+        ) : position ? (
           <AssignBoard
             cycleId={id}
             positions={positions}
             coverage={coverage}
-            roleId={scope.roleId}
-            setRoleId={scope.setRoleId}
+            roleId={position.roleId}
           />
+        ) : (
+          <EmptyState title="This position isn't in this cycle" />
         )
       }
     </Shell>
+  )
+}
+
+function ReviewersOverview({
+  cycleId,
+  positions,
+  coverage,
+}: {
+  cycleId: string
+  positions: PositionState[]
+  coverage: number
+}) {
+  const toCycle = useCycleHref()
+  const router = useRouter()
+  const { data: board = [] } = useReviewBoard(cycleId, { history: true })
+  const only = positions.length === 1 ? positions[0].roleId : null
+  useEffect(() => {
+    if (only) router.replace(toCycle(`/cycle/assign-reviewers/${only}`))
+  }, [only, router, toCycle])
+  if (only) return <LoadingText />
+
+  function assignment(id: string) {
+    const rows = board.filter((r) => r.roleId === id && IN_REVIEW.has(r.stage))
+    return (
+      <AssignmentBadge
+        unassigned={
+          rows.length > 0 && rows.every((r) => r.reviewers.length === 0)
+        }
+        short={rows.filter((r) => r.reviewers.length < coverage).length}
+      />
+    )
+  }
+
+  return (
+    <PositionList
+      columns={[
+        { label: 'Applicants' },
+        { label: 'Reviewers' },
+        { label: 'Due date', width: 'minmax(14rem,1.4fr)' },
+        { label: 'Release to reviewers', width: 'minmax(10rem,1.2fr)' },
+      ]}
+      rows={positions.map((p) => {
+        return {
+          id: p.roleId,
+          name: p.name,
+          href: toCycle(`/cycle/assign-reviewers/${p.roleId}`),
+          cells: [
+            p.applicants,
+            assignment(p.roleId),
+            <StopRowClick key="due">
+              <OverviewDeadline cycleId={cycleId} position={p} />
+            </StopRowClick>,
+            <StopRowClick key="release">
+              <ReleaseControls
+                cycleId={cycleId}
+                position={p}
+                withDeadline={false}
+              />
+            </StopRowClick>,
+          ],
+        }
+      })}
+    />
   )
 }
 
@@ -221,13 +314,11 @@ function AssignBoard({
   positions,
   coverage,
   roleId,
-  setRoleId,
 }: {
   cycleId: string
   positions: PositionState[]
   coverage: number
   roleId: string
-  setRoleId: (id: string) => void
 }) {
   const { data: board = [], isLoading: boardLoading } = useReviewBoard(
     cycleId,
@@ -407,43 +498,6 @@ function AssignBoard({
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_17rem]">
         <Card padding="none">
           <div className="flex flex-wrap items-center gap-x-6 border-b border-gray-200 px-5">
-            {positions.length > 1 && (
-              <nav className="flex gap-6 overflow-x-auto">
-                {positions.map((p) => {
-                  const short = shortIn(p.roleId)
-                  return (
-                    <button
-                      key={p.roleId}
-                      type="button"
-                      onClick={() => {
-                        setRoleId(p.roleId)
-                        setPlan(null)
-                        setOnlyShort(false)
-                      }}
-                      className={cn(
-                        '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 py-3 text-sm font-medium transition-colors',
-                        p.roleId === position.roleId
-                          ? 'border-ink text-ink'
-                          : 'text-text-muted hover:text-ink border-transparent'
-                      )}
-                    >
-                      {p.name}
-                      {short > 0 ? (
-                        <span className="text-xs font-normal text-amber-600 tabular-nums">
-                          {short} short
-                        </span>
-                      ) : (
-                        <Check
-                          size={12}
-                          strokeWidth={3}
-                          className="text-emerald-600"
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </nav>
-            )}
             <span className="ml-auto flex shrink-0 items-center gap-2 py-2">
               {!plan && clearable.some((p) => p.roleId === position.roleId) && (
                 <Button
@@ -668,6 +722,36 @@ function AssignBoard({
   )
 }
 
+function OverviewDeadline({
+  cycleId,
+  position,
+}: {
+  cycleId: string
+  position: PositionState
+}) {
+  const { setDeadline: update } = useWorkflowMutations(cycleId)
+  const toast = useToast()
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation()
+  return (
+    <span className="inline-block" onClick={stop} onKeyDown={stop}>
+      <DeadlinePicker
+        value={position.reviewClosesAt?.toISOString()}
+        disabled={update.isPending}
+        onValueChange={(date) =>
+          update
+            .mutateAsync({
+              roleId: position.roleId,
+              step: 'reviews',
+              kind: 'reviewer',
+              dueAt: date.toISOString(),
+            })
+            .catch((err) => toast(apiErrorDetail(err), { variant: 'error' }))
+        }
+      />
+    </span>
+  )
+}
+
 function ReviewDeadline({
   cycleId,
   position,
@@ -719,9 +803,11 @@ export function releaseAction(p: PositionState, now = new Date()) {
 function ReleaseControls({
   cycleId,
   position: p,
+  withDeadline = true,
 }: {
   cycleId: string
   position: PositionState
+  withDeadline?: boolean
 }) {
   const toCycle = useCycleHref()
   const { release: update } = useWorkflowMutations(cycleId)
@@ -757,11 +843,13 @@ function ReleaseControls({
       <span className="flex items-center gap-2 text-sm">
         <span className="size-2 rounded-full bg-emerald-500" />
         <span className="text-ink">Reviews open</span>
-        <ReviewDeadline
-          cycleId={cycleId}
-          position={p}
-          label={`closes ${due ? formatDeadline(due) : ''}`}
-        />
+        {withDeadline && (
+          <ReviewDeadline
+            cycleId={cycleId}
+            position={p}
+            label={`closes ${due ? formatDeadline(due) : ''}`}
+          />
+        )}
       </span>
     )
   if (step === 'closed')
@@ -769,17 +857,21 @@ function ReleaseControls({
       <span className="flex items-center gap-2 text-sm">
         <span className="bg-ink size-2 rounded-full" />
         <span className="text-ink">Reviews closed</span>
-        <ReviewDeadline cycleId={cycleId} position={p} label="Extend" />
+        {withDeadline && (
+          <ReviewDeadline cycleId={cycleId} position={p} label="Extend" />
+        )}
       </span>
     )
   const blocked = p.blocked
   return (
     <span className="flex items-center gap-3">
-      <ReviewDeadline
-        cycleId={cycleId}
-        position={p}
-        label={due ? `Due ${formatDeadline(due)}` : 'Set due date'}
-      />
+      {withDeadline && (
+        <ReviewDeadline
+          cycleId={cycleId}
+          position={p}
+          label={due ? `Due ${formatDeadline(due)}` : 'Set due date'}
+        />
+      )}
       {blocked ? (
         <Tooltip label={blocked}>
           <Button size="sm" disabled>

@@ -3,9 +3,10 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowRight, Check, ChevronRight, Lock, Video } from 'lucide-react'
+import { ArrowRight, Check, Video } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
+import { NextStepBar } from '@/components/ui/next-step-bar'
 import { DueLine } from '@/components/ui/due-line'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadingText } from '@/components/ui/loading-text'
@@ -21,6 +22,7 @@ import {
 } from '@/lib/queries/interview-board'
 import { useCurrentUser } from '@/lib/queries/users'
 import { cn } from '@/lib/utils'
+import { formatDeadline } from '@/lib/deadline'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -37,13 +39,24 @@ import {
 import { queryKeys } from '@/lib/queries/keys'
 import { ApplicationDetail } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ApplicationDetail'
 import { TASK_STATE } from '@/app/(portal)/(staff)/my-work/useMyTasks'
+
+type TaskState = keyof typeof TASK_STATE
 import {
+  EditableDue,
   interviewStatus,
   useInterviewSetup,
 } from '../../assign-interviewers/components/InterviewAssignClient'
-import { Stats } from '@/components/ui/facts'
 import { TruncatedText } from '@/components/ui/truncated-name'
 import { useCycleHref } from '@/hooks/useCycleHref'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { StopRowClick } from '../../components/PositionList'
+import {
+  ListHead,
+  PEOPLE_GRID,
+  Ratio,
+  ViewCell,
+  WorkBadge,
+} from '../../components/ProgressCells'
 
 type View = 'everyone' | 'mine'
 
@@ -63,9 +76,17 @@ function useDue(cycleId: string) {
   }
 }
 
-function Progress({ done, total }: { done: number; total: number }) {
+function Progress({
+  done,
+  total,
+  thin = false,
+}: {
+  done: number
+  total: number
+  thin?: boolean
+}) {
   return (
-    <span className="block h-1.5 w-full bg-gray-100">
+    <span className={cn('block w-full bg-gray-100', thin ? 'h-1' : 'h-1.5')}>
       <span
         className="bg-ink block h-full transition-[width]"
         style={{ width: `${total ? (done / total) * 100 : 0}%` }}
@@ -243,7 +264,13 @@ function Mine({
         .filter((r) => r.roleId === id)
         .map((r) => ({
           row: r,
-          state: r.done ? 'done' : r.started ? 'draft' : 'todo',
+          state: (r.done
+            ? 'done'
+            : r.started
+              ? 'draft'
+              : r.scheduledAt
+                ? 'scheduled'
+                : 'todo') as TaskState,
           label: r.done
             ? 'Submitted'
             : r.started
@@ -264,7 +291,7 @@ function Mine({
           const done = !!r.reviewers.find((x) => x.nuid === me)?.done
           return {
             row: r,
-            state: done ? 'done' : 'todo',
+            state: (done ? 'done' : r.done ? 'todo' : 'waiting') as TaskState,
             label: done
               ? 'Submitted'
               : r.done
@@ -286,30 +313,15 @@ function Mine({
   return (
     <div className="flex flex-col gap-8">
       {both && (
-        <nav className="flex gap-6 border-b border-gray-200">
-          {(
-            [
-              ['iv', 'Interviews'],
-              ['rec', 'Recording reviews'],
-            ] as const
-          ).map(([id, label]) => {
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setKind(id)}
-                className={cn(
-                  '-mb-px border-b-2 py-3 text-sm font-medium transition-colors',
-                  kind === id
-                    ? 'border-ink text-ink'
-                    : 'text-text-muted hover:text-ink border-transparent'
-                )}
-              >
-                {label}
-              </button>
-            )
-          })}
-        </nav>
+        <UnderlineTabs
+          className="border-b border-gray-200"
+          tabs={[
+            { id: 'iv', label: 'Interviews' },
+            { id: 'rec', label: 'Recording reviews' },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
       )}
       {sections
         .filter((s) => !both || s.kind === kind)
@@ -355,20 +367,7 @@ function Mine({
                   <span className="text-ink min-w-0 flex-1 truncate font-semibold">
                     {row.name}
                   </span>
-                  <Badge
-                    className={
-                      TASK_STATE[state as 'done' | 'draft' | 'todo'].className
-                    }
-                  >
-                    {label}
-                  </Badge>
-                  <span className="text-text-subtle group-hover:text-ink flex w-20 items-center justify-end gap-1 text-sm font-medium transition-colors">
-                    {state === 'done' ? 'View' : 'Open'}
-                    <ArrowRight
-                      size={14}
-                      className="transition-transform group-hover:translate-x-1"
-                    />
-                  </span>
+                  <Badge className={TASK_STATE[state].className}>{label}</Badge>
                 </Link>
               ))}
             </div>
@@ -378,13 +377,44 @@ function Mine({
   )
 }
 
-type Tab =
-  | 'interviewers'
-  | 'reviewers'
-  | 'unscheduled'
-  | 'scheduled'
-  | 'interviewed'
-  | 'reviewed'
+const STATUS_GROUPS = [
+  { label: 'Not scheduled', fill: 'bg-gray-200' },
+  { label: 'Scheduled', fill: 'bg-gray-400' },
+  { label: 'Interviewed', fill: 'bg-ink' },
+  { label: 'Reviewed', fill: 'bg-ink' },
+]
+
+function statsOf(rows: InterviewEntry[], withRecording: boolean) {
+  const watched = (r: InterviewEntry) =>
+    r.reviewers.length > 0 && r.reviewers.every((x) => x.done)
+  const rank = (r: InterviewEntry) =>
+    !r.done
+      ? r.scheduledAt || r.started
+        ? 1
+        : 0
+      : withRecording && watched(r)
+        ? 3
+        : 2
+  const fill = (i: number) =>
+    i === 2 && withRecording ? 'bg-gray-600' : STATUS_GROUPS[i].fill
+  const groups = STATUS_GROUPS.slice(0, withRecording ? 4 : 3)
+    .map((g, i) => ({
+      ...g,
+      fill: fill(i),
+      label: i === 2 && withRecording ? 'Waiting on review' : g.label,
+      count: rows.filter((r) => rank(r) === i).length,
+    }))
+    .reverse()
+  return {
+    rank,
+    fill,
+    groups,
+    done: rows.filter((r) => r.done).length,
+    unscheduled: rows.filter((r) => rank(r) === 0).length,
+    reviews: rows.flatMap((r) => r.reviewers),
+    noReviewer: rows.filter((r) => r.reviewers.length === 0).length,
+  }
+}
 
 function Everyone({
   cycleId,
@@ -397,307 +427,57 @@ function Everyone({
   roleIds: string[]
   roleLabel: (id: string) => string
 }) {
-  const toCycle = useCycleHref()
   const { withRecording } = useInterviewSetup(cycleId)
-  const due = useDue(cycleId)
   const { data: workflow } = useWorkflow(cycleId)
-  const [picked, setPicked] = useState('')
-  const [tab, setTab] = useState<Tab>('interviewers')
-  const [expanded, setExpanded] = useState<string | null>(null)
+  const toCycle = useCycleHref()
   const [open, setOpen] = useState<string | null>(null)
-
+  const [picked, setPicked] = useState('')
+  const [view, setView] = useState<ProgressView>('applicants')
   const withRows = roleIds.filter((id) => rows.some((r) => r.roleId === id))
-  const roleId = withRows.includes(picked) ? picked : withRows[0]
-  const inOpening = rows.filter((r) => r.roleId === roleId)
-  const done = inOpening.filter((r) => r.done)
-  const watched = (r: InterviewEntry) =>
-    r.reviewers.length > 0 && r.reviewers.every((x) => x.done)
-  const buckets: Record<
-    Exclude<Tab, 'interviewers' | 'reviewers'>,
-    InterviewEntry[]
-  > = {
-    unscheduled: inOpening.filter(
-      (r) => !r.done && !r.scheduledAt && !r.started
-    ),
-    scheduled: inOpening.filter(
-      (r) => !r.done && (!!r.scheduledAt || r.started)
-    ),
-    interviewed: inOpening.filter(
-      (r) => r.done && !(withRecording && watched(r))
-    ),
-    reviewed: inOpening.filter((r) => r.done && watched(r)),
-  }
-  const empty: Record<keyof typeof buckets, string> = {
-    unscheduled: 'Everyone has a time.',
-    scheduled: 'No upcoming interviews.',
-    interviewed: withRecording
-      ? 'No interviews waiting on a review.'
-      : 'No interviews done yet.',
-    reviewed: 'No recordings reviewed yet.',
-  }
-  const recAll = inOpening.flatMap((r) => r.reviewers)
-  const recDone = recAll.filter((x) => x.done).length
-
-  const tallyOf = (kind: 'iv' | 'rec') => {
-    const map = new Map<
-      string,
-      { name: string; items: { r: InterviewEntry; ok: boolean }[] }
-    >()
-    for (const r of inOpening)
-      for (const x of kind === 'iv' ? r.interviewers : r.reviewers) {
-        const p = map.get(x.nuid) ?? { name: x.name, items: [] }
-        p.items.push({ r, ok: kind === 'iv' ? r.done : x.done })
-        map.set(x.nuid, p)
-      }
-    return [...map.entries()]
-      .map(([nuid, p]) => ({
-        nuid,
-        name: p.name,
-        items: p.items,
-        finished: p.items.filter((i) => i.ok).length,
-        total: p.items.length,
-      }))
-      .sort(
-        (a, b) =>
-          a.finished / a.total - b.finished / b.total ||
-          a.name.localeCompare(b.name)
-      )
-  }
-  const interviewers = tallyOf('iv')
-  const reviewers = tallyOf('rec')
-  const list = tab === 'reviewers' ? reviewers : interviewers
+  const live = withRows.filter((id) => released(workflow, 'interviews', id))
+  const selected = withRows.includes(picked) ? picked : (live[0] ?? withRows[0])
   const opened = rows.find((r) => r.applicationId === open)
-  const ivDue = roleId ? due(roleId, 'interview_closes_at') : null
-  const recDue = roleId ? due(roleId, 'interview_review_closes_at') : null
-
-  if (!roleId) return null
-
-  const tabs = withRows.length > 1 && (
-    <nav className="flex gap-6 overflow-x-auto border-b border-gray-200 px-5">
-      {withRows.map((id) => (
-        <button
-          key={id}
-          type="button"
-          onClick={() => {
-            setPicked(id)
-            setExpanded(null)
-          }}
-          className={cn(
-            '-mb-px shrink-0 border-b-2 py-3 text-sm font-medium transition-colors',
-            id === roleId
-              ? 'border-ink text-ink'
-              : 'text-text-muted hover:text-ink border-transparent'
-          )}
-        >
-          {roleLabel(id)}
-        </button>
-      ))}
-    </nav>
-  )
-
-  if (!released(workflow, 'interviews', roleId)) {
-    return (
-      <Card padding="none">
-        {tabs}
-        <EmptyState
-          className="py-12"
-          title={`Interviews for ${roleLabel(roleId)} aren't out yet`}
-          description="Release them and interviewers' progress shows up here."
-          action={
-            <Button variant="outline" asChild>
-              <Link href={toCycle('/cycle/assign-interviewers')}>
-                Assign interviewers
-              </Link>
-            </Button>
-          }
-        />
-      </Card>
-    )
-  }
 
   return (
     <>
-      <Card padding="none">
-        {tabs}
+      {withRows.length > 1 && (
+        <UnderlineTabs
+          className="border-b border-gray-200"
+          tabs={withRows.map((id) => ({ id, label: roleLabel(id) }))}
+          value={selected}
+          onChange={setPicked}
+        />
+      )}
 
-        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4">
-          <div className="flex flex-col gap-1">
-            {ivDue ? (
-              <DueLine date={ivDue} label="Interviews due" />
-            ) : (
-              <span className="text-text-subtle text-sm">
-                No interview due date
-              </span>
-            )}
-            {withRecording && recDue && (
-              <DueLine
-                date={recDue}
-                label="Recording reviews due"
-                icon={Video}
-              />
-            )}
-          </div>
-          <div className="flex gap-6">
-            <Tally
-              label="Interviews"
-              done={done.length}
-              total={inOpening.length}
-            />
-            {withRecording && (
-              <Tally label="Reviews" done={recDone} total={recAll.length} />
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1 border-y border-gray-100 px-4 py-2">
-          {(
-            [
-              ['interviewers', 'Interviewers', interviewers.length],
-              ...(withRecording
-                ? ([['reviewers', 'Reviewers', reviewers.length]] as const)
-                : []),
-              ['unscheduled', 'Not scheduled', buckets.unscheduled.length],
-              ['scheduled', 'Scheduled', buckets.scheduled.length],
-              ['interviewed', 'Interviewed', buckets.interviewed.length],
-              ...(withRecording
-                ? ([['reviewed', 'Reviewed', buckets.reviewed.length]] as const)
-                : []),
-            ] as const
-          ).map(([id, label, n]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={cn(
-                'px-3 py-1 text-sm transition-colors',
-                tab === id
-                  ? 'bg-ink text-white'
-                  : 'text-text-muted hover:text-ink hover:bg-gray-50'
-              )}
-            >
-              {label}
-              <span className="ml-1.5 tabular-nums opacity-70">{n}</span>
-            </button>
-          ))}
-        </div>
-
-        {tab === 'interviewers' || tab === 'reviewers' ? (
-          list.length === 0 ? (
-            <p className="text-text-subtle px-5 py-6 text-center text-sm">
-              No one assigned yet.
-            </p>
-          ) : (
-            <div className="max-h-[60vh] overflow-y-auto">
-              {list.map((p) => {
-                const isOpen = expanded === p.nuid
-                return (
-                  <div
-                    key={p.nuid}
-                    className="border-b border-gray-100 last:border-b-0"
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setExpanded(isOpen ? null : p.nuid)}
-                      className="flex w-full items-center gap-6 px-5 py-3 text-left transition-colors hover:bg-gray-50"
-                    >
-                      <span className="text-ink flex w-48 shrink-0 items-center gap-1.5 truncate text-sm font-medium">
-                        <ChevronRight
-                          size={14}
-                          className={cn(
-                            'text-text-subtle shrink-0 transition-transform',
-                            isOpen && 'rotate-90'
-                          )}
-                        />
-                        {p.name}
-                      </span>
-                      <span className="flex-1">
-                        <Progress done={p.finished} total={p.total} />
-                      </span>
-                      <span className="text-text-muted w-28 shrink-0 text-right text-xs tabular-nums">
-                        {p.finished}/{p.total}{' '}
-                        {tab === 'reviewers' ? 'reviewed' : 'interviewed'}
-                      </span>
-                    </button>
-                    {isOpen && (
-                      <ul className="bg-gray-50 pb-2">
-                        {[...p.items]
-                          .sort((a, b) => Number(a.ok) - Number(b.ok))
-                          .map(({ r, ok }) => (
-                            <li key={r.applicationId}>
-                              <button
-                                type="button"
-                                onClick={() => setOpen(r.applicationId)}
-                                className="flex w-full items-center justify-between gap-4 py-1.5 pr-5 pl-12 text-left text-sm hover:bg-gray-100"
-                              >
-                                <span className="text-ink truncate">
-                                  {r.name}
-                                </span>
-                                <span
-                                  className={cn(
-                                    'flex shrink-0 items-center gap-1 text-xs',
-                                    ok ? 'text-emerald-600' : 'text-text-subtle'
-                                  )}
-                                >
-                                  {ok && <Check size={12} strokeWidth={3} />}
-                                  {tab === 'reviewers'
-                                    ? ok
-                                      ? 'Reviewed'
-                                      : r.done
-                                        ? 'Not reviewed'
-                                        : 'Waiting on the interview'
-                                    : interviewStatus(r)}
-                                </span>
-                              </button>
-                            </li>
-                          ))}
-                      </ul>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )
-        ) : buckets[tab].length === 0 ? (
-          <p className="text-text-subtle px-5 py-6 text-center text-sm">
-            {empty[tab]}
-          </p>
-        ) : (
-          <div className="max-h-[60vh] overflow-y-auto">
-            {buckets[tab].map((r) => (
-              <button
-                key={r.applicationId}
-                type="button"
-                onClick={() => setOpen(r.applicationId)}
-                className="flex w-full items-center gap-4 border-b border-gray-100 px-5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-gray-50"
-              >
-                <span className="text-ink w-48 shrink-0 truncate text-sm font-medium">
-                  {r.name}
-                </span>
-                {r.interviewers.length ? (
-                  <TruncatedText
-                    text={r.interviewers.map((x) => x.name).join(', ')}
-                    className="text-text-muted text-sm"
-                    wrapperClassName="min-w-0 flex-1"
-                  />
-                ) : (
-                  <span className="text-text-muted min-w-0 flex-1 truncate text-sm">
-                    No interviewers yet
-                  </span>
-                )}
-                <span
-                  className={cn(
-                    'shrink-0 text-xs',
-                    r.done ? 'text-emerald-600' : 'text-text-subtle'
-                  )}
-                >
-                  {interviewStatus(r)}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </Card>
+      {selected && !live.includes(selected) ? (
+        <Card padding="none">
+          <EmptyState
+            className="py-12"
+            title={`Interviews for ${roleLabel(selected)} aren't out yet`}
+            description="Release them and interviewers' progress shows up here."
+            action={
+              <Button variant="outline" asChild>
+                <Link href={toCycle(`/cycle/assign-interviewers/${selected}`)}>
+                  Assign interviewers
+                </Link>
+              </Button>
+            }
+          />
+        </Card>
+      ) : (
+        selected && (
+          <RoleDetail
+            key={selected}
+            cycleId={cycleId}
+            roleId={selected}
+            rows={rows.filter((r) => r.roleId === selected)}
+            withRecording={withRecording}
+            onOpen={setOpen}
+            view={view}
+            onView={setView}
+          />
+        )
+      )}
 
       <MoveOn cycleId={cycleId} rows={rows} withRecording={withRecording} />
 
@@ -718,6 +498,313 @@ function Everyone({
         />
       )}
     </>
+  )
+}
+
+type ProgressView = 'applicants' | 'interviewers' | 'reviewers'
+
+function RoleDetail({
+  cycleId,
+  roleId,
+  rows,
+  withRecording,
+  onOpen,
+  view: picked,
+  onView,
+}: {
+  cycleId: string
+  roleId: string
+  rows: InterviewEntry[]
+  withRecording: boolean
+  onOpen: (applicationId: string) => void
+  view: ProgressView
+  onView: (view: ProgressView) => void
+}) {
+  const view = picked === 'reviewers' && !withRecording ? 'applicants' : picked
+  const s = statsOf(rows, withRecording)
+  const { rank } = s
+  const reviewed = s.reviews.filter((x) => x.done).length
+  const applicants = [...rows].sort(
+    (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)
+  )
+
+  const tallyOf = (kind: 'iv' | 'rec') => {
+    const map = new Map<string, PersonLoad>()
+    for (const r of rows)
+      for (const x of kind === 'iv' ? r.interviewers : r.reviewers) {
+        const p = map.get(x.nuid) ?? {
+          nuid: x.nuid,
+          name: x.name,
+          done: 0,
+          booked: 0,
+          total: 0,
+        }
+        p.total++
+        if (kind === 'iv' ? r.done : x.done) p.done++
+        else if (kind === 'iv' && (r.scheduledAt || r.started)) p.booked++
+        map.set(x.nuid, p)
+      }
+    return [...map.values()].sort(
+      (a, b) =>
+        a.done / a.total - b.done / b.total || a.name.localeCompare(b.name)
+    )
+  }
+
+  const interviewers = tallyOf('iv')
+  const reviewers = tallyOf('rec')
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div
+        role="tablist"
+        className={cn(
+          'grid border border-gray-200 bg-white',
+          withRecording ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+        )}
+      >
+        <ViewCell
+          active={view === 'applicants'}
+          onSelect={() => onView('applicants')}
+          title="Applicants"
+          value={<span className="font-semibold">{rows.length}</span>}
+          foot={
+            s.unscheduled > 0 ? (
+              <span className="text-ink font-semibold">
+                {s.unscheduled} not scheduled
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <Check size={12} strokeWidth={3} />
+                All scheduled
+              </span>
+            )
+          }
+        />
+        <ViewCell
+          active={view === 'interviewers'}
+          onSelect={() => onView('interviewers')}
+          title="Interviewers"
+          value={
+            <Ratio done={s.done} total={rows.length} unit="interviews done" />
+          }
+          bar={s.groups}
+          foot={
+            <StopRowClick>
+              <EditableDue
+                cycleId={cycleId}
+                roleId={roleId}
+                field="interview_closes_at"
+                label="Due"
+                short
+              />
+            </StopRowClick>
+          }
+        />
+        {withRecording && (
+          <ViewCell
+            active={view === 'reviewers'}
+            onSelect={() => onView('reviewers')}
+            title="Recording reviewers"
+            value={
+              <Ratio
+                done={reviewed}
+                total={s.reviews.length}
+                unit="reviews in"
+              />
+            }
+            bar={[
+              { label: 'Reviewed', fill: 'bg-ink', count: reviewed },
+              {
+                label: 'Not reviewed',
+                fill: 'bg-gray-200',
+                count: s.reviews.length - reviewed,
+              },
+            ]}
+            foot={
+              <>
+                <StopRowClick>
+                  <EditableDue
+                    cycleId={cycleId}
+                    roleId={roleId}
+                    field="interview_review_closes_at"
+                    label="Due"
+                    short
+                  />
+                </StopRowClick>
+                {s.noReviewer > 0 && (
+                  <span className="text-ink font-semibold">
+                    {s.noReviewer} without a reviewer
+                  </span>
+                )}
+              </>
+            }
+          />
+        )}
+      </div>
+
+      {view === 'applicants' ? (
+        <Card padding="none">
+          <ListHead>
+            <span className="w-44">Applicant</span>
+            <span className="flex-1">Interviewer</span>
+            <span>Status</span>
+          </ListHead>
+          <div className="max-h-[45vh] overflow-y-auto">
+            {applicants.map((r) => (
+              <button
+                key={r.applicationId}
+                type="button"
+                onClick={() => onOpen(r.applicationId)}
+                className="flex w-full items-center gap-4 border-b border-gray-100 px-5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-gray-50"
+              >
+                <span className="text-ink w-44 shrink-0 truncate text-sm font-medium">
+                  {r.name}
+                </span>
+                {r.interviewers.length ? (
+                  <TruncatedText
+                    text={r.interviewers.map((x) => x.name).join(', ')}
+                    className="text-text-muted text-sm"
+                    wrapperClassName="min-w-0 flex-1"
+                  />
+                ) : (
+                  <span className="text-text-muted min-w-0 flex-1 truncate text-sm">
+                    No interviewers yet
+                  </span>
+                )}
+                <InterviewBadge r={r} withRecording={withRecording} />
+              </button>
+            ))}
+          </div>
+        </Card>
+      ) : (
+        <Card padding="none">
+          <ListHead className={PEOPLE_GRID}>
+            <span>{view === 'interviewers' ? 'Interviewer' : 'Reviewer'}</span>
+            <span>Progress</span>
+            <span className="text-right">Done</span>
+            <span>Status</span>
+          </ListHead>
+          <LoadBars
+            people={view === 'interviewers' ? interviewers : reviewers}
+            booked={view === 'interviewers'}
+          />
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function InterviewBadge({
+  r,
+  withRecording,
+}: {
+  r: InterviewEntry
+  withRecording: boolean
+}) {
+  if (r.done && withRecording) {
+    if (r.reviewers.length === 0)
+      return <Badge className="bg-red-50 text-red-700">Needs reviewer</Badge>
+    const left = r.reviewers.filter((x) => !x.done).length
+    return left === 0 ? (
+      <Badge className="bg-green-50 text-green-700">Reviewed</Badge>
+    ) : (
+      <Badge className="bg-violet-50 text-violet-700">
+        Waiting on review
+        {r.reviewers.length > 1 &&
+          ` ${r.reviewers.length - left}/${r.reviewers.length}`}
+      </Badge>
+    )
+  }
+  if (r.done)
+    return <Badge className="bg-green-50 text-green-700">Interviewed</Badge>
+  if (r.started)
+    return <Badge className="bg-amber-50 text-amber-700">In progress</Badge>
+  if (r.scheduledAt)
+    return (
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="text-text-muted text-xs">
+          {formatDeadline(new Date(r.scheduledAt))}
+        </span>
+        <Badge className="bg-blue-50 text-blue-700">Scheduled</Badge>
+      </span>
+    )
+  return <Badge className="text-text-muted">Not scheduled</Badge>
+}
+
+type PersonLoad = {
+  nuid: string
+  name: string
+  done: number
+  booked: number
+  total: number
+}
+
+function LoadBars({
+  people,
+  booked = false,
+}: {
+  people: PersonLoad[]
+  booked?: boolean
+}) {
+  const max = Math.max(1, ...people.map((p) => p.total))
+  return (
+    <div className="flex flex-col gap-3">
+      {people.length === 0 ? (
+        <span className="text-text-subtle px-5 py-4 text-sm">
+          No one assigned yet.
+        </span>
+      ) : (
+        <ul className="flex flex-col gap-2 px-5 py-4">
+          {people.map((p) => {
+            const left = p.total - p.done - p.booked
+            return (
+              <li key={p.nuid} className={cn(PEOPLE_GRID, 'text-sm')}>
+                <span className="text-ink truncate">{p.name}</span>
+                <span
+                  className="flex h-2 gap-0.5"
+                  style={{ width: `${(p.total / max) * 100}%` }}
+                  title={`${p.done} done${booked ? `, ${p.booked} scheduled` : ''}, ${left} not ${booked ? 'scheduled' : 'done'}`}
+                >
+                  {p.done > 0 && (
+                    <span
+                      className="bg-ink h-full"
+                      style={{ flexGrow: p.done }}
+                    />
+                  )}
+                  {p.booked > 0 && (
+                    <span
+                      className="h-full bg-gray-400"
+                      style={{ flexGrow: p.booked }}
+                    />
+                  )}
+                  {left > 0 && (
+                    <span
+                      className="h-full bg-gray-200"
+                      style={{ flexGrow: left }}
+                    />
+                  )}
+                </span>
+                <span className="text-ink text-right text-sm tabular-nums">
+                  {p.done}
+                  <span className="text-text-subtle"> / {p.total}</span>
+                </span>
+                <span className="flex">
+                  <WorkBadge
+                    state={
+                      p.done === p.total
+                        ? 'done'
+                        : p.done > 0 || p.booked > 0
+                          ? 'in_progress'
+                          : 'not_started'
+                    }
+                  />
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -775,47 +862,26 @@ function MoveOn({
 
   if (rows.length === 0 || stepsLoading) return null
 
-  if (!ready)
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="text-text-muted flex items-center gap-2 text-sm">
-          <Lock size={14} className="shrink-0" />
-          {next ? 'Decisions' : 'Finishing interviews'} unlocks once every
-          interview{withRecording ? ' and recording review' : ''} is in.
-        </p>
-        <Stats
-          className="text-ink"
-          items={[
-            { label: 'Interviewed', value: `${interviewed}/${rows.length}` },
-            withRecording && {
-              label: 'Recordings reviewed',
-              value: `${reviewed}/${reviews.length}`,
-            },
-            withRecording &&
-              needsReviewer > 0 && {
-                label: 'Without a reviewer',
-                value: needsReviewer,
-              },
-          ]}
-        />
-      </div>
-    )
+  if (!ready) return null
 
   return (
-    <Card className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-ink flex items-center gap-2 text-sm">
+    <>
+      <NextStepBar
+        action={
+          <Button size="lg" onClick={() => setConfirm(true)}>
+            {next ? (
+              <>
+                Move {rows.length} to decisions <ArrowRight />
+              </>
+            ) : (
+              'Finish interviews'
+            )}
+          </Button>
+        }
+      >
         <Check size={14} className="text-emerald-600" />
         Every interview{withRecording ? ' and recording review' : ''} is in.
-      </span>
-      <Button variant="brutal-ink" onClick={() => setConfirm(true)}>
-        {next ? (
-          <>
-            Move {rows.length} to Decisions <ArrowRight />
-          </>
-        ) : (
-          'Finish interviews'
-        )}
-      </Button>
+      </NextStepBar>
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
@@ -831,6 +897,6 @@ function MoveOn({
         pending={advance.isPending}
         onConfirm={go}
       />
-    </Card>
+    </>
   )
 }

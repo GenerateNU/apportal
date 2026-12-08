@@ -1,24 +1,22 @@
 'use client'
 
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Check, ChevronLeft, ChevronRight, EyeOff } from 'lucide-react'
+import { ArrowRight, Check, ChevronLeft, EyeOff } from 'lucide-react'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadingText } from '@/components/ui/loading-text'
-import { PageHeader } from '@/components/ui/page-header'
 import { PAGE_SHELL } from '@/components/ui/page-shell'
 import { PanelHeading } from '@/components/ui/panel-heading'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
 import { useCycleHref } from '@/hooks/useCycleHref'
 import { useCycleScope } from '@/hooks/useCycleScope'
@@ -47,51 +45,22 @@ import { ChiefVoteSummary, useCycleChiefNuids } from '../components/ChiefVotes'
 
 const ADVANCE_DELAY_MS = 450
 
-export function VoteQueueClient() {
+export function VoteQueueClient({ roleId }: { roleId: string }) {
   const scope = useCycleScope()
   const toCycle = useCycleHref()
-  const { roleIds, roleLabel } = scope.roles
-  const shortlistHref = toCycle(
-    `/cycle/shortlist${scope.roleId ? `?role=${scope.roleId}` : ''}`
-  )
+  const name = scope.roles.roleLabel(roleId)
+  const shortlistHref = toCycle(`/cycle/shortlist/${roleId}`)
 
   return (
     <div className={PAGE_SHELL}>
-      <PageHeader
-        back={
-          <Breadcrumbs
-            items={[
-              { label: 'Shortlist', href: shortlistHref },
-              { label: 'Chief votes' },
-            ]}
-          />
-        }
-        title="Chief votes"
-        subtitle="Go through each applicant and vote. Other chiefs' votes show once you've voted."
-        actions={
-          roleIds.length > 1 && (
-            <Select value={scope.roleId} onValueChange={scope.setRoleId}>
-              <SelectTrigger className="w-56" aria-label="Opening">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {roleIds.map((id) => (
-                  <SelectItem key={id} value={id}>
-                    {roleLabel(id)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )
-        }
-      />
-      {!scope.cycleId || !scope.roleId ? (
+      {!scope.cycleId ? (
         <LoadingText />
       ) : (
         <Queue
-          key={`${scope.cycleId}:${scope.roleId}`}
+          key={`${scope.cycleId}:${roleId}`}
           cycleId={scope.cycleId}
-          roleId={scope.roleId}
+          roleId={roleId}
+          name={name}
           shortlistHref={shortlistHref}
         />
       )}
@@ -102,12 +71,15 @@ export function VoteQueueClient() {
 function Queue({
   cycleId,
   roleId,
+  name,
   shortlistHref,
 }: {
   cycleId: string
   roleId: string
+  name: string
   shortlistHref: string
 }) {
+  const toCycle = useCycleHref()
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
@@ -120,7 +92,6 @@ function Queue({
   })
   const chiefNuids = useCycleChiefNuids(cycleId)
   const cast = useCastChiefVote()
-  const [onlyUnvoted, setOnlyUnvoted] = useState(true)
   const [justVoted, setJustVoted] = useState<ChiefVote | null>(null)
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -175,7 +146,7 @@ function Queue({
           advanceTimer.current = setTimeout(() => {
             setJustVoted(null)
             const rest = ids.filter((id) => id !== votingOn && !myVote(id))
-            if (onlyUnvoted && rest.length > 0) {
+            if (rest.length > 0) {
               const after = ids
                 .slice(ids.indexOf(votingOn) + 1)
                 .concat(ids.slice(0, ids.indexOf(votingOn)))
@@ -222,13 +193,31 @@ function Queue({
     }
   }, [])
 
+  const header = (actions?: ReactNode) => (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Breadcrumbs
+        items={[
+          { label: 'Shortlist', href: toCycle('/cycle/shortlist') },
+          { label: name, href: shortlistHref },
+          { label: 'Chief votes' },
+        ]}
+      />
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      )}
+    </div>
+  )
+
   if (isLoading) return <LoadingText />
   if (ids.length === 0) {
     return (
-      <EmptyState
-        title="No one is waiting on a chief decision"
-        description="Applicants show up here while they're in review."
-      />
+      <>
+        {header()}
+        <EmptyState
+          title="No one is waiting on a chief decision"
+          description="Applicants show up here while they're in review."
+        />
+      </>
     )
   }
 
@@ -244,30 +233,33 @@ function Queue({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-gray-200 pb-4">
-        <div className="flex min-w-60 flex-1 items-center gap-3">
-          <span className="text-ink text-sm font-medium tabular-nums">
-            {votedCount} of {ids.length} voted
+      {header(
+        <>
+          <span className="font-display text-text-subtle mr-3 text-[11px] tracking-wider uppercase">
+            Vote {index + 1} of {ids.length}
           </span>
-          <span className="h-1.5 max-w-80 flex-1 overflow-hidden bg-gray-100">
-            <span
-              className="bg-ink block h-full transition-[width]"
-              style={{ width: `${(votedCount / ids.length) * 100}%` }}
-            />
-          </span>
-        </div>
-        <label className="text-text-muted flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={onlyUnvoted}
-            onCheckedChange={(v) => setOnlyUnvoted(v === true)}
-          />
-          Skip ones I&apos;ve voted on
-        </label>
-        <span className="text-text-subtle text-xs">
-          Keys: 1–5 vote · J next · K back
-        </span>
-      </div>
-
+          {ids.length > 1 && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => step(-1, false)}
+              >
+                <ChevronLeft data-icon="inline-start" size={14} />
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => step(1, false)}
+              >
+                Next
+                <ArrowRight data-icon="inline-end" size={14} />
+              </Button>
+            </>
+          )}
+        </>
+      )}
       {allDone && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <span>
@@ -296,30 +288,6 @@ function Queue({
         </section>
 
         <aside className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:border-l xl:border-gray-200 xl:pl-6">
-          <div className="flex items-center justify-between gap-2">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="Previous applicant"
-              title="Previous (K)"
-              onClick={() => step(-1, false)}
-            >
-              <ChevronLeft />
-            </Button>
-            <span className="text-text-muted text-sm tabular-nums">
-              {index + 1} of {ids.length}
-            </span>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="Next applicant"
-              title="Next (J)"
-              onClick={() => step(1, false)}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-
           {entry && (
             <dl className="grid grid-cols-3 border border-gray-200 text-center">
               <Stat label="Rank" value={entry.rank ?? '—'} />

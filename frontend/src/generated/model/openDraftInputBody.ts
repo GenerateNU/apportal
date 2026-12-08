@@ -11,8 +11,10 @@ A write the workflow flags as an override or destructive answers 409 with an err
 export interface OpenDraftInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** Applicant role ID */
-  role_id: string;
+  /** Open one board that drafts every position in the cycle together */
+  all_roles?: boolean;
+  /** Applicant role ID; omit when all_roles is set */
+  role_id?: string;
   /**
    * How many times around the board; defaults to 1
    * @minimum 0

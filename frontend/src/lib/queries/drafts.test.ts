@@ -26,6 +26,7 @@ function pick(pickNumber: number, applicationId: string, teamId: string) {
     application_id: applicationId,
     full_name: applicationId,
     email: `${applicationId}@northeastern.edu`,
+    role_id: 'role-1',
     picked_at: '2026-01-01T00:00:00Z',
     picked_by: 'u1',
     previous_stage: 'selection',
@@ -90,6 +91,16 @@ describe('withOnTheClock', () => {
     const next = withOnTheClock(board(picks))
     expect(next.on_the_clock).toBe(0)
     expect(next.on_the_clock_team_id).toBeUndefined()
+  })
+
+  it('skips a slot dropped by a team at its limit', () => {
+    const picks = [pick(1, 'a', 't1'), pick(2, 'b', 't2'), pick(3, 'c', 't3')]
+    const slots = snakeSlots(board([]).teams, 2).filter(
+      (s) => s.pick_number !== 4
+    )
+    const next = withOnTheClock(board(picks, { slots }))
+    expect(next.on_the_clock).toBe(5)
+    expect(next.on_the_clock_team_id).toBe('t2')
   })
 
   it('clocks off a board that is not active', () => {

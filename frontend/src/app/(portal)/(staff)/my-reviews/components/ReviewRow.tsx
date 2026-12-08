@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight, CheckCircle2, Clock } from 'lucide-react'
+import { CheckCircle2, Clock } from 'lucide-react'
 import { Tooltip } from '@/components/Tooltip'
 import { Badge } from '@/components/ui/badge'
 import { TABLE_ROW } from '@/components/ui/table-styles'
@@ -90,16 +90,6 @@ export function ReviewRow({
             {stateLabel}
           </Badge>
         </Tooltip>
-      </span>
-
-      {/* Same hover affordance as the applicant's apply card. */}
-      <span className="text-text-faint group-hover:text-ink flex items-center transition-colors">
-        {href && (
-          <ArrowRight
-            size={16}
-            className="transition-transform group-hover:translate-x-1"
-          />
-        )}
       </span>
     </>
   )

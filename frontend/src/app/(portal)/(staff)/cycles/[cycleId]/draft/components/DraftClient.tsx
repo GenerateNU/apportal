@@ -4,7 +4,6 @@ import { useIsChief } from '@/lib/queries/cycle-staff'
 import { useState } from 'react'
 import {
   CheckCircle2,
-  Circle,
   Eye,
   ListOrdered,
   ListRestart,
@@ -25,6 +24,7 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { NextStepBar } from '@/components/ui/next-step-bar'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ArrowRight } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -50,19 +50,14 @@ import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
 import { PersonCell } from '@/components/ui/person-cell'
 import { SectionLabel } from '@/components/ui/section-label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { SegmentedTabs } from '@/components/ui/segmented-tabs'
 import { APIError } from '@/lib/api/client'
 import { useApplications } from '@/lib/queries/applications'
 import { useCycleScope } from '@/hooks/useCycleScope'
 import {
   useDeleteDraft,
   useDraftBoard,
+  useDraftBoards,
   useDraftedApplications,
   useMakeDraftPick,
   useOpenDraft,
@@ -70,6 +65,8 @@ import {
   useReplaceDraftPick,
   useFinishDraft,
   useResetDraft,
+  useSetDraftMaxPicks,
+  useSetDraftTeamMaxPicks,
   useSetDraftTeams,
   useUpdateDraft,
 } from '@/lib/queries/drafts'
@@ -80,12 +77,14 @@ import {
 import { useCycleRolePicker } from '@/hooks/useRoleSelection'
 import { DRAFT_STATUS_BADGE, DRAFT_STATUS_LABEL } from './constants'
 import { DraftBoardGrid } from './DraftBoardGrid'
+import { DraftModeChoice, type DraftMode } from './DraftModeChoice'
 import { DraftSetup } from './DraftSetup'
 import { OnTheClockPanel } from './OnTheClockPanel'
 import { ReorderTeamsDialog } from './ReorderTeamsDialog'
 import { useCycleHref } from '@/hooks/useCycleHref'
 import { useDraftRealtime } from '@/lib/realtime/useDraftRealtime'
 import { LiveIndicator } from '@/components/LiveIndicator'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 
 export function DraftClient() {
   const toCycle = useCycleHref()
@@ -102,6 +101,22 @@ export function DraftClient() {
     isError,
   } = useDraftBoard(cycleId, role, { poll: true })
   const realtime = useDraftRealtime(cycleId)
+  const allPositions = !!board && !board.role_id
+  const { data: openBoards } = useDraftBoards(cycleId, roleIds)
+  const cycleBoards = [
+    ...new Map(Object.values(openBoards ?? {}).map((b) => [b.id, b])).values(),
+  ]
+  const multiPosition = roleIds.length > 1
+  const mode: DraftMode | null =
+    cycleBoards.length === 0
+      ? null
+      : cycleBoards.some((b) => !b.role_id)
+        ? 'together'
+        : 'separate'
+  const choosing =
+    isChief && multiPosition && !!openBoards && cycleBoards.length === 0
+  const picking = cycleBoards.some((b) => b.picks.length > 0)
+  const boardLabel = allPositions ? 'All positions' : roleLabel(role)
   const { data: groups = [] } = usePreferenceLists(cycleId)
   const { data: takenByApplicationId = {} } = useDraftedApplications(cycleId, {
     poll: true,
@@ -109,9 +124,11 @@ export function DraftClient() {
   // Only the operator picks, and the pool exists solely to pick from — so a
   // roomful of leads watching a polling board doesn't each fetch it.
   const { data: pool = [], isLoading: poolLoading } = useApplications(
-    cycleId ? { cycle_id: cycleId, role_id: role } : undefined,
+    cycleId
+      ? { cycle_id: cycleId, ...(!allPositions && { role_id: role }) }
+      : undefined,
     undefined,
-    { enabled: !!cycleId && !!role && isChief }
+    { enabled: !!cycleId && !!role && !!board && isChief }
   )
 
   // The on-the-clock team's own ranking, so the operator can pick straight
@@ -126,6 +143,10 @@ export function DraftClient() {
   const openDraft = useOpenDraft()
   const updateDraft = useUpdateDraft()
   const setTeams = useSetDraftTeams()
+  const setLimit = useSetDraftTeamMaxPicks()
+  const setAllLimits = useSetDraftMaxPicks()
+  const [opening, setOpening] = useState<DraftMode | null>(null)
+  const [switchTo, setSwitchTo] = useState<DraftMode | null>(null)
   const makePick = useMakeDraftPick()
   const removePick = useRemoveDraftPick()
   const replacePick = useReplaceDraftPick()
@@ -146,7 +167,6 @@ export function DraftClient() {
   // Setup-screen state. Seeded from the board once, then owned here so
   // reordering doesn't fight the 8s poll.
   const [order, setOrder] = useState<string[] | null>(null)
-  const [rounds, setRounds] = useState<number | null>(null)
   const [removingPick, setRemovingPick] = useState<number | null>(null)
   const [pickError, setPickError] = useState('')
 
@@ -175,7 +195,30 @@ export function DraftClient() {
   }
   const effectiveOrder =
     order ?? board?.teams.map((t) => t.preference_list_id) ?? []
-  const effectiveRounds = rounds ?? board?.rounds ?? 1
+  const limits = board?.teams.map((t) => t.max_picks) ?? []
+  const sharedLimit =
+    limits.length > 0 && limits.every((l) => l != null && l === limits[0])
+      ? limits[0]!
+      : null
+  const hasLimits = limits.length > 0 && limits.every((l) => l != null)
+
+  async function startDraft() {
+    if (!board) return
+    try {
+      await setTeams.mutateAsync({
+        ...draftScope,
+        preferenceListIds: effectiveOrder,
+      })
+      if (!hasLimits) {
+        await setAllLimits.mutateAsync({
+          ...draftScope,
+          maxPicks: board.rounds,
+        })
+      }
+      await updateDraft.mutateAsync({ ...draftScope, status: 'active' })
+      setOrder(null)
+    } catch {}
+  }
 
   function reorderSeats(from: number, to: number) {
     if (from === to || from < 0 || to < 0) return
@@ -218,7 +261,69 @@ export function DraftClient() {
   function applicantFor(applicationId: string) {
     const a = pool.find((x) => x.id === applicationId)
     if (!a) return undefined
-    return { fullName: a.full_name || a.user_nuid, email: a.email }
+    return {
+      fullName: a.full_name || a.user_nuid,
+      email: a.email,
+      roleId: a.role_id,
+    }
+  }
+
+  function setTeamLimit(teamId: string, maxPicks: number | null) {
+    setLimit.mutate({ ...draftScope, teamId, maxPicks })
+  }
+
+  async function openBoardsFor(next: DraftMode) {
+    setOpening(next)
+    try {
+      if (next === 'together') {
+        await openDraft.mutateAsync({ cycleId, roleId: role, allRoles: true })
+      } else {
+        for (const roleId of roleIds) {
+          await openDraft.mutateAsync({ cycleId, roleId })
+        }
+      }
+    } finally {
+      setOpening(null)
+    }
+  }
+
+  const defaultOrder = [...groups]
+    .sort(
+      (a, b) =>
+        a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name)
+    )
+    .map((g) => g.id)
+    .join(',')
+  const setUpByHand = cycleBoards.some(
+    (b) =>
+      b.rounds !== 1 ||
+      b.teams.some((t) => t.max_picks != null) ||
+      b.teams.map((t) => t.preference_list_id).join(',') !== defaultOrder
+  )
+
+  async function switchMode(next: DraftMode) {
+    setSwitchTo(null)
+    setOpening(next)
+    try {
+      for (const b of cycleBoards) {
+        await deleteDraft.mutateAsync({
+          cycleId,
+          roleId: b.role_id ?? role,
+          draftId: b.id,
+        })
+      }
+      setOrder(null)
+    } catch {
+      setOpening(null)
+      return
+    }
+    await openBoardsFor(next)
+  }
+
+  function requestSwitch(next: DraftMode) {
+    if (next === mode || picking) return
+    if (setUpByHand) setSwitchTo(next)
+    else switchMode(next)
   }
 
   function pick(applicationId: string) {
@@ -237,6 +342,38 @@ export function DraftClient() {
   const decisionOpenings =
     (workflow?.steps ?? []).find((st) => st.step === 'decisions')?.openings ??
     []
+
+  const feedbackAction = feedbackOpen ? (
+    <Button asChild size="lg">
+      <Link href={toCycle('/cycle/feedback')}>
+        Go to feedback
+        <ArrowRight data-icon="inline-end" size={14} />
+      </Link>
+    </Button>
+  ) : (
+    isChief && (
+      <>
+        {feedbackBlocked && (
+          <span className="text-text-subtle text-xs">{feedbackBlocked}</span>
+        )}
+        <Button
+          size="lg"
+          onClick={openFeedback}
+          disabled={!!feedbackBlocked || workflowMutations.release.isPending}
+        >
+          Open feedback
+          <ArrowRight data-icon="inline-end" size={14} />
+        </Button>
+      </>
+    )
+  )
+
+  const doneBar = (
+    <NextStepBar action={feedbackAction}>
+      <CheckCircle2 size={14} className="text-emerald-600" />
+      Draft finalized for {allPositions ? 'all positions' : roleLabel(role)}.
+    </NextStepBar>
+  )
 
   const header = (
     <>
@@ -257,7 +394,6 @@ export function DraftClient() {
             )}
           </span>
         }
-        subtitle="Teams claim applicants in snake order: the first round runs down the order, the next back up it, so the last team picks twice at the turn."
         actions={
           <>
             {/* Every control on this page is already chief-gated; this just says
@@ -268,85 +404,70 @@ export function DraftClient() {
                 View only
               </Badge>
             )}
-            <Select value={role} onValueChange={setRole}>
-              <SelectTrigger className="w-48" aria-label="Draft board role">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {roleIds.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {roleLabel(r)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isChief && mode && multiPosition && (
+              <span
+                className="inline-flex items-center gap-2"
+                title={picking ? 'Locked once picking starts' : undefined}
+              >
+                {opening && (
+                  <Loader2
+                    className="text-text-subtle animate-spin"
+                    size={14}
+                  />
+                )}
+                <SegmentedTabs
+                  tabs={[
+                    { id: 'separate', label: 'Separate boards' },
+                    { id: 'together', label: 'One board' },
+                  ]}
+                  value={opening ?? mode}
+                  onChange={requestSwitch}
+                  disabled={picking || opening !== null}
+                />
+              </span>
+            )}
           </>
         }
       />
-      {decisionOpenings.length > 0 && (
-        <Card
-          padding="none"
-          className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
-        >
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            {decisionOpenings.map((o) => {
-              const done = o.applicant_count === 0
-              return (
-                <button
-                  key={o.role_id}
-                  type="button"
-                  onClick={() => setRole(o.role_id)}
-                  className="flex items-center gap-2 text-sm"
-                >
-                  {done ? (
-                    <CheckCircle2 size={15} className="text-green-600" />
-                  ) : (
-                    <Circle size={15} className="text-gray-300" />
-                  )}
-                  <span
-                    className={cn(
-                      'text-ink font-medium',
-                      o.role_id === role && 'underline underline-offset-4'
-                    )}
-                  >
-                    {o.role_name}
-                  </span>
-                  <span className="text-text-muted">
-                    {done ? 'Finalized' : `${o.applicant_count} left to draft`}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-          {feedbackOpen ? (
-            <Button asChild variant="outline">
-              <Link href={toCycle('/cycle/feedback')}>
-                Go to Feedback
-                <ArrowRight data-icon="inline-end" size={14} />
-              </Link>
-            </Button>
-          ) : (
-            isChief && (
-              <div className="flex items-center gap-3">
-                {feedbackBlocked && (
-                  <span className="text-text-subtle text-xs">
-                    {feedbackBlocked}
-                  </span>
-                )}
-                <Button
-                  onClick={openFeedback}
-                  disabled={
-                    !!feedbackBlocked || workflowMutations.release.isPending
-                  }
-                >
-                  Open Feedback
-                  <ArrowRight data-icon="inline-end" size={14} />
-                </Button>
-              </div>
-            )
-          )}
-        </Card>
+      {mode === 'separate' && multiPosition && (
+        <UnderlineTabs
+          className="border-b border-gray-200"
+          tabs={roleIds.map((r) => {
+            const left = decisionOpenings.find(
+              (o) => o.role_id === r
+            )?.applicant_count
+            return {
+              id: r,
+              label: roleLabel(r),
+              suffix:
+                left === 0 ? (
+                  <CheckCircle2 size={13} className="text-green-600" />
+                ) : (
+                  left !== undefined && (
+                    <span className="text-text-subtle text-xs font-normal tabular-nums">
+                      {left} left
+                    </span>
+                  )
+                ),
+            }
+          })}
+          value={role}
+          onChange={setRole}
+        />
       )}
+      <ConfirmDialog
+        open={switchTo !== null}
+        onOpenChange={(open) => !open && setSwitchTo(null)}
+        title={
+          switchTo === 'together'
+            ? 'Draft positions together?'
+            : 'Draft positions separately?'
+        }
+        description="The board you set up is replaced. Team order and picks per team go back to the defaults."
+        confirmLabel="Switch"
+        pending={opening !== null}
+        onConfirm={() => switchTo && switchMode(switchTo)}
+      />
     </>
   )
 
@@ -355,6 +476,31 @@ export function DraftClient() {
       <>
         {header}
         <LoadingText />
+      </>
+    )
+  }
+
+  const openError = openDraft.isError
+    ? openDraft.error instanceof APIError
+      ? openDraft.error.message
+      : "Couldn't open the board. Try again."
+    : undefined
+
+  if (choosing && (isError || !board)) {
+    return (
+      <>
+        {header}
+        <DraftModeChoice
+          positions={roleIds.map((r) => ({
+            roleId: r,
+            name: roleLabel(r),
+            left: decisionOpenings.find((o) => o.role_id === r)
+              ?.applicant_count,
+          }))}
+          onChoose={openBoardsFor}
+          opening={opening}
+          error={openError}
+        />
       </>
     )
   }
@@ -372,6 +518,9 @@ export function DraftClient() {
                 Every team is added when you open the board. Set the order, then
                 start.
               </p>
+              {openError && (
+                <p className="text-destructive text-sm">{openError}</p>
+              )}
               <div>
                 <Button
                   onClick={() => openDraft.mutate({ cycleId, roleId: role })}
@@ -403,36 +552,23 @@ export function DraftClient() {
             board={board}
             groups={groups}
             order={effectiveOrder}
-            rounds={effectiveRounds}
             onMove={(index, direction) =>
               reorderSeats(index, index + direction)
             }
             onReorder={reorderSeats}
-            onRoundsChange={(n) => setRounds(Math.max(1, n))}
             onSave={() =>
               setTeams.mutate({
                 ...draftScope,
                 preferenceListIds: effectiveOrder,
               })
             }
-            onStart={() =>
-              setTeams.mutate(
-                { ...draftScope, preferenceListIds: effectiveOrder },
-                {
-                  onSuccess: () =>
-                    updateDraft.mutate(
-                      {
-                        ...draftScope,
-                        status: 'active',
-                        rounds: effectiveRounds,
-                      },
-                      { onSuccess: () => setOrder(null) }
-                    ),
-                }
-              )
-            }
+            onStart={startDraft}
             saving={setTeams.isPending}
-            starting={updateDraft.isPending}
+            starting={updateDraft.isPending || setAllLimits.isPending}
+            onSetLimit={setTeamLimit}
+            onSetAllLimits={(maxPicks) =>
+              setAllLimits.mutate({ ...draftScope, maxPicks })
+            }
           />
         ) : (
           <Card padding="none" className="flex flex-col gap-3 p-5">
@@ -489,13 +625,12 @@ export function DraftClient() {
         )}
       </div>
 
+      {!isChief && finalized && feedbackOpen && doneBar}
+
       {isChief && (
         <div className="flex flex-wrap items-center gap-2">
           {board.status === 'complete' && finalized ? (
-            <span className="text-text-muted inline-flex items-center gap-1.5 text-sm">
-              <CheckCircle2 size={14} className="text-green-600" />
-              {roleLabel(role)} is finalized.
-            </span>
+            doneBar
           ) : board.status === 'complete' ? (
             <Button onClick={() => setFinishing(true)}>Finalize</Button>
           ) : (
@@ -506,19 +641,37 @@ export function DraftClient() {
               >
                 Finish draft
               </Button>
-              <Button
-                variant="outline"
-                onClick={() =>
-                  updateDraft.mutate({
-                    ...draftScope,
-                    rounds: board.rounds + 1,
-                  })
-                }
-                disabled={updateDraft.isPending}
-              >
-                <Plus data-icon="inline-start" size={14} />
-                Add a round
-              </Button>
+              {sharedLimit !== null ? (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    setAllLimits.mutate({
+                      ...draftScope,
+                      maxPicks: sharedLimit + 1,
+                    })
+                  }
+                  disabled={setAllLimits.isPending}
+                >
+                  <Plus data-icon="inline-start" size={14} />
+                  Add a pick for every team
+                </Button>
+              ) : (
+                !hasLimits && (
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      updateDraft.mutate({
+                        ...draftScope,
+                        rounds: board.rounds + 1,
+                      })
+                    }
+                    disabled={updateDraft.isPending}
+                  >
+                    <Plus data-icon="inline-start" size={14} />
+                    Add a round
+                  </Button>
+                )
+              )}
             </>
           )}
           {!finalized && (
@@ -647,6 +800,7 @@ export function DraftClient() {
                               applicant: {
                                 fullName: a.full_name || a.user_nuid,
                                 email: a.email,
+                                roleId: a.role_id,
                               },
                             },
                             { onSuccess: closeChangeDialog }
@@ -684,7 +838,7 @@ export function DraftClient() {
       <ConfirmDialog
         open={ending}
         onOpenChange={setEnding}
-        title={`Finish the ${roleLabel(role)} draft?`}
+        title={`Finish the ${boardLabel} draft?`}
         description="Picking stops for every team. You can still finalize afterwards to accept the drafted applicants."
         confirmLabel="Finish draft"
         pending={updateDraft.isPending}
@@ -699,7 +853,7 @@ export function DraftClient() {
       <ConfirmDialog
         open={finishing}
         onOpenChange={setFinishing}
-        title={`Finalize ${roleLabel(role)}?`}
+        title={`Finalize ${boardLabel}?`}
         description={
           undrafted > 0
             ? `Drafted applicants will be marked as accepted. ${undrafted} not drafted will be rejected.`
@@ -737,7 +891,6 @@ export function DraftClient() {
               // Both land back on an editable order, so the locally held
               // setup state has to re-seed from the server.
               setOrder(null)
-              setRounds(null)
               setConfirming(null)
             },
           })

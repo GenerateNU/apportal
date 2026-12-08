@@ -451,6 +451,27 @@ export function usePreferenceListDeadline(cycleId: string, roleId: string) {
   }
 }
 
+function frozenBy(w: WorkflowChange | undefined, roleId: string) {
+  const steps = w?.steps ?? []
+  const next = steps[steps.findIndex((s) => s.step === 'decisions') + 1]
+  if (!next || steps.every((s) => s.step !== 'decisions')) return undefined
+  return next.openings?.some((o) => o.role_id === roleId && o.released_at)
+    ? next.label
+    : undefined
+}
+
+// The label of the step whose start froze each role's lists, matching the server's lock.
+export function usePreferenceListFrozenBy(
+  cycleId: string,
+  roleIds: string[]
+): Record<string, string | undefined> {
+  const { data } = useWorkflow(cycleId)
+  return useMemo(
+    () => Object.fromEntries(roleIds.map((r) => [r, frozenBy(data, r)])),
+    [roleIds, data]
+  )
+}
+
 // Each role's closes_at for a cycle, keyed by role ID, from the one workflow read.
 export function usePreferenceListDeadlines(
   cycleId: string,

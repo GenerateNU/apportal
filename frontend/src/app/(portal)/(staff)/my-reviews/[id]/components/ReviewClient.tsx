@@ -195,7 +195,7 @@ export function ReviewClient({
                   }
                 >
                   <ChevronLeft data-icon="inline-start" size={14} />
-                  Previous<span className="hidden sm:inline"> application</span>
+                  Previous
                 </Button>
               )}
               {nextApplicationId && (
@@ -206,7 +206,7 @@ export function ReviewClient({
                     router.push(`/my-reviews/${nextApplicationId}`)
                   }
                 >
-                  Next<span className="hidden sm:inline"> application</span>
+                  Next
                   <ArrowRight data-icon="inline-end" size={14} />
                 </Button>
               )}

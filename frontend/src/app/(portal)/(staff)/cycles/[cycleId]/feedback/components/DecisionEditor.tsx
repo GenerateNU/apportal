@@ -1,29 +1,28 @@
 'use client'
 
 import { useState } from 'react'
-import { Undo2 } from 'lucide-react'
+import { Check, Copy, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Tooltip } from '@/components/Tooltip'
 import type { DecisionRow, DecisionTemplate } from '@/lib/api/types'
 import { useUpsertDecision } from '@/lib/queries/decisions'
-import { isDecided } from './constants'
-import { FeedbackFields } from './FeedbackFields'
-import { MessagePreview } from './MessagePreview'
-import { renderDecision } from './render'
-import { useFeedbackDraft } from './useFeedbackDraft'
 import { useRoleLookup } from '@/lib/queries/roles'
+import { cn } from '@/lib/utils'
+import { letterParts, letterVars, renderDecision } from './render'
 import { useBranchName } from './useBranchName'
+import { useCopy } from './useCopy'
+import { useFeedbackDraft } from './useFeedbackDraft'
 
-// The chief's board only. A chief reads the finished message, not the review
-// history behind it — the lead's feedback is already in the letter, so the
-// applicant's reviews would be noise here. The lead's own screen
-// (decisions/[id]) is where that history is shown.
+const BLANK = {
+  feedback: 'Why we moved forward with others. Two to three sentences.',
+  compliments: 'What stood out about them. Two to three sentences.',
+}
+
 interface DecisionEditorProps {
   row: DecisionRow
   template?: DecisionTemplate
   cycleName: string
   cycleId: string
-  // Called after the message is marked sent, so the board can move the chief
-  // on to the next one rather than leaving them on a finished row.
   onSent?: () => void
 }
 
@@ -36,10 +35,10 @@ export function DecisionEditor({
 }: DecisionEditorProps) {
   const { roleLabel } = useRoleLookup()
   const branchName = useBranchName(cycleId)
-  const needsFeedback = row.kind === 'rejection_post_interview'
-  // Chiefs may always write, so a lead who never filled theirs in doesn't
-  // block the send.
   const draft = useFeedbackDraft(row, cycleId, true)
+  const upsert = useUpsertDecision(cycleId)
+  const { copy, copiedKey } = useCopy()
+  const [editing, setEditing] = useState(false)
 
   const rendered = renderDecision(
     { ...row, feedback: draft.feedback, compliments: draft.compliments },
@@ -48,142 +47,189 @@ export function DecisionEditor({
     roleLabel(row.role_id),
     branchName
   )
+  const [handDraft, setHandDraft] = useState('')
+  const sent = !!row.sent_at
+  const overridden = !!row.body_override
+  const unfinished = !overridden && rendered.missing.length > 0
+  const key = row.application_id
+
+  const values = { feedback: draft.feedback, compliments: draft.compliments }
+  const setters = {
+    feedback: draft.setFeedback,
+    compliments: draft.setCompliments,
+  }
 
   return (
-    <div className="border-t border-gray-200 bg-gray-50/60 p-4">
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="flex flex-col gap-4">
-          {needsFeedback ? (
-            <FeedbackFields
-              row={row}
-              feedback={draft.feedback}
-              compliments={draft.compliments}
-              onFeedbackChange={draft.setFeedback}
-              onComplimentsChange={draft.setCompliments}
-              canWrite
-              saving={draft.saving}
-            />
-          ) : (
-            <p className="text-text-muted text-sm">
-              This applicant did not interview, so their letter has no feedback
-              paragraph, so it’s ready to send as written.
-            </p>
-          )}
+    <div className="border-t border-gray-200 bg-gray-50/60 px-5 py-4">
+      <div className="mx-auto flex max-w-3xl flex-col border border-gray-200 bg-white">
+        <Field
+          label="To"
+          value={row.email}
+          copied={copiedKey === `${key}-email`}
+          onCopy={() => copy(row.email, `${key}-email`, 'email address')}
+        />
+        <Field
+          label="Subject"
+          value={rendered.subject}
+          copied={copiedKey === `${key}-subject`}
+          onCopy={() => copy(rendered.subject, `${key}-subject`, 'subject')}
+        />
 
-          <ChiefControls
-            row={row}
-            cycleId={cycleId}
-            renderedBody={rendered.body}
-            onSent={onSent}
-          />
+        <div className="text-text-default px-5 py-4 text-sm leading-relaxed">
+          {editing ? (
+            <textarea
+              value={handDraft}
+              onChange={(e) => setHandDraft(e.target.value)}
+              rows={14}
+              className="focus:border-ink w-full resize-y border border-gray-200 px-3 py-2 outline-none"
+            />
+          ) : overridden ? (
+            <p className="break-words whitespace-pre-wrap">{rendered.body}</p>
+          ) : (
+            letterParts(
+              template?.body ?? '',
+              letterVars(row, cycleName, roleLabel(row.role_id), branchName)
+            ).map((part, i) =>
+              part.kind === 'text' ? (
+                <span key={i} className="break-words whitespace-pre-wrap">
+                  {part.text}
+                </span>
+              ) : (
+                <textarea
+                  key={i}
+                  value={values[part.name]}
+                  onChange={(e) => setters[part.name](e.target.value)}
+                  placeholder={BLANK[part.name]}
+                  rows={2}
+                  className={cn(
+                    'my-1 block field-sizing-content w-full resize-none border-b-2 px-2 py-1 outline-none',
+                    values[part.name]
+                      ? 'focus:border-ink border-gray-200 bg-gray-50'
+                      : 'focus:border-ink border-amber-400 bg-amber-50/60'
+                  )}
+                />
+              )
+            )
+          )}
         </div>
 
-        <MessagePreview
-          rendered={rendered}
-          email={row.email}
-          copyKeyPrefix={row.application_id}
-          overridden={!!row.body_override}
-        />
+        <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-5 py-3">
+          {editing ? (
+            <>
+              <Button
+                size="sm"
+                onClick={() => {
+                  upsert.mutate({
+                    applicationId: key,
+                    body_override: handDraft,
+                  })
+                  setEditing(false)
+                }}
+              >
+                Save message
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setEditing(false)}
+              >
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => copy(rendered.body, `${key}-body`, 'message')}
+              >
+                {copiedKey === `${key}-body` ? (
+                  <Check size={13} />
+                ) : (
+                  <Copy size={13} />
+                )}
+                {copiedKey === `${key}-body` ? 'Copied' : 'Copy message'}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setHandDraft(row.body_override ?? rendered.body)
+                  setEditing(true)
+                }}
+              >
+                Edit by hand
+              </Button>
+              {overridden && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    upsert.mutate({ applicationId: key, body_override: '' })
+                  }
+                >
+                  <Undo2 size={13} />
+                  Revert to template
+                </Button>
+              )}
+              <span className="text-text-faint ml-auto text-xs">
+                {draft.saving ? 'Saving…' : 'Saved'}
+              </span>
+              <Tooltip
+                side="bottom"
+                disabled={!unfinished || sent}
+                label="Fill in the highlighted parts first"
+              >
+                <Button
+                  size="sm"
+                  variant={sent ? 'ghost' : 'default'}
+                  disabled={upsert.isPending || (unfinished && !sent)}
+                  title={
+                    sent
+                      ? undefined
+                      : `Records it as sent and moves ${row.full_name} to rejected`
+                  }
+                  onClick={() =>
+                    upsert.mutate(
+                      { applicationId: key, mark_sent: !sent },
+                      { onSuccess: () => !sent && onSent?.() }
+                    )
+                  }
+                >
+                  {sent ? 'Undo, not sent' : 'Mark sent & reject'}
+                </Button>
+              </Tooltip>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )
 }
 
-// Hand-editing and marking sent, both chief-only at the API too.
-function ChiefControls({
-  row,
-  cycleId,
-  renderedBody,
-  onSent,
+function Field({
+  label,
+  value,
+  copied,
+  onCopy,
 }: {
-  row: DecisionRow
-  cycleId: string
-  renderedBody: string
-  onSent?: () => void
+  label: string
+  value: string
+  copied: boolean
+  onCopy: () => void
 }) {
-  const upsert = useUpsertDecision(cycleId)
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(row.body_override ?? renderedBody)
-
-  const sent = !!row.sent_at
-
-  if (editing) {
-    return (
-      <div className="flex flex-col gap-2 border-t border-gray-200 pt-3">
-        <textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          rows={12}
-          className="focus:border-ink text-text-default w-full resize-y rounded-lg border border-gray-200 bg-white px-3 py-2 font-mono text-xs outline-none"
-        />
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            onClick={() => {
-              upsert.mutate({
-                applicationId: row.application_id,
-                body_override: draft,
-              })
-              setEditing(false)
-            }}
-          >
-            Save this message
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="flex flex-col gap-2 border-t border-gray-200 pt-3">
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            setDraft(row.body_override ?? renderedBody)
-            setEditing(true)
-          }}
-        >
-          Edit this message
-        </Button>
-        {row.body_override && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              upsert.mutate({
-                applicationId: row.application_id,
-                body_override: '',
-              })
-            }
-          >
-            <Undo2 size={13} />
-            Revert to template
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant={sent ? 'ghost' : 'default'}
-          disabled={upsert.isPending}
-          onClick={() =>
-            upsert.mutate(
-              { applicationId: row.application_id, mark_sent: !sent },
-              { onSuccess: () => !sent && onSent?.() }
-            )
-          }
-        >
-          {sent ? 'Undo, not sent' : 'Mark sent & reject'}
-        </Button>
-      </div>
-      <p className="text-text-faint text-xs">
-        {sent
-          ? `Sent, and ${row.full_name} is marked rejected. Undoing puts them back where they were.`
-          : `Records the email as sent and moves ${row.full_name} to the rejected stage${isDecided(row.stage) ? '' : '. They’re still in the workflow right now'}.`}
-      </p>
+    <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-2.5 text-sm">
+      <span className="text-text-subtle w-14 shrink-0 text-xs">{label}</span>
+      <span className="text-ink min-w-0 flex-1 truncate">{value}</span>
+      <button
+        type="button"
+        onClick={onCopy}
+        className="text-text-subtle hover:text-ink inline-flex shrink-0 items-center gap-1 text-xs"
+      >
+        {copied ? <Check size={12} /> : <Copy size={12} />}
+        {copied ? 'Copied' : 'Copy'}
+      </button>
     </div>
   )
 }

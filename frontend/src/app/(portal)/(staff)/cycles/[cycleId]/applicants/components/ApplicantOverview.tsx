@@ -2,8 +2,18 @@
 
 import { scoreOutOf, averageLabel } from '@/lib/scores'
 import { useIsChief } from '@/lib/queries/cycle-staff'
+import { useState } from 'react'
 import Link from 'next/link'
-import { ExternalLink, Users } from 'lucide-react'
+import { recordingEmbed } from '@/lib/recording-embed'
+import {
+  ExternalLink,
+  FileText,
+  Play,
+  Users,
+  Video,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -12,7 +22,11 @@ import { PageHeader } from '@/components/ui/page-header'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ReturnerBadge } from '@/components/ReturnerBadge'
 import { CandidateTags } from '@/components/CandidateTags'
-import type { ApplicationStage } from '@/lib/api/types'
+import type {
+  ApplicationStage,
+  ReviewQuestion,
+  WrittenReviewDetail,
+} from '@/lib/api/types'
 import { useAnswers } from '@/lib/queries/answers'
 import { useApplicant } from '@/lib/queries/applicants'
 import { useInterviewComments } from '@/lib/queries/interview-comments'
@@ -35,6 +49,47 @@ import { useRoleLookup } from '@/lib/queries/roles'
 import { Fact } from '@/components/ui/facts'
 
 const SECTION_CLASS = 'flex flex-col gap-3 p-5'
+
+function hostOf(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+function LinkChip({
+  href,
+  icon: Icon,
+  label,
+}: {
+  href?: string | null
+  icon: LucideIcon
+  label: string
+}) {
+  if (!href) {
+    return (
+      <span className="text-text-faint inline-flex h-7 items-center gap-1.5 px-1 text-xs">
+        <Icon size={13} />
+        No {label.toLowerCase()}
+      </span>
+    )
+  }
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      title={href}
+      className="text-ink inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 text-xs transition-colors hover:bg-gray-50"
+    >
+      <Icon size={13} className="text-text-subtle shrink-0" />
+      <span className="font-medium">{label}</span>
+      <span className="text-text-muted truncate">{hostOf(href)}</span>
+      <ExternalLink size={11} className="text-text-subtle shrink-0" />
+    </a>
+  )
+}
 
 // Mean of a review's scored answers, on the 0-10 scale score questions use.
 // Null when nothing in it was scored.
@@ -77,6 +132,9 @@ export function sectionsReached({
   }
 }
 
+export type OverviewSection =
+  'interview' | 'application' | 'reviews' | 'comments'
+
 export function ApplicantOverview({
   applicationId,
   cycleId,
@@ -84,6 +142,7 @@ export function ApplicantOverview({
   applicantNuid,
   stage,
   hideHeader = false,
+  section,
 }: {
   applicationId: string
   cycleId: string
@@ -91,6 +150,7 @@ export function ApplicantOverview({
   applicantNuid: string
   stage?: ApplicationStage
   hideHeader?: boolean
+  section?: OverviewSection
 }) {
   const { roleLabel, roleChipClass } = useRoleLookup()
   const { data: applicant } = useApplicant(applicantNuid)
@@ -144,6 +204,11 @@ export function ApplicantOverview({
     hasInterview: !!interview,
   })
 
+  const show = (s: OverviewSection) => !section || section === s
+  const [playing, setPlaying] = useState(false)
+  const embed = interview?.recording_url
+    ? recordingEmbed(interview.recording_url)
+    : null
   const leadAvg = scoreAverage(writtenReviews.flatMap((r) => r.answers))
 
   return (
@@ -183,7 +248,7 @@ export function ApplicantOverview({
       {/* Directly under the name: for a draft call this is what people open
           the drawer to read, and the write-ups run long enough that putting it
           after the application answers means scrolling past everything else. */}
-      {showInterview && (
+      {show('interview') && showInterview && (
         <Card className={SECTION_CLASS}>
           <div className="flex items-center justify-between gap-2">
             <SectionLabel>Interview review</SectionLabel>
@@ -201,8 +266,8 @@ export function ApplicantOverview({
           ) : !interview ? (
             <p className="text-text-faint text-sm">Not yet interviewed.</p>
           ) : (
-            <div className="flex flex-col gap-4 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-6 text-sm">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {interview.rating ? (
                   <Badge
                     className={`${RATING_COLORS[interview.rating].bg} ${RATING_COLORS[interview.rating].text}`}
@@ -213,156 +278,167 @@ export function ApplicantOverview({
                   <span className="text-text-faint text-xs">Not rated yet</span>
                 )}
                 {interview.interviewers.length > 0 && (
-                  <span className="text-text-muted">
-                    Interviewed by{' '}
-                    <span className="text-text-default font-medium">
-                      {interview.interviewers
-                        .map(
-                          (iv) =>
-                            iv.interviewer_name ??
-                            nameByNuid.get(iv.interviewer_nuid) ??
-                            iv.interviewer_nuid
-                        )
-                        .join(', ')}
-                    </span>
-                  </span>
+                  <Fact icon={Users} className="text-text-default">
+                    {interview.interviewers
+                      .map(
+                        (iv) =>
+                          iv.interviewer_name ??
+                          nameByNuid.get(iv.interviewer_nuid) ??
+                          iv.interviewer_nuid
+                      )
+                      .join(', ')}
+                  </Fact>
                 )}
+                <span className="text-text-muted text-xs">
+                  {interview.submitted_at
+                    ? `Submitted ${formatDate(interview.submitted_at)}`
+                    : 'Form not submitted'}
+                </span>
               </div>
-
-              {/* Spelled out as labelled rows with the URL visible: which share
-                it is — Zoom, Drive, a doc — decides whether it's worth opening
-                before the draft call. */}
-              <dl className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2">
-                <dt className="text-text-muted text-xs font-medium">
-                  Recording
-                </dt>
-                <dd className="min-w-0">
-                  {interview.recording_url ? (
+              <div className="-mt-3 flex flex-wrap items-center gap-2">
+                {embed && interview.recording_url ? (
+                  <span className="inline-flex h-7 items-center rounded-md border border-gray-200 bg-white text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setPlaying((p) => !p)}
+                      aria-expanded={playing}
+                      className="text-ink inline-flex h-full items-center gap-1.5 rounded-l-md px-2 font-medium transition-colors hover:bg-gray-50"
+                    >
+                      {playing ? (
+                        <X size={13} className="text-text-subtle" />
+                      ) : (
+                        <Play size={13} className="text-text-subtle" />
+                      )}
+                      {playing ? 'Hide recording' : 'Play recording'}
+                    </button>
                     <a
                       href={interview.recording_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-ink inline-flex max-w-full items-center gap-1 hover:underline"
+                      title={`Open in new tab: ${interview.recording_url}`}
+                      aria-label="Open recording in new tab"
+                      className="text-text-subtle hover:text-ink inline-flex h-full items-center rounded-r-md border-l border-gray-200 px-2 transition-colors hover:bg-gray-50"
                     >
-                      <span className="truncate">
-                        {interview.recording_url}
-                      </span>
-                      <ExternalLink size={12} className="shrink-0" />
+                      <ExternalLink size={11} />
                     </a>
-                  ) : (
-                    <span className="text-text-faint">Not provided</span>
-                  )}
-                </dd>
-                <dt className="text-text-muted text-xs font-medium">Notes</dt>
-                <dd className="min-w-0">
-                  {interview.notes_url ? (
-                    <a
-                      href={interview.notes_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-ink inline-flex max-w-full items-center gap-1 hover:underline"
-                    >
-                      <span className="truncate">{interview.notes_url}</span>
-                      <ExternalLink size={12} className="shrink-0" />
-                    </a>
-                  ) : (
-                    <span className="text-text-faint">Not provided</span>
-                  )}
-                </dd>
-              </dl>
-
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="font-display text-text-subtle text-[11px] tracking-wider uppercase">
-                      Interview form
-                    </span>
-                    <Fact icon={Users} className="text-text-muted">
-                      {interview.interviewers
-                        .map(
-                          (iv) =>
-                            iv.interviewer_name ??
-                            nameByNuid.get(iv.interviewer_nuid) ??
-                            iv.interviewer_nuid
-                        )
-                        .join(', ') || 'No interviewers'}
-                    </Fact>
                   </span>
-                  {interview.submitted_at ? (
-                    <Badge size="sm" className="bg-emerald-50 text-emerald-700">
-                      Submitted {formatDate(interview.submitted_at)}
-                    </Badge>
+                ) : (
+                  <LinkChip
+                    href={interview.recording_url}
+                    icon={Video}
+                    label="Recording"
+                  />
+                )}
+                <LinkChip
+                  href={interview.notes_url}
+                  icon={FileText}
+                  label="Notes"
+                />
+              </div>
+
+              {playing && embed && (
+                <div className="aspect-video w-full overflow-hidden border border-gray-200 bg-black">
+                  {embed.kind === 'video' ? (
+                    <video
+                      src={embed.src}
+                      controls
+                      autoPlay
+                      className="size-full"
+                    />
                   ) : (
-                    <Badge size="sm">Not submitted</Badge>
+                    <iframe
+                      src={embed.src}
+                      title="Interview recording"
+                      allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                      allowFullScreen
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      className="size-full"
+                    />
                   )}
                 </div>
-                <div className="mt-2">
+              )}
+
+              <section className="flex flex-col gap-3">
+                <SectionLabel as="h3">Interview form</SectionLabel>
+                {interview.answers?.length ? (
                   <InterviewFormAnswers
                     cycleId={cycleId}
                     role={role}
-                    answers={interview.answers ?? []}
+                    answers={interview.answers}
+                    heading={false}
                   />
-                </div>
-              </div>
-
-              <div className="border-t border-gray-100 pt-4">
-                <p className="text-text-muted text-xs font-medium">
-                  Recording reviews ({recordingReviews.length})
-                </p>
-                {recordingReviews.length === 0 ? (
-                  <p className="text-text-faint mt-1">No reviews yet.</p>
                 ) : (
-                  <div className="mt-2 flex flex-col gap-3">
+                  <p className="text-text-faint">Not filled out yet.</p>
+                )}
+              </section>
+
+              <section className="flex flex-col gap-3 border-t border-gray-100 pt-5">
+                <SectionLabel as="h3">
+                  Recording reviews
+                  {recordingReviews.length > 0 &&
+                    ` (${recordingReviews.length})`}
+                </SectionLabel>
+                {recordingReviews.length === 0 ? (
+                  <p className="text-text-faint">No reviews yet.</p>
+                ) : (
+                  <ul className="flex flex-col divide-y divide-gray-100">
                     {recordingReviews.map((r) => (
-                      <Card key={r.id} variant="flat">
-                        <span className="text-text-muted text-xs">
+                      <li
+                        key={r.id}
+                        className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0"
+                      >
+                        <span className="text-ink text-xs font-medium">
                           {r.reviewer_name ||
                             nameByNuid.get(r.reviewer_nuid) ||
                             r.reviewer_nuid}
                         </span>
-                        <p className="text-text-default mt-2 whitespace-pre-wrap">
+                        <p className="text-text-default whitespace-pre-wrap">
                           {r.writeup ?? (
                             <span className="text-text-faint">
                               Not submitted yet.
                             </span>
                           )}
                         </p>
-                      </Card>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
-              </div>
+              </section>
             </div>
           )}
         </Card>
       )}
 
-      <ChallengeCard
-        applicantNuid={applicantNuid}
-        applicationId={applicationId}
-        cycleId={cycleId}
-        role={role}
-      />
+      {show('application') && (
+        <>
+          <ChallengeCard
+            applicantNuid={applicantNuid}
+            applicationId={applicationId}
+            cycleId={cycleId}
+            role={role}
+          />
 
-      <Card className={SECTION_CLASS}>
-        <SectionLabel>Application</SectionLabel>
-        {answersLoading || questionsLoading ? (
-          <LoadingText />
-        ) : (
-          <div className="space-y-4">
-            {questions.map((q) => (
-              <ResponseField
-                key={q.id}
-                question={q}
-                answer={answers.find((a) => a.question_id === q.id)}
-                applicable
-              />
-            ))}
-          </div>
-        )}
-      </Card>
+          <Card className={SECTION_CLASS}>
+            <SectionLabel>Application</SectionLabel>
+            {answersLoading || questionsLoading ? (
+              <LoadingText />
+            ) : (
+              <div className="space-y-4">
+                {questions.map((q) => (
+                  <ResponseField
+                    key={q.id}
+                    question={q}
+                    answer={answers.find((a) => a.question_id === q.id)}
+                    applicable
+                  />
+                ))}
+              </div>
+            )}
+          </Card>
+        </>
+      )}
 
-      {showReviews && (
+      {show('reviews') && showReviews && (
         <Card className={SECTION_CLASS}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -397,76 +473,158 @@ export function ApplicantOverview({
           ) : writtenReviews.length === 0 ? (
             <p className="text-text-faint text-sm">No lead reviews yet.</p>
           ) : (
-            <div className="flex flex-col gap-3">
-              {writtenReviews.map((r) => {
-                const avg = scoreAverage(r.answers)
-                return (
-                  <Card key={r.id} variant="flat">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-text-muted text-xs">
-                        {r.reviewer_name || r.reviewer_nuid}
-                      </span>
-                      {avg != null && (
-                        <Badge className="text-text-default">
-                          {averageLabel(avg, reviewQuestions)}
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="mt-2 flex flex-col gap-2">
-                      {reviewQuestions.map((q) => {
-                        const a = r.answers.find(
-                          (ans) => ans.review_question_id === q.id
-                        )
-                        if (!a) return null
-                        const display =
-                          a.score != null
-                            ? scoreOutOf(a.score, q)
-                            : a.answer_options?.length
-                              ? a.answer_options.join(', ')
-                              : a.answer_text
-                        if (!display) return null
-                        return (
-                          <div key={q.id}>
-                            <p className="text-text-muted text-xs font-medium">
-                              {q.question_text}
-                            </p>
-                            <p className="text-text-default text-sm whitespace-pre-wrap">
-                              {display}
-                            </p>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </Card>
-                )
-              })}
-            </div>
+            <ReviewsBreakdown
+              reviews={writtenReviews}
+              questions={reviewQuestions}
+            />
           )}
         </Card>
       )}
 
-      <Card className={SECTION_CLASS}>
-        <SectionLabel>Comments</SectionLabel>
-        {comments.length === 0 ? (
-          <p className="text-text-faint text-sm">No comments yet.</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {comments.map((c) => (
-              <Card key={c.id} variant="flat">
-                <p className="text-text-muted text-xs">
-                  {c.author_name || c.author_nuid}
-                </p>
-                <p className="text-text-default mt-1 text-sm whitespace-pre-wrap">
-                  {c.body}
-                </p>
-                <p className="text-text-faint mt-1.5 text-xs">
-                  {new Date(c.created_at).toLocaleString()}
-                </p>
-              </Card>
-            ))}
-          </div>
-        )}
-      </Card>
+      {show('comments') && (
+        <Card className={SECTION_CLASS}>
+          <SectionLabel>Comments</SectionLabel>
+          {comments.length === 0 ? (
+            <p className="text-text-faint text-sm">No comments yet.</p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {comments.map((c) => (
+                <Card key={c.id} variant="flat">
+                  <p className="text-text-muted text-xs">
+                    {c.author_name || c.author_nuid}
+                  </p>
+                  <p className="text-text-default mt-1 text-sm whitespace-pre-wrap">
+                    {c.body}
+                  </p>
+                  <p className="text-text-faint mt-1.5 text-xs">
+                    {new Date(c.created_at).toLocaleString()}
+                  </p>
+                </Card>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function ReviewsBreakdown({
+  reviews,
+  questions,
+}: {
+  reviews: WrittenReviewDetail[]
+  questions: ReviewQuestion[]
+}) {
+  const answerOf = (r: WrittenReviewDetail, qid: string) =>
+    r.answers.find((a) => a.review_question_id === qid)
+  const scored = questions.filter((q) => q.question_type === 'score')
+  const written = questions.filter((q) => q.question_type !== 'score')
+  const nameOf = (r: WrittenReviewDetail) => r.reviewer_name || r.reviewer_nuid
+  const textOf = (a: ReturnType<typeof answerOf>) =>
+    a?.answer_options?.length ? a.answer_options.join(', ') : a?.answer_text
+
+  return (
+    <div className="flex flex-col gap-6">
+      {scored.length > 0 && (
+        <div className="overflow-x-auto border border-gray-200">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50">
+              <tr className="text-text-muted text-left text-xs">
+                <th className="px-3 py-2 font-medium">Question</th>
+                {reviews.map((r) => (
+                  <th
+                    key={r.id}
+                    className="px-3 py-2 text-right font-medium whitespace-nowrap"
+                  >
+                    {nameOf(r)}
+                  </th>
+                ))}
+                <th className="text-ink px-3 py-2 text-right font-semibold">
+                  Avg
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {scored.map((q) => {
+                const avg = scoreAverage(
+                  reviews.map((r) => answerOf(r, q.id) ?? {})
+                )
+                return (
+                  <tr key={q.id} className="border-t border-gray-100">
+                    <td className="text-text-default px-3 py-2">
+                      {q.question_text}
+                    </td>
+                    {reviews.map((r) => {
+                      const score = answerOf(r, q.id)?.score
+                      return (
+                        <td
+                          key={r.id}
+                          className="text-text-default px-3 py-2 text-right tabular-nums"
+                        >
+                          {score != null ? (
+                            scoreOutOf(score, q)
+                          ) : (
+                            <span className="text-text-faint">–</span>
+                          )}
+                        </td>
+                      )
+                    })}
+                    <td className="text-ink px-3 py-2 text-right font-medium tabular-nums">
+                      {avg != null ? avg.toFixed(1) : '–'}
+                    </td>
+                  </tr>
+                )
+              })}
+              <tr className="border-t border-gray-200 bg-gray-50">
+                <td className="text-ink px-3 py-2 font-medium">Overall</td>
+                {reviews.map((r) => {
+                  const avg = scoreAverage(r.answers)
+                  return (
+                    <td
+                      key={r.id}
+                      className="text-ink px-3 py-2 text-right font-medium tabular-nums"
+                    >
+                      {avg != null ? avg.toFixed(1) : '–'}
+                    </td>
+                  )
+                })}
+                <td className="text-ink px-3 py-2 text-right font-semibold tabular-nums">
+                  {(() => {
+                    const avg = scoreAverage(reviews.flatMap((r) => r.answers))
+                    return avg != null ? avg.toFixed(1) : '–'
+                  })()}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {written.map((q) => {
+        const rows = reviews
+          .map((r) => ({ r, text: textOf(answerOf(r, q.id)) }))
+          .filter((x) => x.text)
+        if (rows.length === 0) return null
+        return (
+          <section key={q.id} className="flex flex-col gap-2">
+            <h3 className="text-ink text-sm font-medium">{q.question_text}</h3>
+            <ul className="flex flex-col divide-y divide-gray-100">
+              {rows.map(({ r, text }) => (
+                <li
+                  key={r.id}
+                  className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0"
+                >
+                  <span className="text-text-muted text-xs">{nameOf(r)}</span>
+                  <p className="text-text-default text-sm whitespace-pre-wrap">
+                    {text}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
     </div>
   )
 }

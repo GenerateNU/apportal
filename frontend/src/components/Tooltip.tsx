@@ -20,11 +20,13 @@ export function Tooltip({
   children,
   className,
   disabled,
+  side = 'side',
 }: {
   label: ReactNode
   children: ReactNode
   className?: string
   disabled?: boolean
+  side?: 'side' | 'bottom'
 }) {
   const triggerRef = useRef<HTMLSpanElement>(null)
   const bubbleRef = useRef<HTMLSpanElement>(null)
@@ -48,6 +50,19 @@ export function Tooltip({
     const rect = triggerRef.current?.getBoundingClientRect()
     if (!rect) return
     const width = bubbleRef.current?.offsetWidth ?? 0
+    if (side === 'bottom') {
+      const center = rect.left + rect.width / 2
+      setPosition({
+        top: rect.bottom + GAP,
+        left: Math.max(
+          GAP + width / 2,
+          Math.min(center, window.innerWidth - GAP - width / 2)
+        ),
+        flipped: false,
+      })
+      setOpen(true)
+      return
+    }
     const flipped =
       rect.right + GAP + width > window.innerWidth &&
       rect.left - GAP - width >= 0
@@ -84,7 +99,7 @@ export function Tooltip({
         createPortal(
           <span
             ref={bubbleRef}
-            className={`text-text-default pointer-events-none fixed z-50 -translate-y-1/2 ${position.flipped ? '-translate-x-full' : ''} rounded-md border border-gray-200 bg-white px-2 py-1 text-xs whitespace-nowrap shadow-sm transition-opacity duration-150 ${open ? 'opacity-100' : 'opacity-0'}`}
+            className={`text-text-default pointer-events-none fixed z-50 ${side === 'bottom' ? '-translate-x-1/2' : `-translate-y-1/2 ${position.flipped ? '-translate-x-full' : ''}`} rounded-md border border-gray-200 bg-white px-2 py-1 text-xs whitespace-nowrap shadow-sm transition-opacity duration-150 ${open ? 'opacity-100' : 'opacity-0'}`}
             style={{ top: position.top, left: position.left }}
           >
             {label}

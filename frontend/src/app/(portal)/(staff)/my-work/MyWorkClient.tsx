@@ -2,13 +2,13 @@
 
 import { redirect, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowRight, Lock } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TABLE_FRAME, TABLE_ROW } from '@/components/ui/table-styles'
-import { cn, formatDate } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { DueLine } from '@/components/ui/due-line'
 import { useWorkflow } from '@/lib/queries/workflow'
 import { PAGE_TOP, PAGE_X } from '@/components/ui/page-shell'
@@ -16,42 +16,6 @@ import { PAGE_TOP, PAGE_X } from '@/components/ui/page-shell'
 import { LeadPreferenceListClient } from '@/app/(portal)/(staff)/cycles/[cycleId]/teams/[id]/components/LeadPreferenceListClient'
 import { MyDraftClient } from './draft/MyDraftClient'
 import { type Phase, type Task, useMyTasks } from './useMyTasks'
-
-function PhaseProgress({ phase }: { phase: Phase }) {
-  const { total, doneCount } = phase
-  if (!phase.open || total === 0) return null
-  return (
-    <div className="flex items-end gap-6">
-      {phase.deadline && (
-        <div className="flex flex-col gap-1">
-          <span className="font-display text-text-subtle text-[11px] tracking-wider uppercase">
-            Due
-          </span>
-          <span className="text-ink text-sm font-semibold">
-            {formatDate(phase.deadline)}
-          </span>
-        </div>
-      )}
-      <div className="flex w-44 flex-col gap-1.5">
-        <span className="flex items-baseline justify-between">
-          <span className="font-display text-text-subtle text-[11px] tracking-wider uppercase">
-            {phase.done ? 'All done' : 'Done'}
-          </span>
-          <span className="text-ink text-sm font-semibold tabular-nums">
-            {doneCount}
-            <span className="text-text-subtle font-normal"> / {total}</span>
-          </span>
-        </span>
-        <span className="block h-1.5 w-full bg-gray-200">
-          <span
-            className="bg-ink block h-full transition-[width]"
-            style={{ width: `${(doneCount / total) * 100}%` }}
-          />
-        </span>
-      </div>
-    </div>
-  )
-}
 
 export function MyWorkClient() {
   const {
@@ -91,7 +55,6 @@ export function MyWorkClient() {
       <PageHeader
         title={selected?.label ?? 'My work'}
         subtitle={selected?.blurb ?? summary}
-        actions={selected && <PhaseProgress phase={selected} />}
       />
 
       {selected && !selected.open && (
@@ -120,7 +83,7 @@ export function MyWorkClient() {
       ? phase.sections.map((sec) => ({
           key: sec.title,
           title: sec.title as string | null,
-          aside: sec.aside,
+          aside: sec.aside as React.ReactNode,
           due: undefined as Date | undefined,
           tasks: sec.tasks,
         }))
@@ -133,7 +96,12 @@ export function MyWorkClient() {
                 ? roleLabel(roleId)
                 : 'Other'
               : null,
-            aside: `${tasks.filter((t) => t.done).length} of ${tasks.length} done`,
+            aside: (
+              <DoneCount
+                done={tasks.filter((t) => t.done).length}
+                total={tasks.length}
+              />
+            ) as React.ReactNode,
             due:
               phase.id === 'reviews' && reviewDue(roleId)
                 ? new Date(reviewDue(roleId)!)
@@ -156,10 +124,12 @@ export function MyWorkClient() {
                     </h2>
                     {due && <DueLine date={due} label="Reviews due" />}
                   </div>
-                  {aside && (
+                  {typeof aside === 'string' ? (
                     <span className="font-display text-text-subtle text-[11px] tracking-wider uppercase">
                       {aside}
                     </span>
+                  ) : (
+                    aside
                   )}
                 </div>
               )}
@@ -189,10 +159,6 @@ export function MyWorkClient() {
                     </Badge>
                     <span className="text-text-subtle group-hover:text-ink flex w-20 items-center justify-end gap-1 text-sm font-medium transition-colors">
                       {task.action}
-                      <ArrowRight
-                        size={14}
-                        className="transition-transform group-hover:translate-x-1"
-                      />
                     </span>
                   </Link>
                 ))}
@@ -203,6 +169,24 @@ export function MyWorkClient() {
       </div>
     )
   }
+}
+
+function DoneCount({ done, total }: { done: number; total: number }) {
+  return (
+    <div className="flex w-40 flex-col gap-1.5">
+      <span className="text-sm tabular-nums">
+        <span className="text-ink font-semibold">{done}</span>
+        <span className="text-text-subtle"> / {total}</span>
+        <span className="text-text-muted"> done</span>
+      </span>
+      <span className="block h-1.5 w-full bg-gray-200">
+        <span
+          className="bg-ink block h-full transition-[width]"
+          style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+        />
+      </span>
+    </div>
+  )
 }
 
 function LeadHomeSkeleton() {
