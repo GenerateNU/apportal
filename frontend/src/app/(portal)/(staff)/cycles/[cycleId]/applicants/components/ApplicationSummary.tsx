@@ -63,12 +63,12 @@ export function ApplicationSummary({
               {p.new_day > 0 ? (
                 <span className="flex items-center gap-0.5 font-medium text-green-700">
                   <ArrowUp size={12} />
-                  {p.new_day} today
+                  {p.new_day} in last 24h
                 </span>
               ) : (
                 p.new_week > 0 && (
                   <span className="text-text-subtle">
-                    +{p.new_week} this week
+                    +{p.new_week} in last 7 days
                   </span>
                 )
               )}
