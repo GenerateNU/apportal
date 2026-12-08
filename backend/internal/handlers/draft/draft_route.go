@@ -68,6 +68,26 @@ func Route(api huma.API, db *gorm.DB, broadcaster *realtime.Broadcaster) {
 	}, announceDraft(s, func(in *SetDraftTeamsInput) string { return in.ID }, s.setTeams))
 
 	huma.Register(api, huma.Operation{
+		OperationID: "set-draft-team-max-picks",
+		Method:      http.MethodPut,
+		Path:        "/drafts/{id}/teams/{team_id}/max-picks",
+		Summary:     "Set how many applicants a team takes",
+		Description: "Chief only. A team that reaches its limit drops out of the snake and its remaining slots go away. Null means no limit; the limit can't go below the picks the team already has.",
+		Tags:        []string{"Draft"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+	}, announceDraft(s, func(in *SetDraftTeamMaxPicksInput) string { return in.ID }, s.setTeamMaxPicks))
+
+	huma.Register(api, huma.Operation{
+		OperationID: "set-draft-max-picks",
+		Method:      http.MethodPut,
+		Path:        "/drafts/{id}/max-picks",
+		Summary:     "Set the same limit on every team",
+		Description: "Chief only. Like set-draft-team-max-picks for every team at once; refused if any team already has more picks than the limit.",
+		Tags:        []string{"Draft"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+	}, announceDraft(s, func(in *SetDraftMaxPicksInput) string { return in.ID }, s.setAllMaxPicks))
+
+	huma.Register(api, huma.Operation{
 		OperationID: "make-draft-pick",
 		Method:      http.MethodPost,
 		Path:        "/drafts/{id}/picks",

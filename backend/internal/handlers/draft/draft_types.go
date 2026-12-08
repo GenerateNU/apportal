@@ -21,14 +21,15 @@ type DraftOutput struct {
 
 type DraftScopedInput struct {
 	ID     string `path:"id" doc:"Cycle ID"`
-	RoleID string `query:"role_id" doc:"Applicant role ID"`
+	RoleID string `query:"role_id" doc:"Applicant role ID; finds the all-positions board when the cycle has one"`
 }
 
 type OpenDraftInput struct {
 	ID   string `path:"id" doc:"Cycle ID"`
 	Body struct {
-		RoleID string `json:"role_id" doc:"Applicant role ID"`
-		Rounds int    `json:"rounds,omitempty" doc:"How many times around the board; defaults to 1" minimum:"0"`
+		RoleID   string `json:"role_id,omitempty" doc:"Applicant role ID; omit when all_roles is set"`
+		AllRoles bool   `json:"all_roles,omitempty" doc:"Open one board that drafts every position in the cycle together"`
+		Rounds   int    `json:"rounds,omitempty" doc:"How many times around the board; defaults to 1" minimum:"0"`
 	}
 }
 
@@ -44,6 +45,21 @@ type SetDraftTeamsInput struct {
 	ID   string `path:"id" doc:"Draft ID"`
 	Body struct {
 		PreferenceListIDs []string `json:"preference_list_ids" doc:"The drafting groups, in the order they pick" minItems:"1" maxItems:"50"`
+	}
+}
+
+type SetDraftTeamMaxPicksInput struct {
+	ID     string `path:"id" doc:"Draft ID"`
+	TeamID string `path:"team_id" doc:"Draft team ID"`
+	Body   struct {
+		MaxPicks *int `json:"max_picks" nullable:"true" minimum:"0" doc:"Most applicants this team takes; null for no limit"`
+	}
+}
+
+type SetDraftMaxPicksInput struct {
+	ID   string `path:"id" doc:"Draft ID"`
+	Body struct {
+		MaxPicks *int `json:"max_picks" nullable:"true" minimum:"0" doc:"Most applicants each team takes; null for no limit"`
 	}
 }
 

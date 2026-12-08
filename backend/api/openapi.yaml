@@ -2207,7 +2207,6 @@ components:
       required:
         - id
         - cycle_id
-        - role_id
         - status
         - rounds
         - created_by
@@ -2273,7 +2272,6 @@ components:
         - on_the_clock
         - id
         - cycle_id
-        - role_id
         - status
         - rounds
         - created_by
@@ -2343,9 +2341,12 @@ components:
           type: string
         previous_stage:
           type: string
+        role_id:
+          type: string
       required:
         - full_name
         - email
+        - role_id
         - id
         - draft_id
         - pick_number
@@ -2374,6 +2375,9 @@ components:
           type: string
         id:
           type: string
+        max_picks:
+          format: int64
+          type: integer
         member_names:
           items:
             type: string
@@ -3330,16 +3334,17 @@ components:
           format: uri
           readOnly: true
           type: string
+        all_roles:
+          description: Open one board that drafts every position in the cycle together
+          type: boolean
         role_id:
-          description: Applicant role ID
+          description: Applicant role ID; omit when all_roles is set
           type: string
         rounds:
           description: How many times around the board; defaults to 1
           format: int64
           minimum: 0
           type: integer
-      required:
-        - role_id
       type: object
     OpeningTeam:
       additionalProperties: false
@@ -4797,6 +4802,46 @@ components:
           type: boolean
       required:
         - due_at
+      type: object
+    SetDraftMaxPicksInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SetDraftMaxPicksInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        max_picks:
+          description: Most applicants each team takes; null for no limit
+          format: int64
+          minimum: 0
+          type:
+            - integer
+            - "null"
+      required:
+        - max_picks
+      type: object
+    SetDraftTeamMaxPicksInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SetDraftTeamMaxPicksInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        max_picks:
+          description: Most applicants this team takes; null for no limit
+          format: int64
+          minimum: 0
+          type:
+            - integer
+            - "null"
+      required:
+        - max_picks
       type: object
     SetDraftTeamsInputBody:
       additionalProperties: false
@@ -10132,12 +10177,12 @@ paths:
           schema:
             description: Cycle ID
             type: string
-        - description: Applicant role ID
+        - description: Applicant role ID; finds the all-positions board when the cycle has one
           explode: false
           in: query
           name: role_id
           schema:
-            description: Applicant role ID
+            description: Applicant role ID; finds the all-positions board when the cycle has one
             type: string
       responses:
         "200":
@@ -15443,6 +15488,70 @@ paths:
       summary: Turn down everyone the draft didn't pick
       tags:
         - Draft
+  /drafts/{id}/max-picks:
+    put:
+      description: Chief only. Like set-draft-team-max-picks for every team at once; refused if any team already has more picks than the limit.
+      operationId: set-draft-max-picks
+      parameters:
+        - description: Draft ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Draft ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetDraftMaxPicksInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftBoard"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Set the same limit on every team
+      tags:
+        - Draft
   /drafts/{id}/picks:
     post:
       description: Chief only. Fills the lowest open slot unless pick_number names another, and moves the applicant to the accepted stage.
@@ -15750,6 +15859,77 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Internal Server Error
       summary: Set the draft order
+      tags:
+        - Draft
+  /drafts/{id}/teams/{team_id}/max-picks:
+    put:
+      description: Chief only. A team that reaches its limit drops out of the snake and its remaining slots go away. Null means no limit; the limit can't go below the picks the team already has.
+      operationId: set-draft-team-max-picks
+      parameters:
+        - description: Draft ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Draft ID
+            type: string
+        - description: Draft team ID
+          in: path
+          name: team_id
+          required: true
+          schema:
+            description: Draft team ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetDraftTeamMaxPicksInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DraftBoard"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Set how many applicants a team takes
       tags:
         - Draft
   /interview-questions/{id}:

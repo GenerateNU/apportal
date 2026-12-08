@@ -32,7 +32,7 @@ func TestDraftBoardsMatchEachBoard(t *testing.T) {
 	ctx := context.Background()
 	var want []string
 	for _, r := range roles[:2] {
-		d, err := store.CreateDraft(ctx, cycle, r, 2, chief)
+		d, err := store.CreateDraft(ctx, cycle, &r, 2, chief)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +63,7 @@ func TestDraftBoardsMatchEachBoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(only) != 1 || only[0].RoleID != roles[1] {
+	if len(only) != 1 || *only[0].RoleID != roles[1] {
 		t.Fatalf("role filter: %+v", only)
 	}
 }

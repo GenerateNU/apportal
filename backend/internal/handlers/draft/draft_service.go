@@ -41,7 +41,31 @@ func (s *draftService) requireDraftEditable(ctx context.Context, draftID string)
 			return huma.Error409Conflict("This draft is finalized.")
 		}
 	}
-	return s.workflow.RequireOpeningWorkEditable(ctx, draft.CycleID, draft.RoleID, workflow.WorkDraft)
+	roles, err := s.boardRoles(ctx, draft.CycleID, draft.RoleID)
+	if err != nil {
+		return err
+	}
+	for _, r := range roles {
+		if err := s.workflow.RequireOpeningWorkEditable(ctx, draft.CycleID, r, workflow.WorkDraft); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *draftService) boardRoles(ctx context.Context, cycleID string, roleID *string) ([]string, error) {
+	if roleID != nil {
+		return []string{*roleID}, nil
+	}
+	roles, err := s.roleDB.ListCycleRoles(ctx, cycleID)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	ids := make([]string, len(roles))
+	for i, r := range roles {
+		ids[i] = r.ID
+	}
+	return ids, nil
 }
 
 // maxDraftRounds bounds the board so one bad number can't render thousands of
@@ -91,14 +115,30 @@ func (s *draftService) open(ctx context.Context, in *OpenDraftInput) (*DraftOutp
 	if err := s.access.CanCycle(ctx, access.ManageCycle, in.ID); err != nil {
 		return nil, err
 	}
-	if err := role.ParseRoleID(in.Body.RoleID); err != nil {
+	var roleID *string
+	switch {
+	case in.Body.AllRoles && in.Body.RoleID != "":
+		return nil, huma.Error422UnprocessableEntity("send role_id or all_roles, not both")
+	case !in.Body.AllRoles:
+		if err := role.ParseRoleID(in.Body.RoleID); err != nil {
+			return nil, err
+		}
+		roleID = &in.Body.RoleID
+	}
+	roles, err := s.boardRoles(ctx, in.ID, roleID)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.workflow.RequireOpeningWorkEditable(ctx, in.ID, in.Body.RoleID, workflow.WorkDraft); err != nil {
-		return nil, err
+	if len(roles) == 0 {
+		return nil, huma.Error422UnprocessableEntity("this cycle has no positions to draft")
 	}
-	if err := s.workflow.RequirePreferenceListClosed(ctx, in.ID, in.Body.RoleID); err != nil {
-		return nil, err
+	for _, r := range roles {
+		if err := s.workflow.RequireOpeningWorkEditable(ctx, in.ID, r, workflow.WorkDraft); err != nil {
+			return nil, err
+		}
+		if err := s.workflow.RequirePreferenceListClosed(ctx, in.ID, r); err != nil {
+			return nil, err
+		}
 	}
 	rounds := in.Body.Rounds
 	if rounds == 0 {
@@ -107,11 +147,18 @@ func (s *draftService) open(ctx context.Context, in *OpenDraftInput) (*DraftOutp
 	if rounds > maxDraftRounds {
 		return nil, huma.Error422UnprocessableEntity("rounds is too large")
 	}
-	if err := role.RequireCycleRole(ctx, s.roleDB, in.ID, in.Body.RoleID); err != nil {
-		return nil, err
+	if roleID != nil {
+		if err := role.RequireCycleRole(ctx, s.roleDB, in.ID, *roleID); err != nil {
+			return nil, err
+		}
 	}
-	draft, err := s.draftDB.CreateDraft(ctx, in.ID, in.Body.RoleID, rounds, utils.CurrentActor(ctx).NUID)
-	if err != nil {
+	draft, err := s.draftDB.CreateDraft(ctx, in.ID, roleID, rounds, utils.CurrentActor(ctx).NUID)
+	switch {
+	case errors.Is(err, ErrPerRoleBoardsExist):
+		return nil, huma.Error409Conflict("positions already have their own boards; delete them to draft every position together")
+	case errors.Is(err, ErrAllRolesBoardExists):
+		return nil, huma.Error409Conflict("this cycle drafts every position together on one board")
+	case err != nil:
 		return nil, utils.StoreErr(err)
 	}
 	return &DraftOutput{Body: draft}, nil
@@ -195,6 +242,45 @@ func (s *draftService) setTeams(ctx context.Context, in *SetDraftTeamsInput) (*D
 		}
 	}
 	if err := s.draftDB.SetDraftTeams(ctx, in.ID, in.Body.PreferenceListIDs); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	board, err := s.draftDB.DraftBoard(ctx, draft)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return &DraftBoardOutput{Body: board}, nil
+}
+
+func (s *draftService) setTeamMaxPicks(ctx context.Context, in *SetDraftTeamMaxPicksInput) (*DraftBoardOutput, error) {
+	return s.setMaxPicks(ctx, in.ID, func(draftID string) error {
+		return s.draftDB.SetTeamMaxPicks(ctx, draftID, in.TeamID, in.Body.MaxPicks)
+	})
+}
+
+func (s *draftService) setAllMaxPicks(ctx context.Context, in *SetDraftMaxPicksInput) (*DraftBoardOutput, error) {
+	return s.setMaxPicks(ctx, in.ID, func(draftID string) error {
+		return s.draftDB.SetAllTeamsMaxPicks(ctx, draftID, in.Body.MaxPicks)
+	})
+}
+
+func (s *draftService) setMaxPicks(ctx context.Context, id string, set func(draftID string) error) (*DraftBoardOutput, error) {
+	if err := s.access.CanCycleOf(ctx, access.ManageCycle, "drafts", id); err != nil {
+		return nil, err
+	}
+	if err := s.requireDraftEditable(ctx, id); err != nil {
+		return nil, err
+	}
+	draft, err := s.draftDB.GetDraftByID(ctx, id)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	if draft.Status == models.DraftComplete {
+		return nil, huma.Error409Conflict("reopen the draft to change a team's limit")
+	}
+	if err := set(draft.ID); err != nil {
+		if errors.Is(err, ErrBelowPicksMade) {
+			return nil, huma.Error422UnprocessableEntity("a team already has more picks than that; remove some first")
+		}
 		return nil, utils.StoreErr(err)
 	}
 	board, err := s.draftDB.DraftBoard(ctx, draft)
@@ -361,11 +447,17 @@ func (s *draftService) finish(ctx context.Context, in *DraftIDInput) (*FinishDra
 	if draft.Status != models.DraftComplete {
 		return nil, huma.Error409Conflict("finish the draft before closing out decisions")
 	}
-	rejected, _, err := s.workflow.Decide(ctx, draft.CycleID, draft.RoleID, nil)
+	roles, err := s.boardRoles(ctx, draft.CycleID, draft.RoleID)
 	if err != nil {
-		return nil, workflow.HTTPErr(err)
+		return nil, err
 	}
 	out := &FinishDraftOutput{}
-	out.Body.Rejected = len(rejected)
+	for _, r := range roles {
+		rejected, _, err := s.workflow.Decide(ctx, draft.CycleID, r, nil)
+		if err != nil {
+			return nil, workflow.HTTPErr(err)
+		}
+		out.Body.Rejected += len(rejected)
+	}
 	return out, nil
 }
