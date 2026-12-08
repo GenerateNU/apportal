@@ -9,13 +9,6 @@ import { Input } from '@/components/ui/input'
 import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
 import { PageSection } from '@/components/ui/page-section'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
 import { useCycleRolePicker } from '@/hooks/useRoleSelection'
 import type { DecisionKind, DecisionTemplate } from '@/lib/api/types'
@@ -27,6 +20,7 @@ import {
 } from '@/lib/queries/decisions'
 import { KIND_DESCRIPTION, KIND_LABEL } from '../../components/constants'
 import { useCycleHref } from '@/hooks/useCycleHref'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 
 const KINDS: DecisionKind[] = ['rejection_post_interview', 'rejection_generic']
 
@@ -65,23 +59,15 @@ export function LetterTemplatesClient() {
         }
         title="Letter templates"
         subtitle="Every unsent letter is built from these, so a fix here fixes all of them."
-        actions={
-          roleIds.length > 1 && (
-            <Select value={role} onValueChange={setRole}>
-              <SelectTrigger className="h-9 w-52" aria-label="Position">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {roleIds.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {roleLabel(r)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )
-        }
       />
+      {roleIds.length > 1 && (
+        <UnderlineTabs
+          className="border-b border-gray-200"
+          tabs={roleIds.map((r) => ({ id: r, label: roleLabel(r) }))}
+          value={role}
+          onChange={setRole}
+        />
+      )}
 
       <div className="text-text-muted flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
         <span>You can use:</span>

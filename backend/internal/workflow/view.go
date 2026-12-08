@@ -224,7 +224,7 @@ func loadTaskCounts(db *gorm.DB, cycleID, nuid string) ([]TaskCount, error) {
 			Joins("JOIN preference_lists pl ON pl.id = m.preference_list_id").
 			Where("pl.cycle_id = ? AND m.lead_nuid = ?", cycleID, nuid).Having("count(*) > 0"),
 		db.Table("drafts d").
-			Select("? AS kind, d.role_id::text AS role_id, count(DISTINCT d.id) AS total, count(DISTINCT d.id) FILTER (WHERE d.status = 'complete') AS done", TaskDraft).
+			Select("? AS kind, COALESCE(d.role_id::text, '') AS role_id, count(DISTINCT d.id) AS total, count(DISTINCT d.id) FILTER (WHERE d.status = 'complete') AS done", TaskDraft).
 			Joins("JOIN draft_teams t ON t.draft_id = d.id").
 			Joins("JOIN preference_list_members m ON m.preference_list_id = t.preference_list_id").
 			Where("d.cycle_id = ? AND m.lead_nuid = ? AND d.status <> 'setup'", cycleID, nuid).Group("d.role_id"),

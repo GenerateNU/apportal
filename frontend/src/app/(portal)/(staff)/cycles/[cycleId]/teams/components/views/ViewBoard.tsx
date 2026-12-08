@@ -56,7 +56,7 @@ export function ViewBoard({
               {lane.appIds.length}
             </span>
           </div>
-          <div className="flex max-h-[65vh] flex-col gap-2 overflow-y-auto">
+          <div className="flex max-h-[65vh] flex-col gap-2 overflow-y-auto overscroll-contain">
             {lane.appIds.length === 0 ? (
               <p className="text-text-faint border border-dashed border-gray-200 px-3 py-4 text-center text-xs">
                 No one

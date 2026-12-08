@@ -6,10 +6,14 @@ const ChangedEvent = "changed"
 
 func Topic(cycleID string) string { return "draft:" + cycleID }
 
-func (s *draftService) announce(cycleID, draftID, roleID string) {
+func (s *draftService) announce(cycleID, draftID string, roleID *string) {
+	role := ""
+	if roleID != nil {
+		role = *roleID
+	}
 	s.realtime.Publish(Topic(cycleID), ChangedEvent, map[string]string{
 		"draft_id": draftID,
-		"role_id":  roleID,
+		"role_id":  role,
 	})
 }
 

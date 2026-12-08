@@ -18,10 +18,12 @@ export function InterviewFormAnswers({
   cycleId,
   role,
   answers,
+  heading = true,
 }: {
   cycleId: string
   role: string
   answers: InterviewAnswer[]
+  heading?: boolean
 }) {
   const { data: form } = useInterviewForm(cycleId, role)
   const groups = interviewFormGroups(form)
@@ -30,7 +32,7 @@ export function InterviewFormAnswers({
 
   return (
     <div className="flex flex-col gap-5">
-      <SectionLabel as="h3">Interview form</SectionLabel>
+      {heading && <SectionLabel as="h3">Interview form</SectionLabel>}
       {groups.map((group) => {
         const total = groupScore(group.questions, answers)
         return (

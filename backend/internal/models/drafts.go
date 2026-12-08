@@ -20,13 +20,12 @@ func (s DraftStatus) Valid() bool {
 	return false
 }
 
-// Draft is one (cycle, role) board. Teams pick in snake order — first round
-// runs down the order, the next back up it, so the last team picks twice in a
-// row at the turn.
+// Draft is one board. Teams pick in snake order — first round runs down the
+// order, the next back up it, so the last team picks twice in a row at the turn.
 type Draft struct {
 	ID        string      `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	CycleID   string      `json:"cycle_id" gorm:"type:uuid;not null;uniqueIndex:drafts_cycle_id_role_id_key,priority:1"`
-	RoleID    string      `json:"role_id" gorm:"type:uuid;not null;uniqueIndex:drafts_cycle_id_role_id_key,priority:2"`
+	CycleID   string      `json:"cycle_id" gorm:"type:uuid;not null;uniqueIndex:drafts_cycle_id_role_id_key,priority:1;uniqueIndex:drafts_cycle_id_all_roles_key,where:role_id IS NULL"`
+	RoleID    *string     `json:"role_id,omitempty" gorm:"type:uuid;uniqueIndex:drafts_cycle_id_role_id_key,priority:2"`
 	Status    DraftStatus `json:"status" gorm:"not null;default:setup;check:drafts_status_check,status IN ('setup','active','complete')"`
 	Rounds    int         `json:"rounds" gorm:"type:integer;not null;default:1;check:drafts_rounds_check,rounds > 0"`
 	CreatedBy string      `json:"created_by" gorm:"not null"`
@@ -34,7 +33,7 @@ type Draft struct {
 	UpdatedAt time.Time   `json:"updated_at" gorm:"not null;default:now()"`
 	Cycle     Cycle       `json:"-" gorm:"foreignKey:CycleID;references:ID;constraint:OnDelete:CASCADE"`
 	Creator   User        `json:"-" gorm:"foreignKey:CreatedBy;references:NUID"`
-	Role      Role        `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:RESTRICT"`
+	Role      *Role       `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:RESTRICT"`
 }
 
 // DraftTeam is one seat in the order, backed by the preference_lists group
@@ -44,6 +43,7 @@ type DraftTeam struct {
 	DraftID          string         `json:"draft_id" gorm:"type:uuid;not null;uniqueIndex:draft_teams_draft_id_preference_list_id_key,priority:1;index:idx_draft_teams_draft,priority:1"`
 	PreferenceListID string         `json:"preference_list_id" gorm:"type:uuid;not null;uniqueIndex:draft_teams_draft_id_preference_list_id_key,priority:2;index:idx_draft_teams_preference_list"`
 	Position         int            `json:"position" gorm:"type:integer;not null;index:idx_draft_teams_draft,priority:2"`
+	MaxPicks         *int           `json:"max_picks,omitempty" gorm:"type:integer;check:draft_teams_max_picks_check,max_picks >= 0"`
 	Draft            Draft          `json:"-" gorm:"foreignKey:DraftID;references:ID;constraint:OnDelete:CASCADE"`
 	PreferenceList   PreferenceList `json:"-" gorm:"foreignKey:PreferenceListID;references:ID;constraint:OnDelete:CASCADE"`
 }
@@ -77,6 +77,7 @@ type DraftPickDetail struct {
 	DraftPick
 	FullName string `json:"full_name"`
 	Email    string `json:"email"`
+	RoleID   string `json:"role_id"`
 }
 
 // DraftSlot names the team that owns one slot on the board. Sent explicitly

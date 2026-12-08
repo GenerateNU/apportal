@@ -47,10 +47,15 @@ import { ADVANCEABLE_STAGES, type CutoffDraft, previewEntries } from './cutoff'
 import { Stats } from '@/components/ui/facts'
 import { useCycleHref } from '@/hooks/useCycleHref'
 import { useStoredFlag } from '@/hooks/useStoredFlag'
-import { isSplit } from '@/lib/chief-votes'
 import { useChiefReviewsByApplicationIds } from '@/lib/queries/chief-reviews'
-import { useCurrentUser } from '@/lib/queries/users'
 import { ChiefVoteSummary, useCycleChiefNuids } from './ChiefVotes'
+import { useRouter } from 'next/navigation'
+import { Breadcrumbs } from '@/components/ui/breadcrumbs'
+import { PositionList } from '../../components/PositionList'
+import {
+  type PositionState,
+  usePositions,
+} from '../../assign-reviewers/components/ReviewsClient'
 
 const STAGE_LABEL: Record<string, string> = {
   interview: 'Interview',
@@ -62,46 +67,102 @@ const STAGE_LABEL: Record<string, string> = {
   rejected: 'Rejected',
 }
 
-export function CutoffClient() {
+export function CutoffClient({ roleId }: { roleId?: string }) {
+  const toCycle = useCycleHref()
   const scope = useCycleScope()
-  const { roleIds, roleLabel } = scope.roles
+  const name = roleId ? scope.roles.roleLabel(roleId) : ''
 
   return (
     <div className={PAGE_SHELL}>
       <PageHeader
-        title="Shortlist"
-        subtitle="Applicants selected to advance to the next round, ranked by score."
-        actions={
-          roleIds.length > 1 && (
-            <Select value={scope.roleId} onValueChange={scope.setRoleId}>
-              <SelectTrigger className="w-56" aria-label="Opening">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {roleIds.map((id) => (
-                  <SelectItem key={id} value={id}>
-                    {roleLabel(id)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )
+        back={
+          roleId ? (
+            <Breadcrumbs
+              items={[
+                { label: 'Shortlist', href: toCycle('/cycle/shortlist') },
+                { label: name },
+              ]}
+            />
+          ) : undefined
         }
+        title={roleId ? name : 'Shortlist'}
+        subtitle="Applicants selected to advance to the next round, ranked by score."
       />
-      {!scope.cycleId || !scope.roleId ? (
-        scope.isLoading || scope.roles.isLoading ? (
+      {!scope.cycleId ? (
+        scope.isLoading ? (
           <LoadingText />
         ) : (
           <EmptyState title="Pick a cycle with at least one opening" />
         )
-      ) : (
+      ) : roleId ? (
         <Ranking
-          key={`${scope.cycleId}:${scope.roleId}`}
+          key={`${scope.cycleId}:${roleId}`}
           cycleId={scope.cycleId}
-          roleId={scope.roleId}
+          roleId={roleId}
         />
+      ) : (
+        <ShortlistOverview cycleId={scope.cycleId} />
       )}
     </div>
+  )
+}
+
+function ShortlistOverview({ cycleId }: { cycleId: string }) {
+  const toCycle = useCycleHref()
+  const router = useRouter()
+  const { positions, isLoading } = usePositions()
+  const { data: board = [] } = useReviewBoard(cycleId, { history: true })
+  const only = positions.length === 1 ? positions[0].roleId : null
+  useEffect(() => {
+    if (only) router.replace(toCycle(`/cycle/shortlist/${only}`))
+  }, [only, router, toCycle])
+  if (only || isLoading) return <LoadingText />
+  if (positions.length === 0)
+    return <EmptyState title="Pick a cycle with at least one opening" />
+
+  function status(p: PositionState) {
+    const moved = board.some(
+      (r) =>
+        r.roleId === p.roleId &&
+        !ADVANCEABLE_STAGES.has(r.stage) &&
+        r.stage !== 'rejected' &&
+        r.stage !== 'withdrawn'
+    )
+    if (moved)
+      return <Badge className="bg-green-50 text-green-700">Shortlisted</Badge>
+    if (p.reviews === 0)
+      return <Badge className="text-text-muted">Not started</Badge>
+    const closed = !!p.reviewClosesAt && p.reviewClosesAt < new Date()
+    if (p.reviewed < p.reviews && !closed)
+      return (
+        <Badge className="bg-amber-50 text-amber-700">Waiting on reviews</Badge>
+      )
+    return (
+      <Badge className="bg-blue-50 text-blue-700">Ready to shortlist</Badge>
+    )
+  }
+
+  return (
+    <PositionList
+      columns={[
+        { label: 'Applicants' },
+        { label: 'Reviews in' },
+        { label: 'Status', width: 'minmax(10rem,1.2fr)' },
+      ]}
+      rows={positions.map((p) => ({
+        id: p.roleId,
+        name: p.name,
+        href: toCycle(`/cycle/shortlist/${p.roleId}`),
+        cells: [
+          p.applicants,
+          <span key="reviews" className="tabular-nums">
+            {p.reviewed}
+            <span className="text-text-subtle"> / {p.reviews}</span>
+          </span>,
+          status(p),
+        ],
+      }))}
+    />
   )
 }
 
@@ -167,10 +228,8 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   )
   const scored = questions.some((q) => q.question_type === 'score' && q.ranked)
 
-  const { data: me } = useCurrentUser()
   const chiefNuids = useCycleChiefNuids(cycleId)
   const [showVotes, setShowVotes] = useStoredFlag('shortlist-chief-votes', true)
-  const [splitsOnly, setSplitsOnly] = useState(false)
   const entryIds = useMemo(
     () => entries.map((e) => e.application_id),
     [entries]
@@ -178,15 +237,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   const { data: chiefReviews } = useChiefReviewsByApplicationIds(
     showVotes ? entryIds : []
   )
-  const splitIds = new Set(
-    entryIds.filter((id) =>
-      isSplit((chiefReviews[id] ?? []).map((r) => r.vote))
-    )
-  )
-  const filtering = showVotes && splitsOnly
-  const rows = filtering
-    ? entries.filter((e) => splitIds.has(e.application_id))
-    : entries
+  const rows = entries
 
   const inReview = entries.filter((e) => ADVANCEABLE_STAGES.has(e.stage))
   const toAdvance = inReview.filter((e) => e.included)
@@ -276,47 +327,51 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     (assigned.length === 0 || (reviewsIn < assigned.length && !reviewsClosed))
   ) {
     return (
-      <EmptyState
-        title="Shortlist opens once reviews are in"
-        description={
-          assigned.length === 0 ? (
-            'Assign reviewers and release reviews first.'
-          ) : (
-            <Stats
-              className="text-ink mt-2 justify-center"
-              items={[
-                {
-                  label: 'Reviews in',
-                  value: `${reviewsIn} of ${assigned.length}`,
-                },
-                due && { label: 'Reviews close', value: formatDeadline(due) },
-              ]}
-            />
-          )
-        }
-        action={
-          <Link
-            href={
-              assigned.length === 0
-                ? toCycle('/cycle/assign-reviewers')
-                : toCycle('/cycle/assign-reviewers')
-            }
-            className="text-ink inline-flex items-center gap-1 text-sm font-medium hover:underline"
-          >
-            {assigned.length === 0 ? 'Assign reviewers' : 'See progress'}{' '}
-            <ArrowRight size={14} />
-          </Link>
-        }
-      />
+      <>
+        <EmptyState
+          title="Shortlist opens once reviews are in"
+          description={
+            assigned.length === 0 ? (
+              'Assign reviewers and release reviews first.'
+            ) : (
+              <Stats
+                className="text-ink mt-2 justify-center"
+                items={[
+                  {
+                    label: 'Reviews in',
+                    value: `${reviewsIn} of ${assigned.length}`,
+                  },
+                  due && { label: 'Reviews close', value: formatDeadline(due) },
+                ]}
+              />
+            )
+          }
+          action={
+            <Link
+              href={
+                assigned.length === 0
+                  ? toCycle('/cycle/assign-reviewers')
+                  : toCycle('/cycle/assign-reviewers')
+              }
+              className="text-ink inline-flex items-center gap-1 text-sm font-medium hover:underline"
+            >
+              {assigned.length === 0 ? 'Assign reviewers' : 'See progress'}{' '}
+              <ArrowRight size={14} />
+            </Link>
+          }
+        />
+      </>
     )
   }
 
   if (entries.length === 0) {
     return (
-      <EmptyState
-        title="No applicants for this opening yet"
-        description="Once reviews come in, applicants show up here ranked."
-      />
+      <>
+        <EmptyState
+          title="No applicants for this opening yet"
+          description="Once reviews come in, applicants show up here ranked."
+        />
+      </>
     )
   }
 
@@ -335,56 +390,6 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
           </Link>
         </Notice>
       ) : null}
-
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <label className="text-ink flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={showVotes}
-            onCheckedChange={(v) => {
-              setShowVotes(v === true)
-              if (v !== true) setSplitsOnly(false)
-            }}
-          />
-          Show chief votes
-        </label>
-        {showVotes && (
-          <label
-            className={cn(
-              'flex items-center gap-2 text-sm',
-              splitIds.size === 0 ? 'text-text-subtle' : 'text-ink'
-            )}
-          >
-            <Checkbox
-              checked={splitsOnly}
-              disabled={splitIds.size === 0 && !splitsOnly}
-              onCheckedChange={(v) => setSplitsOnly(v === true)}
-            />
-            Splits only
-            <span className="text-text-muted tabular-nums">
-              {splitIds.size}
-            </span>
-          </label>
-        )}
-        <span className="flex-1" />
-        <Button asChild>
-          <Link href={toCycle(`/cycle/shortlist/vote?role=${roleId}`)}>
-            Vote
-            {showVotes && (
-              <span className="tabular-nums opacity-70">
-                {
-                  inReview.filter((e) =>
-                    (chiefReviews[e.application_id] ?? []).some(
-                      (r) => r.reviewer_nuid === me?.nuid && r.vote
-                    )
-                  ).length
-                }
-                /{inReview.length}
-              </span>
-            )}
-            <ArrowRight />
-          </Link>
-        </Button>
-      </div>
 
       <Card padding="none">
         <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3">
@@ -428,6 +433,19 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
           <span className="text-text-subtle ml-auto text-xs">
             {dirty || saving ? 'Saving…' : 'Saved'}
           </span>
+          <label className="text-ink flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={showVotes}
+              onCheckedChange={(v) => setShowVotes(v === true)}
+            />
+            Show chief votes
+          </label>
+          <Button size="sm" asChild>
+            <Link href={toCycle(`/cycle/shortlist/${roleId}/vote`)}>
+              Vote
+              <ArrowRight />
+            </Link>
+          </Button>
         </div>
 
         <div className="max-h-[60vh] overflow-auto">
@@ -454,7 +472,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                 <th className="px-3 py-2">Applicant</th>
                 <th className="px-3 py-2 text-right">Average</th>
                 <th className="px-3 py-2 text-right">Z-score</th>
-                {showVotes && <th className="px-3 py-2">Chief votes</th>}
+                {showVotes && <th className="py-2 pr-3 pl-10">Chief votes</th>}
                 <th className="w-40 px-3 py-2" />
               </tr>
             </thead>
@@ -486,8 +504,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                       <td className="text-text-subtle px-2 py-2 tabular-nums">
                         {e.rank == null
                           ? '—'
-                          : !filtering &&
-                              i > 0 &&
+                          : i > 0 &&
                               entries[i - 1].normalized_score ===
                                 e.normalized_score
                             ? '='
@@ -525,7 +542,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                           : '—'}
                       </td>
                       {showVotes && (
-                        <td className="px-3 py-2">
+                        <td className="py-2 pr-3 pl-10">
                           <ChiefVoteSummary
                             reviews={chiefReviews[e.application_id] ?? []}
                             chiefNuids={chiefNuids}
@@ -559,17 +576,15 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                         )}
                       </td>
                     </tr>
-                    {!filtering &&
-                      i === lastAbove &&
-                      current.mode !== 'none' && (
-                        <tr>
-                          <td colSpan={showVotes ? 7 : 6} className="p-0">
-                            <div className="border-ink text-ink flex items-center gap-3 border-t-2 border-dashed px-3 py-0.5 text-[10px] font-semibold tracking-wider uppercase">
-                              Cutoff
-                            </div>
-                          </td>
-                        </tr>
-                      )}
+                    {i === lastAbove && current.mode !== 'none' && (
+                      <tr>
+                        <td colSpan={showVotes ? 7 : 6} className="p-0">
+                          <div className="border-ink text-ink flex items-center gap-3 border-t-2 border-dashed px-3 py-0.5 text-[10px] font-semibold tracking-wider uppercase">
+                            Cutoff
+                          </div>
+                        </td>
+                      </tr>
+                    )}
                   </Fragment>
                 )
               })}
@@ -613,12 +628,13 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
             </span>
           </span>
           <Button
+            size="lg"
             disabled={
               toAdvance.length === 0 || dirty || saving || advance.isPending
             }
             onClick={() => setConfirmAdvance(true)}
           >
-            Advance {toAdvance.length || ''} to {nextLabel}
+            Advance {toAdvance.length || ''} to {nextLabel.toLowerCase()}
             <ArrowRight />
           </Button>
         </div>

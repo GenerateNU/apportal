@@ -10,7 +10,7 @@ A write the workflow flags as an override or destructive answers 409 with an err
 
 export type GetDraftBoardParams = {
 /**
- * Applicant role ID
+ * Applicant role ID; finds the all-positions board when the cycle has one
  */
 role_id?: string;
 };

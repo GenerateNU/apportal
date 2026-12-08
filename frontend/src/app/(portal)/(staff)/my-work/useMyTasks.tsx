@@ -75,8 +75,9 @@ export const NOUNS: Record<Phase['id'], [string, string]> = {
 
 export const TASK_STATE = {
   todo: { label: 'To do', className: 'bg-gray-100 text-ink' },
-  draft: { label: 'In progress', className: 'bg-chip-9-bg text-chip-9-text' },
-  done: { label: 'Submitted', className: 'bg-status-open/15 text-status-open' },
+  scheduled: { label: 'Scheduled', className: 'bg-blue-50 text-blue-700' },
+  draft: { label: 'In progress', className: 'bg-amber-50 text-amber-700' },
+  done: { label: 'Submitted', className: 'bg-green-50 text-green-700' },
   waiting: { label: 'Waiting', className: 'bg-gray-100 text-text-subtle' },
 }
 
@@ -129,7 +130,11 @@ export function useMyTasks() {
   useDraftRealtime(cycleId)
   const { data: boardsByRole } = useDraftBoards(cycleId, roleIds)
   const boards = useMemo(
-    () => Object.values(boardsByRole ?? {}),
+    () => [
+      ...new Map(
+        Object.values(boardsByRole ?? {}).map((b) => [b.id, b])
+      ).values(),
+    ],
     [boardsByRole]
   )
 
@@ -252,7 +257,7 @@ export function useMyTasks() {
       const teams = board.teams ?? []
       const mine = teams.find((t) => myListIds.has(t.preference_list_id))
       const onClock = teams.find((t) => t.id === board.on_the_clock_team_id)
-      const label = roleLabel(board.role_id)
+      const label = board.role_id ? roleLabel(board.role_id) : 'All positions'
       if (board.status === 'complete') return `${label} finished`
       return onClock && onClock.id === mine?.id
         ? `${label}: your team is on the clock`

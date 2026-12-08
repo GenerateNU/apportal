@@ -14,13 +14,6 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
   PREFERENCE_LIST_STATUS_BADGE,
   PREFERENCE_LIST_STATUS_LABEL,
 } from '@/lib/preference-list-status'
@@ -36,6 +29,7 @@ import { MembersDialog } from './MembersDialog'
 import { ApplicationDetail } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ApplicationDetail'
 import { Fact, Facts } from '@/components/ui/facts'
 import { useCycleHref } from '@/hooks/useCycleHref'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 
 export function ChiefTeamClient({ id }: { id: string }) {
   const toCycle = useCycleHref()
@@ -117,27 +111,6 @@ export function ChiefTeamClient({ id }: { id: string }) {
         subtitle={subtitle}
         actions={
           <>
-            {roleIds.length > 1 && (
-              <Select value={role} onValueChange={setPickedRole}>
-                <SelectTrigger className="h-9 w-52" aria-label="Position">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {roleIds.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      <span className="inline-flex items-center gap-2">
-                        {roleLabel(r)}
-                        <Count
-                          value={
-                            list.entries.filter((e) => e.role_id === r).length
-                          }
-                        />
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
             <Button variant="outline" onClick={() => setEditingMembers(true)}>
               <Users size={14} />
               Members
@@ -150,6 +123,18 @@ export function ChiefTeamClient({ id }: { id: string }) {
           </>
         }
       />
+      {roleIds.length > 1 && (
+        <UnderlineTabs
+          className="border-b border-gray-200"
+          tabs={roleIds.map((r) => ({
+            id: r,
+            label: roleLabel(r),
+            count: list.entries.filter((e) => e.role_id === r).length,
+          }))}
+          value={role}
+          onChange={setPickedRole}
+        />
+      )}
 
       {role && (
         <>

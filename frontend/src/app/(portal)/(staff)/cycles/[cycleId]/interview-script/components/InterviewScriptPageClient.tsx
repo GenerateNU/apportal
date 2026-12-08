@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import {
   ArrowDown,
-  ArrowRight,
   ArrowUp,
   CornerDownRight,
   Mic,
@@ -46,7 +45,7 @@ const INLINE =
   'field-sizing-content -mx-2 w-[calc(100%+1rem)] resize-none border border-transparent bg-transparent px-2 py-1.5 outline-none transition-colors placeholder:text-text-faint hover:border-gray-200 focus:border-gray-300'
 
 const SCRIPT_ROW =
-  'grid grid-cols-[minmax(0,1fr)_7rem_6rem_1.5rem] items-center gap-4 px-5'
+  'grid grid-cols-[minmax(0,1fr)_7rem_6rem] items-center gap-4 px-5'
 
 export function InterviewScriptPageClient() {
   const toCycle = useCycleHref()
@@ -81,7 +80,6 @@ export function InterviewScriptPageClient() {
               <span>Position</span>
               <span>Script</span>
               <span className="text-center">Questions</span>
-              <span />
             </div>
             {scope.roles.roleIds.map((id) => {
               const s = summaries.find((x) => x.role_id === id)
@@ -121,10 +119,6 @@ export function InterviewScriptPageClient() {
                     </span>
                     {summariesLoading ? '' : s?.script_questions || '—'}
                   </span>
-                  <ArrowRight
-                    size={16}
-                    className="text-text-subtle group-hover:text-ink shrink-0 justify-self-end transition-transform group-hover:translate-x-0.5"
-                  />
                 </div>
               )
             })}

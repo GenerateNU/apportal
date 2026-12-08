@@ -10,13 +10,6 @@ import { PAGE_SHELL } from '@/components/ui/page-shell'
 import { SearchInput } from '@/components/ui/search-input'
 import { SegmentedTabs } from '@/components/ui/segmented-tabs'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
   ApplicationDetail,
   toApplicantDetail,
 } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ApplicationDetail'
@@ -39,6 +32,7 @@ import { cn } from '@/lib/utils'
 import { Fact, Facts } from '@/components/ui/facts'
 import { useDraftRealtime } from '@/lib/realtime/useDraftRealtime'
 import { LiveIndicator } from '@/components/LiveIndicator'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 
 type RoleBoard = { roleId: string; board?: DraftBoard }
 
@@ -84,6 +78,7 @@ export function MyDraftClient() {
   const live = boards.filter((b) => isOpen(b.board))
   const current =
     boards.find((b) => b.roleId === roleId) ?? live[0] ?? boards[0]
+  const allPositions = boards.some((b) => b.board && !b.board.role_id)
 
   return (
     <div className={PAGE_SHELL}>
@@ -96,24 +91,6 @@ export function MyDraftClient() {
               <LiveIndicator status={realtime} />
             </span>
           }
-          actions={
-            current &&
-            boards.length > 1 && (
-              <Select value={current.roleId} onValueChange={setRoleId}>
-                <SelectTrigger className="w-56" aria-label="Position">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {boards.map((b) => (
-                    <SelectItem key={b.roleId} value={b.roleId}>
-                      {roleLabel(b.roleId)}
-                      {!isOpen(b.board) && ' (not open)'}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )
-          }
           subtitle={
             <Facts>
               {cycle?.name && <Fact icon={CalendarDays}>{cycle.name}</Fact>}
@@ -121,6 +98,22 @@ export function MyDraftClient() {
             </Facts>
           }
         />
+        {current && boards.length > 1 && !allPositions && (
+          <UnderlineTabs
+            className="border-b border-gray-200"
+            tabs={boards.map((b) => ({
+              id: b.roleId,
+              label: roleLabel(b.roleId),
+              suffix: !isOpen(b.board) && (
+                <span className="text-text-subtle text-xs font-normal">
+                  Not open
+                </span>
+              ),
+            }))}
+            value={current.roleId}
+            onChange={setRoleId}
+          />
+        )}
       </div>
 
       {!cycleId ? (
@@ -157,9 +150,9 @@ export function MyDraftClient() {
               )}
             </div>
             <ListSidebar
-              key={current.roleId}
+              key={allPositions ? 'all' : current.roleId}
               cycleId={cycleId}
-              roleIds={[current.roleId]}
+              roleIds={allPositions ? roleIds : [current.roleId]}
               myGroup={myGroup}
               drafted={drafted}
               roleLabel={roleLabel}
@@ -171,9 +164,12 @@ export function MyDraftClient() {
   )
 }
 
-function ourEntries(myGroup: PreferenceListDetail | undefined, roleId: string) {
+function ourEntries(
+  myGroup: PreferenceListDetail | undefined,
+  roleId?: string
+) {
   return (myGroup?.entries ?? [])
-    .filter((e) => e.role_id === roleId)
+    .filter((e) => !roleId || e.role_id === roleId)
     .sort((a, b) => a.rank - b.rank)
 }
 

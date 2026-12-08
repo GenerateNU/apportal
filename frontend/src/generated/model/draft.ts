@@ -15,7 +15,7 @@ export interface Draft {
   created_by: string;
   cycle_id: string;
   id: string;
-  role_id: string;
+  role_id?: string;
   rounds: number;
   status: string;
   updated_at: string;

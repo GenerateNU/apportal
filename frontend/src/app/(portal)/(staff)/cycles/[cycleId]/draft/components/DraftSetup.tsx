@@ -21,6 +21,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowUp, GripVertical, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { SectionLabel } from '@/components/ui/section-label'
 import type { DraftBoard, PreferenceListSummary } from '@/lib/api/types'
@@ -33,30 +34,30 @@ export function DraftSetup({
   board,
   groups,
   order,
-  rounds,
   onMove,
   onReorder,
-  onRoundsChange,
   onSave,
   onStart,
   saving,
   starting,
+  onSetLimit,
+  onSetAllLimits,
 }: {
   board: DraftBoard
   groups: PreferenceListSummary[]
   // Preference list ids, in pick order.
   order: string[]
-  rounds: number
   onMove: (index: number, direction: -1 | 1) => void
   // Drag drops a seat at an arbitrary index; onMove only ever shifts by one.
   onReorder: (from: number, to: number) => void
-  onRoundsChange: (rounds: number) => void
   onSave: () => void
   onStart: () => void
   saving: boolean
   starting: boolean
+  onSetLimit: (teamId: string, maxPicks: number | null) => void
+  onSetAllLimits: (maxPicks: number | null) => void
 }) {
-  const [roundsText, setRoundsText] = useState<string | null>(null)
+  const [sharedText, setSharedText] = useState<string | null>(null)
   const sensors = useSensors(
     // Without a threshold, a tap on the row's buttons starts a drag on touch.
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -75,6 +76,20 @@ export function DraftSetup({
   }
 
   const byId = new Map(groups.map((g) => [g.id, g]))
+  const seated = new Map(board.teams.map((t) => [t.preference_list_id, t]))
+  const picksOf = (t: { max_picks?: number }) => t.max_picks ?? board.rounds
+  const shared = board.teams[0] ? picksOf(board.teams[0]) : board.rounds
+  const [different, setDifferent] = useState(() =>
+    board.teams.some((t) => picksOf(t) !== shared)
+  )
+  const total = board.teams.reduce((n, t) => n + picksOf(t), 0)
+
+  function toggleDifferent(next: boolean) {
+    setDifferent(next)
+    if (next ? board.teams.some((t) => t.max_picks == null) : true) {
+      onSetAllLimits(shared)
+    }
+  }
   const unsaved =
     order.join(',') !== board.teams.map((t) => t.preference_list_id).join(',')
 
@@ -83,11 +98,13 @@ export function DraftSetup({
       <Card padding="none" className="flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionLabel>Draft order</SectionLabel>
-          <span className="text-text-subtle text-xs">
-            {order.length} teams × {rounds} rounds = {order.length * rounds}{' '}
-            picks
-          </span>
+          <span className="text-text-subtle text-xs">{total} picks</span>
         </div>
+
+        <p className="text-text-muted -mt-1 text-sm">
+          Snake order: round 1 runs top to bottom, round 2 back up, so the last
+          team picks twice at the turn.
+        </p>
 
         {order.length === 0 ? (
           <p className="text-text-muted text-sm">
@@ -114,6 +131,14 @@ export function DraftSetup({
                     name={byId.get(id)?.name ?? id}
                     memberNames={byId.get(id)?.member_names ?? []}
                     onMove={onMove}
+                    limit={
+                      seated.has(id) ? picksOf(seated.get(id)!) : undefined
+                    }
+                    onLimitChange={
+                      different && seated.has(id)
+                        ? (n) => onSetLimit(seated.get(id)!.id, n)
+                        : undefined
+                    }
                   />
                 ))}
               </ol>
@@ -123,26 +148,39 @@ export function DraftSetup({
       </Card>
 
       <Card padding="none" className="flex flex-col gap-3 p-5">
-        <SectionLabel>Rounds</SectionLabel>
-        <div className="flex flex-wrap items-center gap-3">
-          <Input
-            id="draft-rounds"
-            type="number"
-            min={1}
-            value={roundsText ?? String(rounds)}
-            onChange={(e) => {
-              setRoundsText(e.target.value)
-              const n = Number(e.target.value)
-              if (Number.isInteger(n) && n >= 1) onRoundsChange(n)
-            }}
-            onBlur={() => setRoundsText(null)}
-            aria-label="Rounds"
-            className="h-9 w-24"
-          />
-          <span className="text-text-muted text-sm">
-            How many times around the board. You can add more mid-draft.
-          </span>
+        <SectionLabel>Picks per team</SectionLabel>
+        <div className="flex flex-wrap items-center gap-4">
+          {!different && (
+            <Input
+              type="number"
+              min={1}
+              value={sharedText ?? String(shared)}
+              onChange={(e) => setSharedText(e.target.value)}
+              onBlur={() => {
+                if (sharedText === null) return
+                const n = Number(sharedText)
+                setSharedText(null)
+                if (Number.isInteger(n) && n >= 1 && n !== shared) {
+                  onSetAllLimits(n)
+                }
+              }}
+              aria-label="Picks per team"
+              className="h-9 w-24"
+            />
+          )}
+          <label className="text-text-muted flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={different}
+              onCheckedChange={(v) => toggleDifferent(v === true)}
+            />
+            Different for each team
+          </label>
         </div>
+        {different && (
+          <p className="text-text-subtle text-xs">
+            Set each team&apos;s number in the order above.
+          </p>
+        )}
       </Card>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -175,6 +213,8 @@ function SeatRow({
   name,
   memberNames,
   onMove,
+  limit,
+  onLimitChange,
 }: {
   id: string
   index: number
@@ -182,7 +222,10 @@ function SeatRow({
   name: string
   memberNames: string[]
   onMove: (index: number, direction: -1 | 1) => void
+  limit?: number
+  onLimitChange?: (maxPicks: number | null) => void
 }) {
+  const [limitText, setLimitText] = useState<string | null>(null)
   const {
     attributes,
     listeners,
@@ -222,6 +265,23 @@ function SeatRow({
           {memberNames.length ? memberNames.join(', ') : 'No members'}
         </span>
       </div>
+      {onLimitChange && (
+        <Input
+          type="number"
+          min={0}
+          value={limitText ?? (limit == null ? '' : String(limit))}
+          onChange={(e) => setLimitText(e.target.value)}
+          onBlur={() => {
+            if (limitText === null) return
+            const n = Number(limitText)
+            setLimitText(null)
+            if (Number.isInteger(n) && n >= 0 && n !== limit) onLimitChange(n)
+          }}
+          aria-label={`Most picks for ${name}`}
+          title="Most applicants this team takes"
+          className="h-8 w-24"
+        />
+      )}
       <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"

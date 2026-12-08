@@ -55,8 +55,10 @@ export function OnTheClockPanel({
         <p className="text-text-muted text-sm">
           {board.status === 'complete'
             ? 'This draft is complete.'
-            : board.picks.length >= board.rounds * board.teams.length
-              ? 'Every slot is filled. Add a round to keep going.'
+            : board.picks.length >= (board.slots ?? []).length
+              ? board.teams.every((t) => t.max_picks != null)
+                ? 'Every team has its picks. Finish the draft when you’re ready.'
+                : 'Every slot is filled. Add a round to keep going.'
               : 'Nothing is on the clock.'}
         </p>
       </Card>
@@ -66,7 +68,7 @@ export function OnTheClockPanel({
   const round = roundOf(board.on_the_clock, board.teams.length)
   // Entries for this board's role only; the group ranks every role in one list.
   const entries = (teamList?.entries ?? [])
-    .filter((e) => e.role_id === board.role_id)
+    .filter((e) => !board.role_id || e.role_id === board.role_id)
     .sort((a, b) => a.rank - b.rank)
   const available = pool.filter((a) => !takenByApplicationId[a.id])
 
@@ -124,7 +126,8 @@ export function OnTheClockPanel({
           </p>
         ) : entries.length === 0 ? (
           <p className="text-text-muted text-sm">
-            This group hasn&apos;t ranked anyone for this role.
+            This group hasn&apos;t ranked anyone
+            {board.role_id && ' for this role'}.
           </p>
         ) : (
           <ol className="flex flex-col gap-2">

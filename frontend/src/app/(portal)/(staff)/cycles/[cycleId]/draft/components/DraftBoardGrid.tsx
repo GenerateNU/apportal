@@ -42,6 +42,8 @@ export function DraftBoardGrid({
     )
   }
   const pickBySlot = new Map(board.picks.map((p) => [p.pick_number, p]))
+  const madeBy = (teamId: string) =>
+    board.picks.filter((p) => p.draft_team_id === teamId).length
   const rounds = Array.from({ length: board.rounds }, (_, i) => i + 1)
   const slotByTeamRound = new Map(
     (board.slots ?? []).map((slot) => [
@@ -74,6 +76,10 @@ export function DraftBoardGrid({
                       {team.member_names.join(', ')}
                     </span>
                   )}
+                  <span className="text-text-subtle mt-1 block font-sans text-xs font-normal tracking-normal normal-case">
+                    {madeBy(team.id)}
+                    {team.max_picks != null && ` / ${team.max_picks}`} picks
+                  </span>
                 </th>
               ))}
             </tr>

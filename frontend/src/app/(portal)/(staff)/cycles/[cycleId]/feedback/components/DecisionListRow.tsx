@@ -1,6 +1,5 @@
 'use client'
 
-import { ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import type { DecisionRow, DecisionTemplate } from '@/lib/api/types'
 import { STATUS_BADGE, STATUS_LABEL, isDecided } from './constants'
@@ -33,10 +32,6 @@ export function DecisionListRow({
         aria-expanded={open}
         className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-gray-50"
       >
-        <ChevronRight
-          size={16}
-          className={`text-text-faint shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}
-        />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="text-ink truncate text-sm font-medium">

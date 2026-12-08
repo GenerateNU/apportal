@@ -1,27 +1,20 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useMemo } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
 import { PAGE_SHELL } from '@/components/ui/page-shell'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import { ApplicationDetail } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ApplicationDetail'
 import { myWorkCrumbs } from '@/app/(portal)/(staff)/my-work/crumbs'
 import { APIError } from '@/lib/api/client'
-import { useApplication, useApplications } from '@/lib/queries/applications'
+import { useApplications } from '@/lib/queries/applications'
 import { useInterviewsByApplicationIds } from '@/lib/queries/interviews'
 import {
   usePreferenceList,
   usePreferenceListDeadlines,
+  usePreferenceListFrozenBy,
   usePreferenceListDetails,
   usePreferenceLists,
 } from '@/lib/queries/preference-lists'
@@ -30,11 +23,12 @@ import { useCurrentUser, useReviewerNames } from '@/lib/queries/users'
 import { MEETING_DAY_LABEL } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/meetingAvailability'
 import { formatDate } from '@/lib/utils'
 import { LeadTeamTab } from './LeadTeamTab'
-import { CandidateExplorer } from '../../components/CandidateExplorer'
+import { SubmitListButton } from './SubmitListButton'
+import { deadlinePassed } from './deadline'
+import { PositionList } from '@/app/(portal)/(staff)/cycles/[cycleId]/components/PositionList'
 import { Fact, Facts } from '@/components/ui/facts'
 import { Badge } from '@/components/ui/badge'
 import { CalendarDays, Clock, Users } from 'lucide-react'
-import { useCycleHref } from '@/hooks/useCycleHref'
 
 export function LeadPreferenceListClient({
   id,
@@ -43,8 +37,6 @@ export function LeadPreferenceListClient({
   id: string
   embedded?: boolean
 }) {
-  const toCycle = useCycleHref()
-  const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { data: list, isLoading, isError, error } = usePreferenceList(id)
@@ -63,16 +55,36 @@ export function LeadPreferenceListClient({
   const { data: summaries = [] } = usePreferenceLists(cycleId)
   const memberNames = summaries.find((l) => l.id === id)?.member_names ?? []
   const closesAtByRole = usePreferenceListDeadlines(cycleId, roleIds)
+  const frozenByRole = usePreferenceListFrozenBy(cycleId, roleIds)
 
   const roleParam = searchParams.get('role') ?? ''
-  const role = roleIds.includes(roleParam) ? roleParam : (roleIds[0] ?? '')
-
-  function setRole(next: string) {
+  const role = roleIds.includes(roleParam)
+    ? roleParam
+    : roleIds.length === 1
+      ? roleIds[0]
+      : ''
+  const roleHref = (next: string | null) => {
     const params = new URLSearchParams(searchParams.toString())
     params.delete('tab')
-    params.set('role', next)
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false })
+    if (next) params.set('role', next)
+    else params.delete('role')
+    return params.size ? `${pathname}?${params}` : pathname
   }
+  const lockReason = (r: string) =>
+    frozenByRole[r]
+      ? `${frozenByRole[r]} has started`
+      : deadlinePassed(closesAtByRole[r])
+        ? 'deadline passed'
+        : undefined
+  const groupLockReason =
+    roleIds.length > 0 && roleIds.every((r) => lockReason(r))
+      ? lockReason(roleIds[0])
+      : undefined
+  const { data: everyone = [] } = useApplications(
+    { cycle_id: cycleId, stages: 'selection' },
+    undefined,
+    { enabled: !!cycleId && !role }
+  )
 
   const { data: pool = [] } = useApplications(
     { cycle_id: cycleId, role_id: role, stages: 'selection' },
@@ -100,15 +112,6 @@ export function LeadPreferenceListClient({
     [applicationIds, interviews]
   )
 
-  const [openApplicationId, setOpenApplicationId] = useState<string | null>(
-    null
-  )
-  const pooled = pool.find((a) => a.id === openApplicationId)
-  const lazyApplication = useApplication(
-    openApplicationId && !pooled ? openApplicationId : ''
-  )
-  const openSummary = pooled ?? lazyApplication.data
-
   if (isError) {
     const missing = error instanceof APIError && error.status === 404
     return (
@@ -134,14 +137,6 @@ export function LeadPreferenceListClient({
     )
   }
 
-  const openPerson =
-    pooled ??
-    [
-      ...list.entries,
-      ...list.personal_entries,
-      ...groups.flatMap((g) => g.entries ?? []),
-    ].find((e) => e.application_id === openApplicationId)
-
   const team = (
     memberNames.length > 0
       ? memberNames
@@ -149,7 +144,7 @@ export function LeadPreferenceListClient({
   )
     .map((n) => (n === currentUser?.full_name ? 'you' : n.split(' ')[0]))
     .join(', ')
-  const deadline = closesAtByRole[role]
+  const deadline = role ? closesAtByRole[role] : undefined
   const subtitle = (
     <Facts>
       <span className="text-ink font-medium">{list.name}</span>
@@ -159,19 +154,29 @@ export function LeadPreferenceListClient({
           Meets {MEETING_DAY_LABEL[list.meeting_day]}
         </Fact>
       )}
-      {list.status === 'submitted' ? (
+      {deadline && <Fact icon={Clock}>Due {formatDate(deadline)}</Fact>}
+      {list.status === 'submitted' && (
         <Badge size="sm" className="bg-emerald-50 text-emerald-700">
           Submitted {formatDate(list.submitted_at)}
         </Badge>
-      ) : (
-        deadline && <Fact icon={Clock}>Due {formatDate(deadline)}</Fact>
       )}
     </Facts>
   )
 
-  return (
-    <div className={PAGE_SHELL}>
-      <div className="flex flex-col gap-3">
+  const unpicked = roleIds.filter(
+    (r) => !list.entries.some((e) => e.role_id === r)
+  )
+  const submit = (
+    <SubmitListButton
+      list={list}
+      roleIds={roleIds}
+      lockedReason={groupLockReason}
+    />
+  )
+
+  if (!role) {
+    return (
+      <div className={PAGE_SHELL}>
         <PageHeader
           back={
             embedded ? undefined : (
@@ -183,79 +188,99 @@ export function LeadPreferenceListClient({
           title="Preference list"
           subtitle={subtitle}
         />
-      </div>
-
-      {!role ? (
-        <EmptyState
-          title="No roles yet"
-          description="This cycle has no applicant roles to rank."
-        />
-      ) : (
-        <div className="flex flex-col gap-12">
-          <LeadTeamTab
-            key={role}
-            list={list}
-            role={role}
-            roleIds={roleIds}
-            pool={pool}
-            renderExplorer={(listAction) => (
-              <CandidateExplorer
-                cycleId={cycleId}
-                roleId={role}
-                listAction={listAction}
-                fullPageHref={(applicationId) =>
-                  toCycle(`/cycle/teams/${id}/applicants/${applicationId}`)
-                }
-              />
-            )}
-            groups={groups}
-            ratings={ratings}
-            closesAtByRole={closesAtByRole}
-            currentUserNuid={currentUser?.nuid}
-            initialTeamId={searchParams.get('team') ?? undefined}
-            onOpenApplicant={setOpenApplicationId}
-            roleTabs={
-              roleIds.length > 1 && (
-                <Select value={role} onValueChange={setRole}>
-                  <SelectTrigger
-                    aria-label="Position"
-                    className="mb-3 h-9 w-60"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {roleIds.map((r) => (
-                      <SelectItem key={r} value={r}>
-                        {roleLabel(r)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )
-            }
+        {roleIds.length === 0 ? (
+          <EmptyState
+            title="No roles yet"
+            description="This cycle has no applicant roles to rank."
           />
-        </div>
-      )}
+        ) : (
+          <div className="flex flex-col gap-4">
+            <PositionList
+              columns={[
+                { label: 'Ranked' },
+                { label: 'In Decisions' },
+                { label: 'Due' },
+                { label: 'Status', width: 'minmax(9rem,1fr)' },
+              ]}
+              rows={roleIds.map((r) => {
+                const ranked = list.entries.filter(
+                  (e) => e.role_id === r
+                ).length
+                const reason = lockReason(r)
+                return {
+                  id: r,
+                  name: roleLabel(r),
+                  href: roleHref(r),
+                  cells: [
+                    ranked,
+                    everyone.filter((a) => a.role_id === r).length,
+                    closesAtByRole[r] ? formatDate(closesAtByRole[r]) : '—',
+                    reason ? (
+                      <Badge key="s" className="text-text-muted bg-gray-100">
+                        Locked
+                      </Badge>
+                    ) : ranked > 0 ? (
+                      <Badge key="s" className="bg-emerald-50 text-emerald-700">
+                        Picked
+                      </Badge>
+                    ) : (
+                      <Badge key="s" className="text-text-muted bg-gray-100">
+                        Not started
+                      </Badge>
+                    ),
+                  ],
+                }
+              })}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-text-muted text-sm">
+                {list.status === 'submitted'
+                  ? `Submitted ${formatDate(list.submitted_at)}. You can still change it until the deadline.`
+                  : unpicked.length > 0
+                    ? `${unpicked.map((r) => roleLabel(r)).join(' and ')} ${unpicked.length === 1 ? 'has' : 'have'} no one picked yet.`
+                    : 'Every position has picks. Submit the whole list when your team agrees.'}
+              </p>
+              {submit}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
 
-      {openApplicationId && openSummary && openPerson && (
-        <ApplicationDetail
-          applicant={{
-            id: openSummary.id,
-            nuid: openSummary.user_nuid,
-            role: openSummary.role_id,
-            cycleId: openSummary.cycle_id,
-            stage: openSummary.stage,
-            submittedAt: openSummary.submitted_at,
-            fullName: openPerson.full_name,
-            email: openPerson.email,
-            returner: openPerson.returner,
-          }}
-          fullPageHref={toCycle(
-            `/cycle/teams/${id}/applicants/${openSummary.id}`
-          )}
-          onClose={() => setOpenApplicationId(null)}
-        />
-      )}
+  return (
+    <div className={PAGE_SHELL}>
+      <PageHeader
+        back={
+          roleIds.length > 1 ? (
+            <Breadcrumbs
+              items={[
+                { label: 'Preference list', href: roleHref(null) },
+                { label: roleLabel(role) },
+              ]}
+            />
+          ) : embedded ? undefined : (
+            <Breadcrumbs
+              items={myWorkCrumbs(cycleId, 'preference', list.name)}
+            />
+          )
+        }
+        title={roleLabel(role)}
+        subtitle={subtitle}
+        actions={roleIds.length === 1 ? submit : undefined}
+      />
+      <LeadTeamTab
+        key={role}
+        list={list}
+        role={role}
+        roleIds={roleIds}
+        pool={pool}
+        groups={groups}
+        ratings={ratings}
+        closesAtByRole={closesAtByRole}
+        frozenByRole={frozenByRole}
+        currentUserNuid={currentUser?.nuid}
+      />
     </div>
   )
 }

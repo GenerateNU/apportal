@@ -105,7 +105,7 @@ func TestDecisionLetterStage(t *testing.T) {
 func TestDraftPickStage(t *testing.T) {
 	f := newFixture(t)
 	drafts := draft.NewDraftDB(f.db)
-	list, board := uuid.NewString(), models.Draft{ID: uuid.NewString(), CycleID: f.cycleA, RoleID: f.roleA, Rounds: 2}
+	list, board := uuid.NewString(), models.Draft{ID: uuid.NewString(), CycleID: f.cycleA, RoleID: &f.roleA, Rounds: 2}
 	f.exec("INSERT INTO preference_lists (id, cycle_id, name, created_by) VALUES (?, ?, 'Team', ?)", list, f.cycleA, f.chiefA.NUID)
 	f.exec("INSERT INTO drafts (id, cycle_id, role_id, rounds, created_by) VALUES (?, ?, ?, 2, ?)", board.ID, f.cycleA, f.roleA, f.chiefA.NUID)
 	f.exec("INSERT INTO draft_teams (draft_id, preference_list_id, position) VALUES (?, ?, 0)", board.ID, list)

@@ -19,4 +19,5 @@ export interface DraftPickDetail {
   picked_at: string;
   picked_by: string;
   previous_stage: string;
+  role_id: string;
 }
