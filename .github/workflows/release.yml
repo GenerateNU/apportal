@@ -1,0 +1,32 @@
+# Netlify and DigitalOcean deploy prod from the `production` branch, so moving
+# it to a release's commit is the deploy. Re-run with an older tag to roll back.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to deploy (e.g. v1.2.0)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Point production at the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
+
+      # Force, so redeploying an older tag works as a rollback.
+      - run: git push --force origin HEAD:refs/heads/production
