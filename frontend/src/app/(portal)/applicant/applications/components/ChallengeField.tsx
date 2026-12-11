@@ -26,7 +26,10 @@ export function ChallengeField({
       className="flex scroll-mt-24 flex-col gap-2"
     >
       <div className="flex items-start justify-between gap-3">
-        <Label className="text-ink text-base font-semibold" htmlFor="challenge">
+        <Label
+          className="text-ink text-base font-semibold select-text"
+          htmlFor="challenge"
+        >
           {challenge.name}
         </Label>
         <span className="font-display text-destructive shrink-0 pt-1 text-[10px] tracking-wider uppercase">
