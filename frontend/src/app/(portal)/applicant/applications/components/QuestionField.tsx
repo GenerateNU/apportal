@@ -330,7 +330,7 @@ export function QuestionField({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex items-start justify-between gap-3">
-            <Label className="text-ink text-base leading-snug font-semibold">
+            <Label className="text-ink text-base leading-snug font-semibold select-text">
               {question.question_text}
             </Label>
             {question.is_required && (
