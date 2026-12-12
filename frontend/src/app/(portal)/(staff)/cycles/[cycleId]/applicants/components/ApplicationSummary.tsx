@@ -3,10 +3,7 @@
 import { ArrowUp } from 'lucide-react'
 import type { PositionSummary } from '@/generated/model'
 import { cn } from '@/lib/utils'
-
-function daysUntil(iso: string) {
-  return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)
-}
+import { calendarDaysUntil } from '@/lib/deadline'
 
 function closes(iso?: string) {
   if (!iso) return 'No deadline'
@@ -14,7 +11,7 @@ function closes(iso?: string) {
     month: 'short',
     day: 'numeric',
   })
-  const days = daysUntil(iso)
+  const days = calendarDaysUntil(new Date(iso))
   if (days < 0) return `Closed ${date}`
   if (days === 0) return 'Closes today'
   return `${days}d left`

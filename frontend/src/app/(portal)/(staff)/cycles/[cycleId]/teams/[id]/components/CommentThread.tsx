@@ -5,6 +5,7 @@ import { Loader2, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import type { PreferenceListComment } from '@/lib/api/types'
+import { formatDeadline } from '@/lib/deadline'
 
 type ThreadComment = Pick<
   PreferenceListComment,
@@ -94,7 +95,7 @@ export function CommentThread({
                     {c.body}
                   </p>
                   <p className="text-text-faint mt-1.5 flex items-center gap-2 text-xs">
-                    {new Date(c.created_at).toLocaleString()}
+                    {formatDeadline(new Date(c.created_at))}
                     {edited && <span className="italic">Edited</span>}
                   </p>
                 </div>

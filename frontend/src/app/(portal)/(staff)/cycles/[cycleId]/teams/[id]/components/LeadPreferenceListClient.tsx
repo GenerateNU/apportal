@@ -29,6 +29,7 @@ import { PositionList } from '@/app/(portal)/(staff)/cycles/[cycleId]/components
 import { Fact, Facts } from '@/components/ui/facts'
 import { Badge } from '@/components/ui/badge'
 import { CalendarDays, Clock, Users } from 'lucide-react'
+import { formatDeadline } from '@/lib/deadline'
 
 export function LeadPreferenceListClient({
   id,
@@ -154,7 +155,9 @@ export function LeadPreferenceListClient({
           Meets {MEETING_DAY_LABEL[list.meeting_day]}
         </Fact>
       )}
-      {deadline && <Fact icon={Clock}>Due {formatDate(deadline)}</Fact>}
+      {deadline && (
+        <Fact icon={Clock}>Due {formatDeadline(new Date(deadline))}</Fact>
+      )}
       {list.status === 'submitted' && (
         <Badge size="sm" className="bg-emerald-50 text-emerald-700">
           Submitted {formatDate(list.submitted_at)}
@@ -214,7 +217,9 @@ export function LeadPreferenceListClient({
                   cells: [
                     ranked,
                     everyone.filter((a) => a.role_id === r).length,
-                    closesAtByRole[r] ? formatDate(closesAtByRole[r]) : '—',
+                    closesAtByRole[r]
+                      ? formatDeadline(new Date(closesAtByRole[r]))
+                      : '—',
                     reason ? (
                       <Badge key="s" className="text-text-muted bg-gray-100">
                         Locked

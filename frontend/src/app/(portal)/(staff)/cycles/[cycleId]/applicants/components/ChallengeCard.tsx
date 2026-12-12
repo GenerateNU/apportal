@@ -14,6 +14,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatDate } from '@/lib/utils'
 import { Stats } from '@/components/ui/facts'
+import { formatDeadline } from '@/lib/deadline'
 
 const CHALLENGE_METRIC_LABEL: { key: keyof ChallengeMetrics; label: string }[] =
   [
@@ -113,7 +114,7 @@ export function ChallengeCard({
               <span className="text-ink text-base font-semibold">{c.name}</span>
               {c.due_at && (
                 <span className="text-text-muted text-xs">
-                  Due {formatDate(c.due_at)}
+                  Due {formatDeadline(new Date(c.due_at))}
                 </span>
               )}
             </div>

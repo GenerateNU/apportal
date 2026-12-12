@@ -4,20 +4,20 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Calendar, FileQuestion } from 'lucide-react'
 import type { Application, ApplicationTemplate, Cycle } from '@/lib/api/types'
-import { cn, formatDate } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { APPLICANT_STATUS } from '../lib/status'
 import { Badge } from '@/components/ui/badge'
-
-const DAY_MS = 24 * 60 * 60 * 1000
+import { calendarDaysUntil, formatDeadline } from '@/lib/deadline'
 
 function closingLabel(closesAt: string, now: number) {
-  const days = Math.ceil((new Date(closesAt).getTime() - now) / DAY_MS)
-  if (days < 0) return { text: `Closed ${formatDate(closesAt)}`, soon: false }
+  const days = calendarDaysUntil(new Date(closesAt), new Date(now))
+  if (days < 0)
+    return { text: `Closed ${formatDeadline(new Date(closesAt))}`, soon: false }
   if (days === 0) return { text: 'Closes today', soon: true }
   if (days === 1) return { text: 'Closes tomorrow', soon: true }
   if (days <= 3) return { text: `Closes in ${days} days`, soon: true }
-  return { text: `Closes ${formatDate(closesAt)}`, soon: false }
+  return { text: `Closes ${formatDeadline(new Date(closesAt))}`, soon: false }
 }
 
 export function ApplicationRoleCard({
