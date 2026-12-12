@@ -30,9 +30,10 @@ import {
   visibleError,
 } from '@/app/(portal)/applicant/applications/lib/validation'
 import { REVIEWED_TEXT } from '../../constants'
+import { calendarDaysUntil, formatDeadline } from '@/lib/deadline'
 
 function dueLabel(iso: string) {
-  const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)
+  const days = calendarDaysUntil(new Date(iso))
   if (days > 1) return `Due in ${days} days`
   if (days === 1) return 'Due tomorrow'
   if (days === 0) return 'Due today'
@@ -157,10 +158,7 @@ export function ReviewForm({
         {reviewClosesAt && !submitted && (
           <p
             className="text-text-muted mb-4 text-xs"
-            title={new Date(reviewClosesAt).toLocaleString(undefined, {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-            })}
+            title={formatDeadline(new Date(reviewClosesAt))}
           >
             {dueLabel(reviewClosesAt)}
           </p>

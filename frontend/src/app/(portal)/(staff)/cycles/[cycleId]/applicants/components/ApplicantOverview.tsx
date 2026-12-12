@@ -47,6 +47,7 @@ import { ReviewTeam } from './ReviewTeam'
 import { InterviewFormAnswers } from '@/app/(portal)/(staff)/my-interviews/[id]/components/InterviewFormAnswers'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { Fact } from '@/components/ui/facts'
+import { formatDeadline } from '@/lib/deadline'
 
 const SECTION_CLASS = 'flex flex-col gap-3 p-5'
 
@@ -497,7 +498,7 @@ export function ApplicantOverview({
                     {c.body}
                   </p>
                   <p className="text-text-faint mt-1.5 text-xs">
-                    {new Date(c.created_at).toLocaleString()}
+                    {formatDeadline(new Date(c.created_at))}
                   </p>
                 </Card>
               ))}

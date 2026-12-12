@@ -614,7 +614,7 @@ export function InterviewConductClient({
                               <p className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                                 <span>{c.author_name || c.author_nuid}</span>
                                 <span className="text-text-faint">
-                                  {new Date(c.created_at).toLocaleString()}
+                                  {formatDeadline(new Date(c.created_at))}
                                 </span>
                                 {edited && (
                                   <Badge size="sm" className="text-text-muted">

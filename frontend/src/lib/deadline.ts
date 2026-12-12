@@ -14,6 +14,13 @@ export function formatDeadline(date: Date) {
   return `${day} at ${time}`
 }
 
+export function calendarDaysUntil(date: Date, now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const end = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  // round, not floor: a DST day is 23 or 25 hours long
+  return Math.round((end.getTime() - start.getTime()) / DAY)
+}
+
 export function timeLeft(date: Date, now = new Date()) {
   const ms = date.getTime() - now.getTime()
   const abs = Math.abs(ms)

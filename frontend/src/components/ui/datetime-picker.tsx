@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import { formatDeadline } from '@/lib/deadline'
 
 function to24Hour(hours12: number, meridiem: 'AM' | 'PM') {
   if (hours12 === 12) return meridiem === 'PM' ? 12 : 0
@@ -93,9 +94,7 @@ function DateTimePicker({
   const monthName = month.toLocaleString('default', { month: 'short' })
   const year = month.getFullYear()
 
-  const formattedValue = value
-    ? `${value.toLocaleDateString()} ${hours12}:${String(minutes).padStart(2, '0')} ${meridiem}`
-    : ''
+  const formattedValue = value ? formatDeadline(value) : ''
 
   return (
     <Popover

@@ -19,6 +19,7 @@ import {
   type ReviewState,
 } from '../../my-reviews/constants'
 import { INTERVIEW_STATE_LABEL } from '../constants'
+import { formatDeadline } from '@/lib/deadline'
 
 // Same tracks as my-reviews' ReviewRow, plus one for the copy-email button
 // (that row's action lives in its own hover-arrow column instead).
@@ -100,7 +101,9 @@ export function InterviewRow({
 
       <span className="text-text-subtle hidden text-xs sm:flex">
         {scheduledAt && (
-          <Tooltip label="Interview scheduled">
+          <Tooltip
+            label={`Interview scheduled ${formatDeadline(new Date(scheduledAt))}`}
+          >
             <span className="flex items-center gap-1">
               <Clock className="h-3.5 w-3.5" />
               {shortDate(scheduledAt)}

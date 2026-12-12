@@ -23,13 +23,13 @@ import {
   PREFERENCE_LIST_STATUS_BADGE,
   PREFERENCE_LIST_STATUS_LABEL,
 } from '@/lib/preference-list-status'
-import { formatDate } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { feedbackState } from '@/app/(portal)/(staff)/cycles/[cycleId]/feedback/components/constants'
 import { Fact } from '@/components/ui/facts'
 import { CalendarClock } from 'lucide-react'
 import { cycleHref } from '@/lib/cycle-paths'
 import { useDraftRealtime } from '@/lib/realtime/useDraftRealtime'
+import { formatDeadline } from '@/lib/deadline'
 
 export type Task = {
   id: string
@@ -176,7 +176,7 @@ export function useMyTasks() {
         meta: (
           <Fact icon={CalendarClock}>
             {interview?.scheduled_at
-              ? formatDate(interview.scheduled_at)
+              ? formatDeadline(new Date(interview.scheduled_at))
               : 'Not scheduled yet'}
           </Fact>
         ),
