@@ -12,6 +12,7 @@ import type { ApplicationSummaryTagIds } from './applicationSummaryTagIds';
 
 export interface ApplicationSummary {
   availability?: unknown;
+  closes_at?: string;
   cycle_id: string;
   email: string;
   full_name: string;

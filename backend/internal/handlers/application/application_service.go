@@ -255,6 +255,9 @@ func (s *applicationService) listPage(ctx context.Context, filter ApplicationFil
 		if err := s.ownerView(ctx, mine...); err != nil {
 			return nil, utils.StoreErr(err)
 		}
+		if err := s.fillClosesAt(ctx, mine); err != nil {
+			return nil, utils.StoreErr(err)
+		}
 		return out, nil
 	}
 	for stage, n := range page.StageCounts {

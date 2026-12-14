@@ -14,6 +14,7 @@ export interface Application {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   availability?: unknown;
+  closes_at?: string;
   cycle_id: string;
   id: string;
   resume_url?: string;

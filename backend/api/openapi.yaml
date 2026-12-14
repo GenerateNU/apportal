@@ -209,6 +209,9 @@ components:
           readOnly: true
           type: string
         availability: {}
+        closes_at:
+          format: date-time
+          type: string
         cycle_id:
           type: string
         id:
@@ -324,6 +327,9 @@ components:
       additionalProperties: false
       properties:
         availability: {}
+        closes_at:
+          format: date-time
+          type: string
         cycle_id:
           type: string
         email:

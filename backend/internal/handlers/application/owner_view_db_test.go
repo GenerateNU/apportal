@@ -172,6 +172,9 @@ func TestListMineHidesDraftsPastDeadline(t *testing.T) {
 	got := map[string]bool{}
 	for _, a := range list.Body.Applications {
 		got[a.ID] = true
+		if a.ClosesAt == nil {
+			t.Errorf("application %s: closes_at missing", a.ID)
+		}
 	}
 	for id, shown := range want {
 		if got[id] != shown {

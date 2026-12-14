@@ -7,9 +7,9 @@ import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TABLE_FRAME } from '@/components/ui/table-styles'
 import type { Application, Branch, Cycle } from '@/lib/api/types'
-import { useOpenApplicationTemplates } from '@/lib/queries/application-templates'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { cn, formatDate } from '@/lib/utils'
+import { formatDeadline } from '@/lib/deadline'
 import { APPLICANT_STATUS } from '../lib/status'
 import { closingLabel } from './ApplicationRoleCard'
 
@@ -114,12 +114,7 @@ function ApplicationRows({
   branches: Branch[]
 }) {
   const { roleLabel } = useRoleLookup()
-  const { data: openTemplates = [] } = useOpenApplicationTemplates()
   const [now] = useState(() => Date.now())
-  const closesAt = useMemo(
-    () => new Map(openTemplates.map((t) => [t.role_id, t.closes_at])),
-    [openTemplates]
-  )
 
   return (
     <div className={TABLE_FRAME}>
@@ -141,8 +136,14 @@ function ApplicationRows({
         const branch = branches.find((b) => b.id === cycle?.branch_id)
         const isDraft = application.stage === 'draft'
         const status = APPLICANT_STATUS[application.stage]
-        const deadline = isDraft ? closesAt.get(application.role_id) : undefined
-        const closing = deadline ? closingLabel(deadline, now) : null
+        const closing = !application.closes_at
+          ? null
+          : isDraft
+            ? closingLabel(application.closes_at, now)
+            : {
+                text: formatDeadline(new Date(application.closes_at)),
+                soon: false,
+              }
         const href = isDraft
           ? `/apply/${application.cycle_id}/${application.role_id}?from=mine`
           : `/applicant/applications/${application.id}?from=mine`
