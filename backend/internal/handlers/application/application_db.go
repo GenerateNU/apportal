@@ -224,6 +224,9 @@ func applicationsFrom(db *gorm.DB, f ApplicationFilter, scope applicationFilterS
 	}
 	if !f.IncludeDraft {
 		q = q.Where("a.stage != ?", models.StageDraft)
+	} else {
+		q = q.Where("NOT (a.stage = ? AND EXISTS (?))", models.StageDraft, db.Table("opening_deadlines od").Select("1").
+			Where("od.role_id = a.role_id AND od.step = ? AND od.kind = ? AND od.hard AND od.due_at <= now()", models.StepApplications, models.KindApplicant))
 	}
 
 	for i, af := range answerFilters {
