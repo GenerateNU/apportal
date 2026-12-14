@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"time"
 
 	"github.com/GenerateNU/apportal/backend/internal/access"
 	"github.com/GenerateNU/apportal/backend/internal/models"
@@ -19,6 +20,38 @@ func (a *ApplicationDB) CycleStatuses(ctx context.Context, cycleIDs []string) (m
 		out[r.ID] = r.Status
 	}
 	return out, err
+}
+
+func (a *ApplicationDB) ApplicantDeadlines(ctx context.Context, roleIDs []string) (map[string]time.Time, error) {
+	var rows []models.OpeningDeadline
+	err := a.db.WithContext(ctx).
+		Where("role_id IN ? AND step = ? AND kind = ?", roleIDs, models.StepApplications, models.KindApplicant).
+		Find(&rows).Error
+	out := make(map[string]time.Time, len(rows))
+	for _, d := range rows {
+		out[d.RoleID] = d.DueAt
+	}
+	return out, err
+}
+
+func (s *applicationService) fillClosesAt(ctx context.Context, apps []*models.Application) error {
+	if len(apps) == 0 {
+		return nil
+	}
+	roles := make([]string, len(apps))
+	for i, a := range apps {
+		roles[i] = a.RoleID
+	}
+	due, err := s.applicationDB.ApplicantDeadlines(ctx, roles)
+	if err != nil {
+		return err
+	}
+	for _, a := range apps {
+		if d, ok := due[a.RoleID]; ok {
+			a.ClosesAt = &d
+		}
+	}
+	return nil
 }
 
 // ownerView shows an applicant none of the pipeline: staff tags never, and

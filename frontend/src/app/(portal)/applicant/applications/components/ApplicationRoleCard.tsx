@@ -10,7 +10,7 @@ import { APPLICANT_STATUS } from '../lib/status'
 import { Badge } from '@/components/ui/badge'
 import { calendarDaysUntil, formatDeadline, timeLeft } from '@/lib/deadline'
 
-function closingLabel(closesAt: string, now: number) {
+export function closingLabel(closesAt: string, now: number) {
   const ms = new Date(closesAt).getTime() - now
   if (ms >= 0 && ms < 24 * 60 * 60 * 1000)
     return {

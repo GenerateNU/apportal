@@ -124,3 +124,61 @@ func TestApplicantsDontSeeHiddenState(t *testing.T) {
 		t.Fatalf("once the cycle closes the outcome shows, tags stay hidden: %v %+v", err, got)
 	}
 }
+
+func TestListMineHidesDraftsPastDeadline(t *testing.T) {
+	db := testutil.TestDB(t)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if err := db.Exec(sql, args...).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	owner := "t" + uuid.NewString()[:12]
+	exec("INSERT INTO users (nuid, email, full_name) VALUES (?, ?, ?)", owner, owner+"@test.example", owner)
+	branch, cycle := uuid.NewString(), uuid.NewString()
+	exec("INSERT INTO branches (id, name) VALUES (?, ?)", branch, "test-"+branch)
+	exec("INSERT INTO cycles (id, branch_id, name, status, application_type) VALUES (?, ?, 'Test', 'open', 'member')", cycle, branch)
+	if err := workflow.EnsureSteps(db, cycle); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name  string
+		due   string
+		hard  bool
+		stage string
+		shown bool
+	}{
+		{"hard deadline passed", "now() - interval '1 hour'", true, "draft", false},
+		{"soft deadline passed", "now() - interval '1 hour'", false, "draft", true},
+		{"deadline ahead", "now() + interval '1 hour'", true, "draft", true},
+		{"submitted before deadline", "now() - interval '1 hour'", true, "submitted", true},
+	}
+	want := map[string]bool{}
+	for _, c := range cases {
+		role, app := uuid.NewString(), uuid.NewString()
+		exec("INSERT INTO roles (id, cycle_id, name) VALUES (?, ?, ?)", role, cycle, c.name)
+		exec("INSERT INTO opening_deadlines (cycle_id, role_id, step, kind, due_at, hard) VALUES (?, ?, 'applications', 'applicant', "+c.due+", ?)", cycle, role, c.hard)
+		exec("INSERT INTO applications (id, cycle_id, user_nuid, role_id, stage) VALUES (?, ?, ?, ?, ?)", app, cycle, owner, role, c.stage)
+		want[app] = c.shown
+	}
+
+	s := &applicationService{access: access.NewChecker(db), applicationDB: NewApplicationDB(db)}
+	me := testutil.WithActor(middleware.Actor{NUID: owner, Roles: []models.UserRole{models.UserRoleApplicant}})
+	list, err := s.listMine(me, &ListMyApplicationsInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, a := range list.Body.Applications {
+		got[a.ID] = true
+		if a.ClosesAt == nil {
+			t.Errorf("application %s: closes_at missing", a.ID)
+		}
+	}
+	for id, shown := range want {
+		if got[id] != shown {
+			t.Errorf("application %s: listed = %v, want %v", id, got[id], shown)
+		}
+	}
+}
