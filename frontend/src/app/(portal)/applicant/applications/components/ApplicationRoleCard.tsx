@@ -8,9 +8,15 @@ import { cn } from '@/lib/utils'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { APPLICANT_STATUS } from '../lib/status'
 import { Badge } from '@/components/ui/badge'
-import { calendarDaysUntil, formatDeadline } from '@/lib/deadline'
+import { calendarDaysUntil, formatDeadline, timeLeft } from '@/lib/deadline'
 
 function closingLabel(closesAt: string, now: number) {
+  const ms = new Date(closesAt).getTime() - now
+  if (ms >= 0 && ms < 24 * 60 * 60 * 1000)
+    return {
+      text: `Closes ${timeLeft(new Date(closesAt), new Date(now)).text}`,
+      soon: true,
+    }
   const days = calendarDaysUntil(new Date(closesAt), new Date(now))
   if (days < 0)
     return { text: `Closed ${formatDeadline(new Date(closesAt))}`, soon: false }
