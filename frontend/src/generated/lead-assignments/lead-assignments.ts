@@ -291,7 +291,7 @@ export const useUnassignAllLeads = <TError = ErrorModel | ErrorModel | ErrorMode
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Chief only. Once Reviews is released, removing someone is destructive and needs confirm_override=true.
+ * Chief only. Not allowed once the reviewer has submitted. Once Reviews is released, removing needs confirm_override=true.
  * @summary Remove a lead assignment
  */
 export const unassignLead = (

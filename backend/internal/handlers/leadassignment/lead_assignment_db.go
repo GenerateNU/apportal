@@ -71,10 +71,11 @@ func (l *LeadAssignmentDB) UnassignUnsubmitted(ctx context.Context, cycleID, rol
 
 func deleteUnsubmittedQuery(db *gorm.DB, cycleID, role string) *gorm.DB {
 	apps := db.Session(&gorm.Session{NewDB: true}).Model(&models.Application{}).Select("id").Where("cycle_id = ? AND role_id = ?", cycleID, role)
-	return db.Where("application_id IN (?)", apps).
-		Where(`NOT EXISTS (SELECT 1 FROM written_reviews wr WHERE wr.application_id = lead_assignments.application_id
-			AND wr.reviewer_nuid = lead_assignments.lead_nuid AND wr.submitted_at IS NOT NULL)`)
+	return db.Where("application_id IN (?)", apps).Where(unsubmitted)
 }
+
+const unsubmitted = `NOT EXISTS (SELECT 1 FROM written_reviews wr WHERE wr.application_id = lead_assignments.application_id
+	AND wr.reviewer_nuid = lead_assignments.lead_nuid AND wr.submitted_at IS NOT NULL)`
 
 // ListReviewerProgressForCycle pairs every assignment for one role in a cycle
 // with its review's submission time; the left join keeps unreviewed pairs.
@@ -100,7 +101,11 @@ func (l *LeadAssignmentDB) Unassign(ctx context.Context, id string, check Remove
 		if err := check(tx, app); err != nil {
 			return err
 		}
-		return tx.Where("id = ?", id).Delete(&models.LeadAssignment{}).Error
+		res := tx.Where("id = ?", id).Where(unsubmitted).Delete(&models.LeadAssignment{})
+		if res.Error == nil && res.RowsAffected == 0 {
+			return utils.ErrConflict
+		}
+		return res.Error
 	})
 }
 

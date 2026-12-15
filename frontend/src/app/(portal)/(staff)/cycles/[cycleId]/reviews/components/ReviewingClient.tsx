@@ -1,5 +1,6 @@
 'use client'
 
+import { ReturnerBadge } from '@/components/ReturnerBadge'
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -507,8 +508,11 @@ function Everyone({
                       onClick={() => setOpen(r.applicationId)}
                       className="flex w-full items-center gap-4 border-b border-gray-100 px-5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-gray-50"
                     >
-                      <span className="text-ink w-48 shrink-0 truncate text-sm font-medium">
-                        {r.name}
+                      <span className="text-ink flex w-48 shrink-0 items-center gap-1.5 text-sm font-medium">
+                        <span className="truncate">{r.name}</span>
+                        {r.returner && (
+                          <ReturnerBadge sameRole={r.roleReturner} />
+                        )}
                       </span>
                       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                         {r.reviewers.map((x) => (

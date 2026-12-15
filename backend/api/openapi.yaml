@@ -2659,8 +2659,12 @@ components:
           type:
             - array
             - "null"
+        returner:
+          type: boolean
         role_id:
           type: string
+        role_returner:
+          type: boolean
         scheduled_at:
           format: date-time
           type: string
@@ -2696,6 +2700,8 @@ components:
         - email
         - role_id
         - stage
+        - returner
+        - role_returner
         - started
         - done
         - interviewers
@@ -5006,6 +5012,21 @@ components:
         meeting_day:
           description: monday, tuesday, wednesday, or thursday; omit/null to clear
           type: string
+      type: object
+    SetReturnerInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SetReturnerInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        returner:
+          type: boolean
+      required:
+        - returner
       type: object
     SetStaffInputBody:
       additionalProperties: false
@@ -8452,6 +8473,64 @@ paths:
       summary: Reject one applicant now
       tags:
         - Decisions
+  /applications/{id}/returner:
+    put:
+      description: Chief only. Sets the hand-set returner flag on the applicant, which shows on all their applications. History from earlier cycles still counts when it's off.
+      operationId: set-applicant-returner
+      parameters:
+        - description: Application ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Application ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetReturnerInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Mark an applicant as having been in Generate
+      tags:
+        - Applications
   /applications/{id}/review-cutoff-override:
     delete:
       description: Chiefs and admins. Refused with 409 until the opening's reviews are in.
@@ -16854,7 +16933,7 @@ paths:
         - Interviews
   /lead-assignments/{id}:
     delete:
-      description: Chief only. Once Reviews is released, removing someone is destructive and needs confirm_override=true.
+      description: Chief only. Not allowed once the reviewer has submitted. Once Reviews is released, removing needs confirm_override=true.
       operationId: unassign-lead
       parameters:
         - in: path

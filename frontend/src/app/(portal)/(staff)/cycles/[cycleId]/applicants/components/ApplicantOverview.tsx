@@ -46,6 +46,7 @@ import { ORDERED_STAGES, stageBadge, stageLabel } from './constants'
 import { ResponseField } from './ResponseField'
 import { ReviewTeam } from './ReviewTeam'
 import { RejectButton } from './RejectButton'
+import { ReturnerToggle } from './ReturnerToggle'
 import { SkipReviewButton } from './SkipReviewButton'
 import { InterviewFormAnswers } from '@/app/(portal)/(staff)/my-interviews/[id]/components/InterviewFormAnswers'
 import { useRoleLookup } from '@/lib/queries/roles'
@@ -240,6 +241,14 @@ export function ApplicantOverview({
               )}
               {application?.returner && (
                 <ReturnerBadge sameRole={application.role_returner} showLabel />
+              )}
+              {isChief && application && applicant && (
+                <ReturnerToggle
+                  applicationId={applicationId}
+                  applicantNuid={applicantNuid}
+                  flagged={applicant.returner}
+                  derived={application.returner}
+                />
               )}
               <CandidateTags
                 applicationId={applicationId}

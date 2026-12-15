@@ -523,3 +523,17 @@ func (s *applicationService) delete(ctx context.Context, in *ApplicationIDInput)
 	}
 	return nil, nil
 }
+
+func (s *applicationService) setReturner(ctx context.Context, in *SetReturnerInput) (*ApplicationOutput, error) {
+	if err := utils.RequireUUIDs("application id", in.ID); err != nil {
+		return nil, err
+	}
+	if err := s.access.CanApplication(ctx, access.ChangeStage, in.ID); err != nil {
+		return nil, err
+	}
+	app, err := s.applicationDB.SetReturner(ctx, in.ID, in.Body.Returner)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return &ApplicationOutput{Body: app}, nil
+}

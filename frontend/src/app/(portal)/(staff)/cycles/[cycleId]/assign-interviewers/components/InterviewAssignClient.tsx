@@ -1,5 +1,6 @@
 'use client'
 
+import { ReturnerBadge } from '@/components/ReturnerBadge'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Pencil, Plus, Sparkles, Users, X } from 'lucide-react'
@@ -609,6 +610,9 @@ function Board({
                         />
                       )}
                       <span className="truncate">{r.name}</span>
+                      {r.returner && (
+                        <ReturnerBadge sameRole={r.roleReturner} />
+                      )}
                       {matching && !r.done && noSharedDay(r) && (
                         <span className="shrink-0 text-[10px] font-normal text-amber-600">
                           No shared day

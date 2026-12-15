@@ -108,4 +108,14 @@ func registerApplication(api huma.API, s *applicationService) {
 		DefaultStatus: http.StatusNoContent,
 		Errors:        []int{http.StatusUnauthorized, http.StatusNotFound},
 	}, s.delete)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "set-applicant-returner",
+		Method:      http.MethodPut,
+		Path:        "/applications/{id}/returner",
+		Summary:     "Mark an applicant as having been in Generate",
+		Description: "Chief only. Sets the hand-set returner flag on the applicant, which shows on all their applications. History from earlier cycles still counts when it's off.",
+		Tags:        []string{"Applications"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity},
+	}, s.setReturner)
 }

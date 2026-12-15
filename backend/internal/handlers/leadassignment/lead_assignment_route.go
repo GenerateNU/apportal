@@ -47,7 +47,7 @@ func registerLeadAssignment(api huma.API, s *leadAssignmentService) {
 		Method:        http.MethodDelete,
 		Path:          "/lead-assignments/{id}",
 		Summary:       "Remove a lead assignment",
-		Description:   "Chief only. Once Reviews is released, removing someone is destructive and needs confirm_override=true.",
+		Description:   "Chief only. Not allowed once the reviewer has submitted. Once Reviews is released, removing needs confirm_override=true.",
 		Tags:          []string{"Lead assignments"},
 		DefaultStatus: http.StatusNoContent,
 		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},

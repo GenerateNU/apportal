@@ -177,3 +177,10 @@ const (
 	ReturnerNone     ReturnerFilter = "false"
 	ReturnerSameRole ReturnerFilter = "role"
 )
+
+type SetReturnerInput struct {
+	ID   string `path:"id" doc:"Application ID"`
+	Body struct {
+		Returner bool `json:"returner"`
+	}
+}

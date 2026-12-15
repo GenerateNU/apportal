@@ -54,6 +54,20 @@ func TestReturnerComesFromHistoryOrTheFlag(t *testing.T) {
 	check(application.ReturnerSameRole, map[string][2]bool{sameRole: all[sameRole]})
 	check(application.ReturnerNone, map[string][2]bool{f.apps[0]: all[f.apps[0]]})
 
+	appDB := application.NewApplicationDB(f.db)
+	for _, on := range []bool{true, false} {
+		got, err := appDB.SetReturner(context.Background(), f.apps[0], on)
+		f.must(err)
+		if got.Returner != on {
+			t.Errorf("chief sets the flag to %v, got %v", on, got.Returner)
+		}
+	}
+	off, err := appDB.SetReturner(context.Background(), otherRole, false)
+	f.must(err)
+	if !off.Returner {
+		t.Error("history still counts with the hand-set flag off")
+	}
+
 	f.exec("UPDATE cycles SET created_at = now() + interval '1 year' WHERE id = ?", f.cycleB)
 	check(application.ReturnerAny, map[string][2]bool{f.apps[1]: all[f.apps[1]]})
 }
