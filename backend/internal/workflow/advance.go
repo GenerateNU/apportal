@@ -86,7 +86,7 @@ func advance(db *gorm.DB, in AdvanceInput, now time.Time) ([]string, Preview, er
 				if in.RoleID != "" && a.RoleID != in.RoleID {
 					return p, invalid("application %s isn't for role_id %s", a.ID, in.RoleID)
 				}
-				if !contains(Stages(in.Step), a.Stage) && !(in.Skip && contains(skippable(f, in.Step), a.Stage)) {
+				if !contains(Stages(in.Step), a.Stage) && (!in.Skip || !contains(skippable(f, in.Step), a.Stage)) {
 					return p, conflict("application %s is in %s, not %s", a.ID, a.Stage, Label(in.Step))
 				}
 				byRole[a.RoleID] = append(byRole[a.RoleID], a.ID)
