@@ -35,7 +35,9 @@ func TestStaffLeaveNotesAuthorsOwnThem(t *testing.T) {
 	exec("INSERT INTO applications (id, cycle_id, user_nuid, role_id, stage, submitted_at) VALUES (?, ?, ?, ?, 'interview', now())", app, cycle, applicant, role)
 
 	s := &noteService{access: access.NewChecker(db), noteDB: NewNoteDB(db)}
-	as := func(n string) middleware.Actor { return middleware.Actor{NUID: n, Roles: []models.UserRole{models.UserRoleApplicant}} }
+	as := func(n string) middleware.Actor {
+		return middleware.Actor{NUID: n, Roles: []models.UserRole{models.UserRoleApplicant}}
+	}
 	create := func(n, body string) (*NoteOutput, error) {
 		in := &CreateNoteInput{ID: app}
 		in.Body.Body = body
