@@ -252,7 +252,7 @@ func applyRelease(tx *gorm.DB, f *CycleState, roleID string, s models.Step, call
 		}
 	}
 	if prev, ok := f.Prev(s); ok && prev == models.StepApplications {
-		if err := enterFromApplications(tx, f.CycleID, roleID, s, caller, now); err != nil {
+		if err := enterFromApplications(tx, f, roleID, s, caller, now); err != nil {
 			return err
 		}
 	}
@@ -260,38 +260,75 @@ func applyRelease(tx *gorm.DB, f *CycleState, roleID string, s models.Step, call
 	return nil
 }
 
-func enterFromApplications(tx *gorm.DB, cycleID, roleID string, s models.Step, caller Caller, now time.Time) error {
+func enterFromApplications(tx *gorm.DB, f *CycleState, roleID string, s models.Step, caller Caller, now time.Time) error {
 	entry, ok := EntryStage(s)
 	if !ok {
 		return nil
 	}
 	var ids []string
 	if err := tx.Model(&models.Application{}).
-		Where("cycle_id = ? AND role_id = ? AND stage IN ?", cycleID, roleID, Stages(models.StepApplications)).
+		Where("cycle_id = ? AND role_id = ? AND stage IN ?", f.CycleID, roleID, Stages(models.StepApplications)).
 		Clauses(clause.Locking{Strength: "UPDATE"}).Pluck("id", &ids).Error; err != nil {
 		return err
 	}
-	if len(ids) > 0 {
-		batch := uuid.NewString()
-		moves := make([]models.ApplicationMove, len(ids))
-		for i, id := range ids {
-			moves[i] = models.ApplicationMove{BatchID: batch, ApplicationID: id, FromStage: models.StageSubmitted, ToStage: entry, MovedBy: caller.NUID, MovedAt: now}
-		}
-		if err := tx.Create(&moves).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&models.Application{}).Where("id IN ?", ids).Update("stage", entry).Error; err != nil {
-			return err
+	if err := moveIntoEntry(tx, ids, entry, caller.NUID, now); err != nil {
+		return err
+	}
+	// An opening still taking applications keeps the step going, even with nobody waiting in it.
+	for _, o := range f.Openings {
+		if !f.Ready(o.RoleID, models.StepApplications, now) {
+			return nil
 		}
 	}
 	var left int64
-	if err := tx.Model(&models.Application{}).Where("cycle_id = ? AND stage IN ?", cycleID, Stages(models.StepApplications)).Count(&left).Error; err != nil {
+	if err := tx.Model(&models.Application{}).Where("cycle_id = ? AND stage IN ?", f.CycleID, Stages(models.StepApplications)).Count(&left).Error; err != nil {
 		return err
 	}
 	if left > 0 {
 		return nil
 	}
-	return tx.Model(&models.CycleStep{}).Where("cycle_id = ? AND step = ? AND completed_at IS NULL", cycleID, models.StepApplications).Update("completed_at", now).Error
+	return tx.Model(&models.CycleStep{}).Where("cycle_id = ? AND step = ? AND completed_at IS NULL", f.CycleID, models.StepApplications).Update("completed_at", now).Error
+}
+
+// enterOnSubmit moves an application submitted after the next step was released straight into it,
+// the way releasing it moved everyone who had submitted by then.
+func enterOnSubmit(db *gorm.DB, applicationID, actorNUID string, now time.Time) error {
+	var app models.Application
+	if err := db.Select("cycle_id", "role_id").Where("id = ?", applicationID).Take(&app).Error; err != nil {
+		return err
+	}
+	return inTx(db, app.CycleID, func(tx *gorm.DB, f *CycleState) error {
+		next, ok := f.Next(models.StepApplications)
+		if !ok || !f.Released(app.RoleID, next) {
+			return nil
+		}
+		entry, ok := EntryStage(next)
+		if !ok {
+			return nil
+		}
+		var ids []string
+		if err := tx.Model(&models.Application{}).
+			Where("id = ? AND stage IN ?", applicationID, Stages(models.StepApplications)).
+			Clauses(clause.Locking{Strength: "UPDATE"}).Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		return moveIntoEntry(tx, ids, entry, actorNUID, now)
+	})
+}
+
+func moveIntoEntry(tx *gorm.DB, ids []string, entry models.ApplicationStage, actorNUID string, now time.Time) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	batch := uuid.NewString()
+	moves := make([]models.ApplicationMove, len(ids))
+	for i, id := range ids {
+		moves[i] = models.ApplicationMove{BatchID: batch, ApplicationID: id, FromStage: models.StageSubmitted, ToStage: entry, MovedBy: actorNUID, MovedAt: now}
+	}
+	if err := tx.Create(&moves).Error; err != nil {
+		return err
+	}
+	return tx.Model(&models.Application{}).Where("id IN ?", ids).Update("stage", entry).Error
 }
 
 func unrelease(db *gorm.DB, cycleID, roleID string, s models.Step, caller Caller) (Preview, error) {

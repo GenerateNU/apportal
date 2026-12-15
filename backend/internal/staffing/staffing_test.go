@@ -55,7 +55,9 @@ func TestPolicyFromWorkflow(t *testing.T) {
 	if p.Limits[models.KindInterviewer] != 3 || p.Limits[models.KindRecordingReviewer] != 0 || p.Limits[models.KindReviewer] != 0 {
 		t.Errorf("limits = %v", p.Limits)
 	}
-	testutil.WantStatus(t, p.Adds.Of(models.KindInterviewer, "eng"), http.StatusConflict)
+	if err := p.Adds.Of(models.KindInterviewer, "eng"); err != nil {
+		t.Errorf("adding interviewers while applicants still arrive: %v", err)
+	}
 	testutil.WantStatus(t, p.Removes.Of(models.KindInterviewer, "eng"), http.StatusConflict)
 	testutil.WantStatus(t, p.Adds.Of(models.KindInterviewer, "des"), http.StatusConflict)
 	admin := PolicyFrom(f, workflow.Caller{Tier: workflow.TierAdmin, Intent: middleware.Intent{Confirm: true}})

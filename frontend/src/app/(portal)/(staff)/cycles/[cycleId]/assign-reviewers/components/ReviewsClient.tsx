@@ -400,11 +400,13 @@ function AssignBoard({
   const most = Math.max(1, ...loads.map((l) => l.now + l.plus))
 
   const rows = board.filter((r) => r.roleId === position.roleId)
-  const blockedAuto = released(position)
-    ? 'Reviews are already out for this opening'
-    : shortIn(position.roleId) === 0
-      ? 'Everyone has enough reviewers'
-      : null
+  // While applications are still open, late applicants need reviewers after release too.
+  const blockedAuto =
+    released(position) && position.closed
+      ? 'Reviews are already out for this opening'
+      : shortIn(position.roleId) === 0
+        ? 'Everyone has enough reviewers'
+        : null
   const shown = onlyShort ? rows.filter((r) => missing(r) > 0) : rows
   const unsubmitted = (r: BoardEntry) =>
     r.reviewers.filter((x) => !x.submitted).length

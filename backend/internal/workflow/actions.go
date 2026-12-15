@@ -82,6 +82,9 @@ func (f *CycleState) openingAction(o Opening, s models.Step, now time.Time) *Nex
 	state := f.State(role, s, now)
 	if state == StateDraft {
 		if prev, waiting := f.waitingOn(role, s, now); waiting {
+			if Rolling(prev) {
+				return wait(fmt.Sprintf("waiting for %s to be released", Label(prev)))
+			}
 			return wait(fmt.Sprintf("waiting for %s to close", Label(prev)))
 		}
 		if hasMain {

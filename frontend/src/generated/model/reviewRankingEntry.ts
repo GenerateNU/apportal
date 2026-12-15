@@ -22,6 +22,8 @@ export interface ReviewRankingEntry {
   rank?: number;
   /** Submitted written reviews with at least one ranked score */
   review_count: number;
+  /** Every review it needs is in, or reviews are over for the opening; only these can advance */
+  reviews_complete: boolean;
   /** Raw scores mapped onto 0-1 by each question's scale, then averaged */
   scaled_average?: number;
   stage: ReviewRankingEntryStage;

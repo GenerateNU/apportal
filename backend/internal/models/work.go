@@ -320,7 +320,7 @@ type ReviewCutoffOverride struct {
 
 type ReviewRanking struct {
 	Cutoff    *ReviewCutoff        `json:"cutoff"`
-	ReviewsIn bool                 `json:"reviews_in" doc:"Every assigned review is submitted or the review due date has passed; until then the cutoff, hand-picks and advancing are locked"`
+	ReviewsIn bool                 `json:"reviews_in" doc:"Every assigned review is submitted or the review due date has passed; until then only applicants with every review in can advance, and the rest stay in review"`
 	Entries   []ReviewRankingEntry `json:"entries"`
 }
 
@@ -334,4 +334,5 @@ type ReviewRankingEntry struct {
 	AboveCutoff     bool             `json:"above_cutoff"`
 	Override        *bool            `json:"override,omitempty" doc:"A manual include (true) or exclude (false)"`
 	Included        bool             `json:"included" doc:"The override if set, otherwise above_cutoff"`
+	ReviewsComplete bool             `json:"reviews_complete" doc:"Every review it needs is in, or reviews are over for the opening; only these can advance"`
 }

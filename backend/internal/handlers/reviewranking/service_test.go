@@ -131,19 +131,33 @@ func (fakeRoles) CycleHasRole(_ context.Context, cycle, role string) (bool, erro
 }
 
 type fakeRules struct {
-	reviewsIn bool
-	advanced  []string
-	err       error
+	reviewsIn  bool
+	released   bool
+	reviewed   []string // nil means every application is reviewed
+	advanced   []string
+	rejectRest bool
+	err        error
 }
 
 func (f *fakeRules) ReviewsIn(context.Context, string, string) (bool, error) {
 	return f.reviewsIn, nil
 }
 
+func (f *fakeRules) ReviewsReleased(context.Context, string, string) (bool, error) {
+	return f.released, nil
+}
+
+func (f *fakeRules) Reviewed(_ context.Context, _ string, ids []string) ([]string, error) {
+	if f.reviewed == nil {
+		return ids, nil
+	}
+	return f.reviewed, nil
+}
+
 func (f *fakeRules) Editable(context.Context, string, string) error { return nil }
 
-func (f *fakeRules) Advance(_ context.Context, _, _ string, ids []string, _ func(*gorm.DB) error) ([]string, error) {
-	f.advanced = ids
+func (f *fakeRules) Advance(_ context.Context, _, _ string, ids []string, _ func(*gorm.DB) error, rejectRest bool) ([]string, error) {
+	f.advanced, f.rejectRest = ids, rejectRest
 	return ids, f.err
 }
 
@@ -154,7 +168,7 @@ type fixture struct {
 }
 
 func newFixture() fixture {
-	store, rules := newFakeStore(), &fakeRules{reviewsIn: true}
+	store, rules := newFakeStore(), &fakeRules{reviewsIn: true, released: true}
 	return fixture{
 		svc:   &rankingService{access: newFakeAuth(), store: store, roles: fakeRoles{}, rules: rules},
 		store: store,
@@ -238,11 +252,11 @@ func TestPermissions(t *testing.T) {
 	}
 }
 
-func TestWritesWaitForReviews(t *testing.T) {
+func TestWritesWaitForRelease(t *testing.T) {
 	for route, run := range routes {
 		t.Run(route, func(t *testing.T) {
 			f := newFixture()
-			f.rules.reviewsIn = false
+			f.rules.released = false
 			err := run(testutil.WithActor(chiefActor), f.svc)
 			if route == "get ranking" {
 				if err != nil {
@@ -350,6 +364,39 @@ func TestPutCutoffRejectsBadValueBeforeWriting(t *testing.T) {
 	if len(f.store.writes) > 0 {
 		t.Fatalf("wrote %v", f.store.writes)
 	}
+}
+
+func TestRollingAdvance(t *testing.T) {
+	ctx := testutil.WithActor(chiefActor)
+	t.Run("mid-review moves only the reviewed and rejects nobody", func(t *testing.T) {
+		f := newFixture()
+		f.rules.reviewsIn, f.rules.reviewed = false, []string{appMid}
+		out, err := f.svc.advance(ctx, &AdvanceInput{ID: cycleID, RoleID: roleID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(out.Body.Moved, []string{appMid}) || f.rules.rejectRest {
+			t.Fatalf("moved %v, rejectRest %v", out.Body.Moved, f.rules.rejectRest)
+		}
+	})
+	t.Run("mid-review with nobody reviewed", func(t *testing.T) {
+		f := newFixture()
+		f.rules.reviewsIn, f.rules.reviewed = false, []string{}
+		_, err := f.svc.advance(ctx, &AdvanceInput{ID: cycleID, RoleID: roleID})
+		testutil.WantStatus(t, err, http.StatusConflict)
+		if f.rules.advanced != nil {
+			t.Fatalf("advanced %v", f.rules.advanced)
+		}
+	})
+	t.Run("once reviews are in, the rest are rejected", func(t *testing.T) {
+		f := newFixture()
+		if _, err := f.svc.advance(ctx, &AdvanceInput{ID: cycleID, RoleID: roleID}); err != nil {
+			t.Fatal(err)
+		}
+		if !f.rules.rejectRest {
+			t.Fatal("the final advance should reject everyone left in review")
+		}
+	})
 }
 
 func TestAdvance(t *testing.T) {

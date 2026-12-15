@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -45,7 +46,9 @@ type rankingService struct {
 	rules  ShortlistRules
 }
 
-const reviewsPending = "Reviews for this opening aren't in yet. The shortlist unlocks once every assigned review is submitted or the review due date passes."
+const reviewsUnreleased = "Reviews for this opening haven't been released yet. The shortlist opens once they are."
+
+const nobodyReviewed = "Nobody on the shortlist has every review in yet."
 
 func parseID(id, name string) error {
 	if _, err := uuid.Parse(id); err != nil {
@@ -79,16 +82,16 @@ func (s *rankingService) manageOpening(ctx context.Context, cycleID, roleID stri
 	return a, nil
 }
 
-func (s *rankingService) requireReviewsIn(ctx context.Context, cycleID, roleID string) error {
+func (s *rankingService) requireReviewsReleased(ctx context.Context, cycleID, roleID string) error {
 	if err := s.rules.Editable(ctx, cycleID, roleID); err != nil {
 		return err
 	}
-	in, err := s.rules.ReviewsIn(ctx, cycleID, roleID)
+	released, err := s.rules.ReviewsReleased(ctx, cycleID, roleID)
 	if err != nil {
 		return utils.StoreErr(err)
 	}
-	if !in {
-		return huma.Error409Conflict(reviewsPending)
+	if !released {
+		return huma.Error409Conflict(reviewsUnreleased)
 	}
 	return nil
 }
@@ -119,6 +122,17 @@ func (s *rankingService) ranking(ctx context.Context, cycleID, roleID string) (m
 	}
 	if r.ReviewsIn, err = s.rules.ReviewsIn(ctx, cycleID, roleID); err != nil {
 		return models.ReviewRanking{}, utils.StoreErr(err)
+	}
+	ids := make([]string, len(r.Entries))
+	for i, e := range r.Entries {
+		ids[i] = e.ApplicationID
+	}
+	reviewed, err := s.rules.Reviewed(ctx, cycleID, ids)
+	if err != nil {
+		return models.ReviewRanking{}, utils.StoreErr(err)
+	}
+	for i := range r.Entries {
+		r.Entries[i].ReviewsComplete = r.ReviewsIn || slices.Contains(reviewed, r.Entries[i].ApplicationID)
 	}
 	return r, nil
 }
@@ -174,7 +188,7 @@ func (s *rankingService) putCutoff(ctx context.Context, in *PutCutoffInput) (*Cu
 	if _, err := s.manageOpening(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
-	if err := s.requireReviewsIn(ctx, in.ID, in.RoleID); err != nil {
+	if err := s.requireReviewsReleased(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
 	c, err := s.store.UpsertCutoff(ctx, models.ReviewCutoff{
@@ -194,7 +208,7 @@ func (s *rankingService) deleteCutoff(ctx context.Context, in *OpeningInput) (*s
 	if _, err := s.manageOpening(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
-	if err := s.requireReviewsIn(ctx, in.ID, in.RoleID); err != nil {
+	if err := s.requireReviewsReleased(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
 	if err := s.store.DeleteCutoff(ctx, in.ID, in.RoleID); err != nil {
@@ -208,7 +222,7 @@ func (s *rankingService) putOverride(ctx context.Context, in *PutOverrideInput) 
 	if err != nil {
 		return nil, err
 	}
-	if err := s.requireReviewsIn(ctx, cycleID, roleID); err != nil {
+	if err := s.requireReviewsReleased(ctx, cycleID, roleID); err != nil {
 		return nil, err
 	}
 	o, err := s.store.UpsertOverride(ctx, models.ReviewCutoffOverride{
@@ -227,7 +241,7 @@ func (s *rankingService) deleteOverride(ctx context.Context, in *utils.Applicati
 	if err != nil {
 		return nil, err
 	}
-	if err := s.requireReviewsIn(ctx, cycleID, roleID); err != nil {
+	if err := s.requireReviewsReleased(ctx, cycleID, roleID); err != nil {
 		return nil, err
 	}
 	if err := s.store.DeleteOverride(ctx, in.ID); err != nil {
@@ -240,7 +254,7 @@ func (s *rankingService) deleteOverrides(ctx context.Context, in *OpeningInput) 
 	if _, err := s.manageOpening(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
-	if err := s.requireReviewsIn(ctx, in.ID, in.RoleID); err != nil {
+	if err := s.requireReviewsReleased(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
 	if err := s.store.DeleteOverrides(ctx, in.ID, in.RoleID); err != nil {
@@ -262,16 +276,27 @@ func (s *rankingService) advance(ctx context.Context, in *AdvanceInput) (*Advanc
 	if _, err := s.manageOpening(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
+	released, err := s.rules.ReviewsReleased(ctx, in.ID, in.RoleID)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	if !released {
+		return nil, huma.Error409Conflict(reviewsUnreleased)
+	}
 	r, err := s.ranking(ctx, in.ID, in.RoleID)
 	if err != nil {
 		return nil, err
 	}
-	if !r.ReviewsIn {
-		return nil, huma.Error409Conflict(reviewsPending)
-	}
 	ids, err := shortlisted(r.Entries, requested)
 	if err != nil {
 		return nil, err
+	}
+	// Mid-review, only applicants with every review in move on; the rest wait for theirs.
+	if !r.ReviewsIn {
+		ids = slices.DeleteFunc(ids, func(id string) bool { return !reviewsComplete(r.Entries, id) })
+		if len(ids) == 0 {
+			return nil, huma.Error409Conflict(nobodyReviewed)
+		}
 	}
 	verify := func(tx *gorm.DB) error {
 		current, err := rankWith(ctx, NewRankingDB(tx), in.ID, in.RoleID)
@@ -283,7 +308,7 @@ func (s *rankingService) advance(ctx context.Context, in *AdvanceInput) (*Advanc
 		}
 		return nil
 	}
-	moved, err := s.rules.Advance(ctx, in.ID, in.RoleID, ids, verify)
+	moved, err := s.rules.Advance(ctx, in.ID, in.RoleID, ids, verify, r.ReviewsIn)
 	if errors.Is(err, ErrNoNextStage) {
 		return nil, huma.Error409Conflict("This cycle has no enabled stage after review to move the shortlist into.")
 	}
@@ -320,4 +345,13 @@ func shortlisted(entries []models.ReviewRankingEntry, requested []string) ([]str
 		}
 	}
 	return ids, nil
+}
+
+func reviewsComplete(entries []models.ReviewRankingEntry, id string) bool {
+	for _, e := range entries {
+		if e.ApplicationID == id {
+			return e.ReviewsComplete
+		}
+	}
+	return false
 }

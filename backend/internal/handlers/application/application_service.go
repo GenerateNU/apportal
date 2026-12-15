@@ -424,6 +424,14 @@ func (s *applicationService) update(ctx context.Context, in *UpdateApplicationIn
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
+	if markSubmitted {
+		if err := s.workflow.EnterReleasedStep(ctx, in.ID); err != nil {
+			return nil, err
+		}
+		if updated, err = s.applicationDB.GetApplication(ctx, in.ID); err != nil {
+			return nil, utils.StoreErr(err)
+		}
+	}
 	return &ApplicationOutput{Body: updated}, nil
 }
 

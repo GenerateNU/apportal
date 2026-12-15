@@ -13,8 +13,11 @@ import (
 // ShortlistRules decides when an opening's shortlist may be set and where it goes.
 type ShortlistRules interface {
 	ReviewsIn(ctx context.Context, cycleID, roleID string) (bool, error)
+	ReviewsReleased(ctx context.Context, cycleID, roleID string) (bool, error)
+	Reviewed(ctx context.Context, cycleID string, appIDs []string) ([]string, error)
 	Editable(ctx context.Context, cycleID, roleID string) error
-	Advance(ctx context.Context, cycleID, roleID string, appIDs []string, verify func(tx *gorm.DB) error) ([]string, error)
+	// rejectRest also rejects everyone else still in review, for the final advance once reviews are in.
+	Advance(ctx context.Context, cycleID, roleID string, appIDs []string, verify func(tx *gorm.DB) error, rejectRest bool) ([]string, error)
 }
 
 var ErrNoNextStage = errors.New("no enabled stage after review")
@@ -31,11 +34,19 @@ func (r *workflowRules) ReviewsIn(ctx context.Context, cycleID, roleID string) (
 	return r.workflow.ReviewsIn(ctx, cycleID, roleID)
 }
 
+func (r *workflowRules) ReviewsReleased(ctx context.Context, cycleID, roleID string) (bool, error) {
+	return r.workflow.ReviewsReleased(ctx, cycleID, roleID)
+}
+
+func (r *workflowRules) Reviewed(ctx context.Context, cycleID string, appIDs []string) ([]string, error) {
+	return r.workflow.Reviewed(ctx, cycleID, appIDs)
+}
+
 func (r *workflowRules) Editable(ctx context.Context, cycleID, roleID string) error {
 	return r.workflow.RequireOpeningWorkEditable(ctx, cycleID, roleID, workflow.WorkShortlist)
 }
 
-func (r *workflowRules) Advance(ctx context.Context, cycleID, roleID string, appIDs []string, verify func(tx *gorm.DB) error) ([]string, error) {
+func (r *workflowRules) Advance(ctx context.Context, cycleID, roleID string, appIDs []string, verify func(tx *gorm.DB) error, rejectRest bool) ([]string, error) {
 	if len(appIDs) == 0 {
 		return []string{}, nil
 	}
@@ -45,7 +56,7 @@ func (r *workflowRules) Advance(ctx context.Context, cycleID, roleID string, app
 		RoleID:         roleID,
 		ApplicationIDs: appIDs,
 		Verify:         verify,
-		RejectRest:     true,
+		RejectRest:     rejectRest,
 	})
 	return moved, err
 }
