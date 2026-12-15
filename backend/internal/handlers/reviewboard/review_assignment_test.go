@@ -290,16 +290,16 @@ func TestAutoAssignSplitsTeammates(t *testing.T) {
 	}
 }
 
-func TestCoveragePerTeamWhenTeamsAreFew(t *testing.T) {
+func TestCoverageBeatsKeepingTeammatesApart(t *testing.T) {
 	store := standardStore()
-	store.teams = map[string]string{"l1": "mon", "l2": "mon"}
+	store.teams = map[string]string{"l1": "red", "l2": "red"}
 	rules := fakeRules{perApplicant: 2, eligible: map[string][]string{roleA: {"l1", "l2"}}}
 	out, err := newReviewService(store, rules).autoAssign(dryRun(chief()), autoIn(roleA))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pos := out.Body.Positions[0]; pos.Coverage != 1 || pos.Added != 1 || pos.Short != 0 || len(pos.Warnings) == 0 {
-		t.Errorf("one team covers each applicant once and says so: %+v", pos)
+	if pos := out.Body.Positions[0]; pos.Coverage != 2 || pos.Added != 2 || pos.Short != 0 || len(pos.Warnings) == 0 {
+		t.Errorf("both teammates review rather than leave the applicant short, with a warning: %+v", pos)
 	}
 }
 

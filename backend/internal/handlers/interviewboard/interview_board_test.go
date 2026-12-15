@@ -237,16 +237,17 @@ func TestPlanSlotMatching(t *testing.T) {
 }
 
 func TestRecordingReviewerSkipsTheInterviewersTeammate(t *testing.T) {
-	x := applicant("x", "eng", models.StageInterview, map[models.StepKind][]string{models.KindInterviewer: {"ann"}})
-	snap := snapshot(x)
-	snap.Limits[models.KindInterviewer] = 1
-	snap.Openings.Staff = []string{"ann", "bob", "cat"}
-	f := facts{roles: []string{"eng"}, teamOf: map[string]string{"ann": "t1", "bob": "t1"}}
-	if got := who(buildPlan(snap, f, options{withRecording: true}).RecordingReviewers, "x"); !slices.Equal(got, []string{"cat"}) {
-		t.Errorf("bob is ann's teammate, so only cat is left: %v", got)
+	plan := func(teamOf map[string]string) []string {
+		x := applicant("x", "eng", models.StageInterview, map[models.StepKind][]string{models.KindInterviewer: {"ann"}})
+		snap := snapshot(x)
+		snap.Limits[models.KindInterviewer] = 1
+		snap.Openings.Staff = []string{"ann", "bob", "cat"}
+		return who(buildPlan(snap, facts{roles: []string{"eng"}, teamOf: teamOf}, options{withRecording: true}).RecordingReviewers, "x")
 	}
-	f.teamOf["cat"] = "t1"
-	if got := who(buildPlan(snap, f, options{withRecording: true}).RecordingReviewers, "x"); len(got) != 0 {
-		t.Errorf("everyone left is on ann's team: %v", got)
+	if got := plan(map[string]string{"ann": "t1", "bob": "t1"}); !slices.Equal(got, []string{"cat"}) {
+		t.Errorf("bob is ann's teammate, so cat reviews: %v", got)
+	}
+	if got := plan(map[string]string{"ann": "t1", "bob": "t1", "cat": "t1"}); len(got) != 1 || got[0] == "ann" {
+		t.Errorf("everyone left is ann's teammate, so one reviews rather than leave x short: %v", got)
 	}
 }
