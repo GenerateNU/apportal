@@ -24,6 +24,8 @@ type InterviewBoardRow struct {
 	Email              string                  `json:"email"`
 	RoleID             string                  `json:"role_id"`
 	Stage              models.ApplicationStage `json:"stage"`
+	Returner           bool                    `json:"returner"`
+	RoleReturner       bool                    `json:"role_returner"`
 	ScheduledAt        *time.Time              `json:"scheduled_at,omitempty"`
 	Started            bool                    `json:"started" doc:"Has notes, a write-up or a rating"`
 	Done               bool                    `json:"done" doc:"Interview submitted"`

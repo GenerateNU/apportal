@@ -12,6 +12,7 @@ import {
   listCycleApplications,
   listMyApplications,
   updateApplication,
+  setApplicantReturner,
 } from '@/generated/applications/applications'
 import type { RequestOptions } from '@/lib/api/orval-mutator'
 import type {
@@ -273,6 +274,28 @@ export function useUpdateApplication() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.applications.lists(),
       })
+    },
+  })
+}
+
+// The flag lives on the applicant, so every list that shows their badge is stale.
+export function useSetReturner(applicationId: string, applicantNuid: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (returner: boolean) =>
+      setApplicantReturner(applicationId, { returner }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(
+        queryKeys.applications.detail(applicationId),
+        data
+      )
+      for (const key of [
+        queryKeys.applicants.detail(applicantNuid),
+        queryKeys.applications.lists(),
+        queryKeys.reviewBoard.all,
+        queryKeys.interviewBoard.all,
+      ])
+        void queryClient.invalidateQueries({ queryKey: key })
     },
   })
 }

@@ -56,6 +56,19 @@ func (a *ApplicationDB) GetApplication(ctx context.Context, id string) (models.A
 	return app, utils.DBErr(err)
 }
 
+// SetReturner sets the applicant's hand-set flag and returns the application with both flags rederived.
+func (a *ApplicationDB) SetReturner(ctx context.Context, id string, returner bool) (models.Application, error) {
+	app, err := a.GetApplication(ctx, id)
+	if err != nil {
+		return app, err
+	}
+	if err := a.db.WithContext(ctx).Model(&models.User{}).Where("nuid = ?", app.UserNUID).
+		UpdateColumn("returner", returner).Error; err != nil {
+		return app, err
+	}
+	return app, a.FillReturner(ctx, &app)
+}
+
 func (a *ApplicationDB) FillReturner(ctx context.Context, app *models.Application) error {
 	return a.db.WithContext(ctx).Table("applications a").
 		Select(utils.ReturnerSQL("a", "u")+" AS returner, "+utils.RoleReturnerSQL("a")+" AS role_returner").

@@ -426,6 +426,7 @@ export * from './setOpeningTeamInputBody';
 export * from './setOpeningTeamInputBodyGroupIds';
 export * from './setPeerReleaseInputBody';
 export * from './setPreferenceListMeetingDayInputBody';
+export * from './setReturnerInputBody';
 export * from './setReviewReleaseParams';
 export * from './setStaffInputBody';
 export * from './setStaffInputBodyRole';

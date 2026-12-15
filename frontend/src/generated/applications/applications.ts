@@ -34,6 +34,7 @@ import type {
   ListAssignmentsParams,
   ListCycleApplicationsParams,
   ListMyApplicationsParams,
+  SetReturnerInputBody,
   SummaryOutputBody,
   UpdateApplicationInputBody,
   UpdateApplicationStages200,
@@ -418,6 +419,71 @@ export const useUpdateApplication = <TError = ErrorModel | ErrorModel | ErrorMod
       > => {
 
       const mutationOptions = getUpdateApplicationMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Chief only. Sets the hand-set returner flag on the applicant, which shows on all their applications. History from earlier cycles still counts when it's off.
+ * @summary Mark an applicant as having been in Generate
+ */
+export const setApplicantReturner = (
+    id: string,
+    setReturnerInputBody: NonReadonly<SetReturnerInputBody>,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<Application>(
+      {url: `/applications/${id}/returner`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setReturnerInputBody
+    },
+      options);
+    }
+  
+
+
+export const getSetApplicantReturnerMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setApplicantReturner>>, TError,{id: string;data: NonReadonly<SetReturnerInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setApplicantReturner>>, TError,{id: string;data: NonReadonly<SetReturnerInputBody>}, TContext> => {
+
+const mutationKey = ['setApplicantReturner'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setApplicantReturner>>, {id: string;data: NonReadonly<SetReturnerInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setApplicantReturner(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetApplicantReturnerMutationResult = NonNullable<Awaited<ReturnType<typeof setApplicantReturner>>>
+    export type SetApplicantReturnerMutationBody = NonReadonly<SetReturnerInputBody>
+    export type SetApplicantReturnerMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Mark an applicant as having been in Generate
+ */
+export const useSetApplicantReturner = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setApplicantReturner>>, TError,{id: string;data: NonReadonly<SetReturnerInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setApplicantReturner>>,
+        TError,
+        {id: string;data: NonReadonly<SetReturnerInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getSetApplicantReturnerMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
