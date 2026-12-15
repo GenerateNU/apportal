@@ -18,6 +18,7 @@ import type {
   ApplicationsOutputBody,
   ListAssignmentsKind,
   ListCycleApplicationsParams,
+  ListCycleApplicationsReturner,
 } from '@/generated/model'
 import type {
   AnswerFilterParam,
@@ -31,6 +32,8 @@ import type {
 } from '@/lib/candidate-views/config'
 import { queryKeys } from './keys'
 
+// true: been in Generate; 'role': accepted to this role before; false: first-timers.
+export type ReturnerParam = boolean | 'role'
 export interface ApplicationListParams {
   cycle_id?: string
   user_nuid?: string
@@ -49,9 +52,7 @@ export interface ApplicationListParams {
   role_ids?: string
   rating_filters?: string
   answer_filters?: AnswerFilterParam[]
-  // Narrow to applicants who have (true) or haven't (false) worked on a
-  // Generate project before. Omit for both.
-  returner?: boolean
+  returner?: ReturnerParam
   // Comma-separated cycle tag ids; matches applications with any of them.
   tag_ids?: string
   // Substring match on the applicant's name, NUID, or email. Server-side
@@ -221,7 +222,7 @@ function toListParams(
       : {}),
     ...(returner === undefined
       ? {}
-      : { returner: returner ? 'true' : 'false' }),
+      : { returner: String(returner) as ListCycleApplicationsReturner }),
   }
 }
 
@@ -257,7 +258,18 @@ export function useUpdateApplication() {
       opts?: RequestOptions
     }) => updateApplication(vars.id, vars.body, vars.opts),
     onSuccess: (data, vars) => {
-      queryClient.setQueryData(queryKeys.applications.detail(vars.id), data)
+      // PATCH doesn't derive the returner flags; keep the ones GET filled in.
+      queryClient.setQueryData<typeof data>(
+        queryKeys.applications.detail(vars.id),
+        (old) =>
+          old
+            ? {
+                ...data,
+                returner: old.returner,
+                role_returner: old.role_returner,
+              }
+            : data
+      )
       queryClient.invalidateQueries({
         queryKey: queryKeys.applications.lists(),
       })

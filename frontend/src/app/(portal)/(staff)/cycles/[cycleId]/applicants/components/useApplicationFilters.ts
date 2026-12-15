@@ -8,7 +8,12 @@ import { useCycleTags } from '@/lib/queries/tags'
 import { RATING_OPTIONS } from '@/lib/interview-ratings'
 import { ORDERED_STAGES, stageLabel } from './constants'
 import type { AnswerFilter } from './FilterButton'
-import { FIRST_TIME_OPTION, RETURNER_OPTION } from './FilterButton'
+import {
+  FIRST_TIME_OPTION,
+  RETURNER_OPTION,
+  SAME_ROLE_OPTION,
+} from './FilterButton'
+import type { ReturnerParam } from '@/lib/queries/applications'
 import {
   AVAILABILITY_DAY_OPTIONS,
   availabilitySlotOptions,
@@ -234,16 +239,23 @@ export function useApplicationFilters({
       .map((label) => ORDERED_STAGES.find((s) => stageLabel[s] === label))
       .filter(Boolean)
 
-    // The flag is binary, so checking both sides is the same as not filtering
-    // — and checking neither can't be satisfied by anyone. Both collapse to
-    // "no filter" rather than an empty result.
+    // Same-role is a subset of returners. Mixes the server can't express
+    // (first-timers plus anyone else) fall back to no filter.
     const returnerLabels = filters
       .filter((f) => f.special === 'returner')
       .flatMap((f) => (Array.isArray(f.values) ? f.values : [f.values]))
     const wantsReturner = returnerLabels.includes(RETURNER_OPTION)
+    const wantsSameRole = returnerLabels.includes(SAME_ROLE_OPTION)
     const wantsFirstTime = returnerLabels.includes(FIRST_TIME_OPTION)
-    const returner =
-      wantsReturner === wantsFirstTime ? undefined : wantsReturner
+    const returner: ReturnerParam | undefined = wantsFirstTime
+      ? wantsReturner || wantsSameRole
+        ? undefined
+        : false
+      : wantsReturner
+        ? true
+        : wantsSameRole
+          ? 'role'
+          : undefined
 
     // Any-of, like the server. A name no longer in the catalog (deleted since
     // the chip was made) maps to nothing and is dropped.

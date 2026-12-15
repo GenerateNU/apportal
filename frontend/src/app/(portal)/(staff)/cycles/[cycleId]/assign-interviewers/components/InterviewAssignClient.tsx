@@ -264,7 +264,6 @@ function Board({
   const { data: workflow, isLoading: workflowLoading } = useWorkflow(cycleId)
   const released = isReleased(workflow, 'interviews', roleId)
   const editable = !plan && !released
-  // After release, applicants advanced later still need people, but nobody already assigned can be removed.
   const canAdd = !plan
   const { data: days = new Map<string, string>() } = useStaffSlots(cycleId)
   const { cycle } = useCycleScope()
@@ -620,7 +619,7 @@ function Board({
                       people={r.interviewers}
                       proposed={newIv.get(r.applicationId) ?? []}
                       need={ivNeed(r)}
-                      locked={r.done || released || !current(r)}
+                      locked={r.done || !current(r)}
                       canAdd={canAdd && current(r) && !r.done}
                       overfill={isAdmin}
                       nameOf={nameOf}
@@ -686,7 +685,7 @@ function Board({
                         people={r.reviewers}
                         proposed={newRec.get(r.applicationId) ?? []}
                         need={recNeed(r)}
-                        locked={released || !current(r)}
+                        locked={!current(r)}
                         canAdd={canAdd && current(r)}
                         overfill={isAdmin}
                         nameOf={nameOf}
@@ -1321,8 +1320,8 @@ function ReleaseInterviews({
         title={`Release interviews for ${name}?`}
         description={
           withRecording
-            ? 'Interviewers and recording reviewers can start. After this you can still add people for applicants who arrive later, but you can’t remove or swap anyone.'
-            : 'Interviewers can start. After this you can still add interviewers for applicants who arrive later, but you can’t remove or swap anyone.'
+            ? 'Interviewers and recording reviewers can start. After this you can still add people for applicants who arrive later, and removing someone asks you to confirm.'
+            : 'Interviewers can start. After this you can still add interviewers for applicants who arrive later, and removing someone asks you to confirm.'
         }
         confirmLabel="Release"
         pending={update.isPending}

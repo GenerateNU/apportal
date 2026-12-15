@@ -179,9 +179,12 @@ type Application struct {
 	// foreign key, so the tag handlers keep it consistent.
 	TagIDs   []string   `json:"tag_ids" gorm:"serializer:pgarray;type:uuid[];not null;default:'{}';index:idx_applications_tag_ids,type:gin;check:applications_tag_ids_max,cardinality(tag_ids) <= 3"`
 	ClosesAt *time.Time `json:"closes_at,omitempty" gorm:"-"`
-	Cycle    Cycle      `json:"-" gorm:"foreignKey:CycleID;references:ID"`
-	User     User       `json:"-" gorm:"foreignKey:UserNUID;references:NUID"`
-	Role     Role       `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:RESTRICT"`
+	// Read-only: lists select them, GET fills them for staff. Never stored.
+	Returner     bool  `json:"returner" gorm:"->;-:migration" doc:"Been in Generate: flagged by hand or accepted in an earlier cycle"`
+	RoleReturner bool  `json:"role_returner" gorm:"->;-:migration" doc:"Accepted for a role of the same name in an earlier cycle of this branch"`
+	Cycle        Cycle `json:"-" gorm:"foreignKey:CycleID;references:ID"`
+	User         User  `json:"-" gorm:"foreignKey:UserNUID;references:NUID"`
+	Role         Role  `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:RESTRICT"`
 }
 
 // CycleTag is one entry in a cycle's tag catalog, attachable to applications.
@@ -201,10 +204,6 @@ type ApplicationSummary struct {
 	Application
 	FullName string `json:"full_name"`
 	Email    string `json:"email"`
-	// Returner rides along from the joined user for the same reason the name
-	// does — every reviewer list shows it, and none should pay a per-row
-	// lookup for it.
-	Returner bool `json:"returner"`
 }
 
 type WrittenAnswer struct {

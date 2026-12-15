@@ -21,5 +21,6 @@ export interface PreferenceListPersonalEntryDetail {
   reasoning?: string;
   returner: boolean;
   role_id: string;
+  role_returner: boolean;
   updated_at: string;
 }

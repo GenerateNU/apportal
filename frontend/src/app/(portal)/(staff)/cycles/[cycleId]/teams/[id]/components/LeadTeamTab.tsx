@@ -90,6 +90,7 @@ type RankedEntry = {
   full_name: string
   reasoning?: string
   returner: boolean
+  role_returner?: boolean
 }
 
 export function LeadTeamTab({
@@ -458,7 +459,7 @@ function RankRow({
         >
           {entry.full_name}
         </button>
-        {entry.returner && <ReturnerBadge />}
+        {entry.returner && <ReturnerBadge sameRole={entry.role_returner} />}
         {tags.length > 0 && (
           <span className="hidden min-w-0 items-center gap-1 overflow-hidden sm:flex">
             {tags.map((t) => (

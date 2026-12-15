@@ -81,6 +81,8 @@ func (s *applicationService) get(ctx context.Context, in *ApplicationIDInput) (*
 		if err := s.ownerView(ctx, &app); err != nil {
 			return nil, utils.StoreErr(err)
 		}
+	} else if err := s.applicationDB.FillReturner(ctx, &app); err != nil {
+		return nil, utils.StoreErr(err)
 	}
 	return &ApplicationOutput{Body: app}, nil
 }
@@ -266,20 +268,12 @@ func (s *applicationService) listPage(ctx context.Context, filter ApplicationFil
 	return out, nil
 }
 
-// parseReturner decodes the returner filter; empty means "don't filter".
-func parseReturner(raw string) (*bool, error) {
-	switch strings.TrimSpace(raw) {
-	case "":
-		return nil, nil
-	case "true":
-		v := true
-		return &v, nil
-	case "false":
-		v := false
-		return &v, nil
-	default:
-		return nil, huma.Error422UnprocessableEntity("invalid returner: " + raw)
+func parseReturner(raw string) (ReturnerFilter, error) {
+	switch f := ReturnerFilter(strings.TrimSpace(raw)); f {
+	case "", ReturnerAny, ReturnerNone, ReturnerSameRole:
+		return f, nil
 	}
+	return "", huma.Error422UnprocessableEntity("invalid returner: " + raw)
 }
 
 // parseTagIDs decodes a comma-separated list of tag UUIDs; empty means "don't filter".
