@@ -88,10 +88,11 @@ type PreferenceListEntry struct {
 // second lookup.
 type PreferenceListEntryDetail struct {
 	PreferenceListEntry
-	FullName string `json:"full_name"`
-	Email    string `json:"email"`
-	RoleID   string `json:"role_id"`
-	Returner bool   `json:"returner"`
+	FullName     string `json:"full_name"`
+	Email        string `json:"email"`
+	RoleID       string `json:"role_id"`
+	Returner     bool   `json:"returner"`
+	RoleReturner bool   `json:"role_returner"`
 }
 
 // PreferenceListPersonalEntry is one lead's own private ranking of an
@@ -118,11 +119,12 @@ type PreferenceListPersonalEntry struct {
 // list ("<Name>'s list") without a separate user lookup.
 type PreferenceListPersonalEntryDetail struct {
 	PreferenceListPersonalEntry
-	OwnerName string `json:"owner_name"`
-	FullName  string `json:"full_name"`
-	Email     string `json:"email"`
-	RoleID    string `json:"role_id"`
-	Returner  bool   `json:"returner"`
+	OwnerName    string `json:"owner_name"`
+	FullName     string `json:"full_name"`
+	Email        string `json:"email"`
+	RoleID       string `json:"role_id"`
+	Returner     bool   `json:"returner"`
+	RoleReturner bool   `json:"role_returner"`
 }
 
 type PreferenceListComment struct {

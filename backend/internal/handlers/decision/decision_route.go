@@ -80,4 +80,26 @@ func Route(api huma.API, db *gorm.DB) {
 		Tags:        []string{"Decisions"},
 		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
 	}, s.markSent)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "reject-application",
+		Method:        http.MethodPost,
+		Path:          "/applications/{id}/reject",
+		Summary:       "Reject one applicant now",
+		Description:   "Chief only. Moves the applicant to rejected and drops their unfinished review and interview assignments. Their letter waits on the Feedback page; nothing is sent.",
+		Tags:          []string{"Decisions"},
+		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+	}, s.reject)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "unreject-application",
+		Method:        http.MethodDelete,
+		Path:          "/applications/{id}/reject",
+		Summary:       "Undo rejecting one applicant",
+		Description:   "Chief only. Returns the applicant to the stage they were rejected from, if their letter isn't marked sent. Dropped assignments aren't restored.",
+		Tags:          []string{"Decisions"},
+		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+	}, s.unreject)
 }

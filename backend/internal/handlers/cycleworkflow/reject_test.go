@@ -1,0 +1,58 @@
+package cycleworkflow
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/GenerateNU/apportal/backend/internal/handlers/decision"
+	"github.com/GenerateNU/apportal/backend/internal/models"
+	"github.com/GenerateNU/apportal/backend/internal/testutil"
+)
+
+func TestRejectDropsOpenWorkAndUndoes(t *testing.T) {
+	f := newFixture(t)
+	f.openApplications()
+	app := f.apps[0]
+	f.exec("UPDATE applications SET stage = 'lead_review' WHERE id = ?", app)
+	f.assignReviewer(app)
+	f.exec("INSERT INTO lead_assignments (application_id, lead_nuid, assigned_by) VALUES (?, ?, ?)", app, f.leadB.NUID, f.chiefA.NUID)
+	f.exec("INSERT INTO written_reviews (application_id, reviewer_nuid, submitted_at) VALUES (?, ?, now())", app, f.leadB.NUID)
+	f.interview(app, f.leadA.NUID, f.leadB.NUID)
+	db := decision.NewDecisionDB(f.db)
+
+	if err := db.Reject(f.confirmed(f.chiefA), app); err != nil {
+		t.Fatalf("reject: %v", err)
+	}
+	f.wantStage(app, models.StageRejected)
+	count := func(sql string) int64 {
+		var n int64
+		f.must(f.db.Raw(sql, app).Scan(&n).Error)
+		return n
+	}
+	if n := count("SELECT count(*) FROM lead_assignments WHERE application_id = ?"); n != 1 {
+		t.Errorf("only the submitted reviewer stays assigned, got %d", n)
+	}
+	if n := count("SELECT count(*) FROM interviewers x JOIN interviews i ON i.id = x.interview_id WHERE i.application_id = ?"); n != 0 {
+		t.Errorf("unconducted interviewer dropped, got %d", n)
+	}
+	if n := count("SELECT count(*) FROM interview_reviewers x JOIN interviews i ON i.id = x.interview_id WHERE i.application_id = ?"); n != 0 {
+		t.Errorf("unsubmitted recording reviewer dropped, got %d", n)
+	}
+	var kind models.DecisionKind
+	f.must(f.db.Raw("SELECT kind FROM decision_drafts WHERE application_id = ? AND sent_at IS NULL", app).Scan(&kind).Error)
+	if kind != models.DecisionRejectionGeneric {
+		t.Errorf("no interview happened, so the letter is generic: %q", kind)
+	}
+
+	testutil.WantStatus(t, db.Reject(f.confirmed(f.chiefA), app), http.StatusConflict)
+
+	if err := db.Unreject(f.confirmed(f.chiefA), app); err != nil {
+		t.Fatalf("unreject: %v", err)
+	}
+	f.wantStage(app, models.StageLeadReview)
+	testutil.WantStatus(t, db.Unreject(f.confirmed(f.chiefA), app), http.StatusConflict)
+
+	f.must(db.Reject(f.confirmed(f.chiefA), app))
+	f.exec("UPDATE decision_drafts SET sent_at = now() WHERE application_id = ?", app)
+	testutil.WantStatus(t, db.Unreject(f.confirmed(f.chiefA), app), http.StatusConflict)
+}

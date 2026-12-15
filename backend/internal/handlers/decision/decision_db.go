@@ -2,7 +2,10 @@ package decision
 
 import (
 	"context"
+	"fmt"
 	"time"
+
+	"github.com/danielgtaylor/huma/v2"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -429,4 +432,85 @@ func (d *DecisionDB) MarkGenericSent(ctx context.Context, cycleID string, applic
 			UpdateColumn("stage", models.StageRejected).Error
 	})
 	return len(rows), err
+}
+
+// Reject rejects one applicant now and drops their unfinished assignments; the letter stays unsent.
+func (d *DecisionDB) Reject(ctx context.Context, applicationID string) error {
+	return d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var app models.Application
+		if err := tx.Select("stage").Where("id = ?", applicationID).Take(&app).Error; err != nil {
+			return utils.DBErr(err)
+		}
+		switch app.Stage {
+		case models.StageDraft, models.StageAccepted, models.StageRejected, models.StageWithdrawn:
+			return huma.Error409Conflict(fmt.Sprintf("can't reject an applicant who is %s", app.Stage))
+		}
+		if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: applicationID, To: models.StageRejected}); err != nil {
+			return err
+		}
+		if err := dropUnfinishedWork(tx, applicationID); err != nil {
+			return err
+		}
+		// After the drop, so an interviewer who never met them doesn't make it a post-interview letter.
+		var row decisionRow
+		if err := decisionsFrom(tx, DecisionFilter{}, applicationID).Take(&row).Error; err != nil {
+			return utils.DBErr(err)
+		}
+		if err := tx.Model(&decisionDraft{}).Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "application_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{"previous_stage"}),
+		}).Create(map[string]any{"application_id": applicationID, "kind": row.Kind, "previous_stage": app.Stage}).Error; err != nil {
+			return err
+		}
+		return tx.Model(&models.Application{}).Where("id = ?", applicationID).UpdateColumn("stage", models.StageRejected).Error
+	})
+}
+
+// Unreject puts back an applicant rejected but not yet sent a letter. Dropped assignments stay dropped.
+func (d *DecisionDB) Unreject(ctx context.Context, applicationID string) error {
+	return d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var rows []struct {
+			Stage         models.ApplicationStage
+			PreviousStage *models.ApplicationStage
+			SentAt        *time.Time
+		}
+		if err := tx.Table("applications a").Select("a.stage, d.previous_stage, d.sent_at").
+			Joins("LEFT JOIN decision_drafts d ON d.application_id = a.id").
+			Where("a.id = ?", applicationID).Scan(&rows).Error; err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return utils.ErrNotFound
+		}
+		r := rows[0]
+		switch {
+		case r.Stage != models.StageRejected || r.PreviousStage == nil:
+			return huma.Error409Conflict("this applicant isn't rejected, or was rejected some other way")
+		case r.SentAt != nil:
+			return huma.Error409Conflict("their letter is marked sent; unmark it on the Feedback page instead")
+		}
+		if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: applicationID, To: *r.PreviousStage, Restore: true}); err != nil {
+			return err
+		}
+		if err := tx.Model(&decisionDraft{}).Where("application_id = ?", applicationID).UpdateColumn("previous_stage", nil).Error; err != nil {
+			return err
+		}
+		return tx.Model(&models.Application{}).Where("id = ?", applicationID).UpdateColumn("stage", *r.PreviousStage).Error
+	})
+}
+
+func dropUnfinishedWork(tx *gorm.DB, applicationID string) error {
+	if err := tx.Where("application_id = ?", applicationID).
+		Where(`NOT EXISTS (SELECT 1 FROM written_reviews wr WHERE wr.application_id = lead_assignments.application_id
+			AND wr.reviewer_nuid = lead_assignments.lead_nuid AND wr.submitted_at IS NOT NULL)`).
+		Delete(&models.LeadAssignment{}).Error; err != nil {
+		return err
+	}
+	open := tx.Session(&gorm.Session{NewDB: true}).Table("interviews").Select("id").
+		Where("application_id = ? AND conducted_at IS NULL AND submitted_at IS NULL", applicationID)
+	if err := tx.Where("interview_id IN (?)", open).Delete(&models.Interviewer{}).Error; err != nil {
+		return err
+	}
+	all := tx.Session(&gorm.Session{NewDB: true}).Table("interviews").Select("id").Where("application_id = ?", applicationID)
+	return tx.Where("writeup_submitted_at IS NULL AND interview_id IN (?)", all).Delete(&models.InterviewReviewer{}).Error
 }

@@ -45,7 +45,7 @@ export const queryKeys = {
       role_ids?: string
       rating_filters?: string
       answer_filters?: AnswerFilterParam[]
-      returner?: boolean
+      returner?: boolean | 'role'
       tag_ids?: string
       interview_answer_filters?: unknown[]
       score_filters?: unknown[]
@@ -65,7 +65,7 @@ export const queryKeys = {
       role_ids?: string
       rating_filters?: string
       answer_filters?: AnswerFilterParam[]
-      returner?: boolean
+      returner?: boolean | 'role'
       tag_ids?: string
       search?: string
       limit?: number

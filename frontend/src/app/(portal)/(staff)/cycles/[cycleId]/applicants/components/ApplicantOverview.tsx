@@ -44,6 +44,7 @@ import { ChallengeCard } from './ChallengeCard'
 import { ORDERED_STAGES, stageBadge, stageLabel } from './constants'
 import { ResponseField } from './ResponseField'
 import { ReviewTeam } from './ReviewTeam'
+import { RejectButton } from './RejectButton'
 import { SkipReviewButton } from './SkipReviewButton'
 import { InterviewFormAnswers } from '@/app/(portal)/(staff)/my-interviews/[id]/components/InterviewFormAnswers'
 import { useRoleLookup } from '@/lib/queries/roles'
@@ -236,7 +237,9 @@ export function ApplicantOverview({
                   {RATING_LABEL[interview.rating]}
                 </Badge>
               )}
-              {applicant?.returner && <ReturnerBadge showLabel />}
+              {application?.returner && (
+                <ReturnerBadge sameRole={application.role_returner} showLabel />
+              )}
               <CandidateTags
                 applicationId={applicationId}
                 cycleId={cycleId}
@@ -245,10 +248,16 @@ export function ApplicantOverview({
             </div>
           </div>
           {isChief && (
-            <div className="ml-auto shrink-0">
+            <div className="ml-auto flex shrink-0 gap-2">
               <SkipReviewButton
                 applicationId={applicationId}
                 cycleId={cycleId}
+                stage={stage}
+              />
+              <RejectButton
+                applicationId={applicationId}
+                cycleId={cycleId}
+                name={applicant?.full_name}
                 stage={stage}
               />
             </div>

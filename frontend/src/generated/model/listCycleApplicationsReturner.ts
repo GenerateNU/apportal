@@ -15,4 +15,5 @@ export type ListCycleApplicationsReturner = typeof ListCycleApplicationsReturner
 export const ListCycleApplicationsReturner = {
   true: 'true',
   false: 'false',
+  role: 'role',
 } as const;

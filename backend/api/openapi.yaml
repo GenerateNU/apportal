@@ -218,8 +218,14 @@ components:
           type: string
         resume_url:
           type: string
+        returner:
+          description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
+          type: boolean
         role_id:
           type: string
+        role_returner:
+          description: Accepted for a role of the same name in an earlier cycle of this branch
+          type: boolean
         stage:
           enum:
             - draft
@@ -257,6 +263,8 @@ components:
         - stage
         - updated_at
         - tag_ids
+        - returner
+        - role_returner
       type: object
     ApplicationCommentDetail:
       additionalProperties: false
@@ -341,9 +349,13 @@ components:
         resume_url:
           type: string
         returner:
+          description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
           type: boolean
         role_id:
           type: string
+        role_returner:
+          description: Accepted for a role of the same name in an earlier cycle of this branch
+          type: boolean
         stage:
           enum:
             - draft
@@ -376,7 +388,6 @@ components:
       required:
         - full_name
         - email
-        - returner
         - id
         - cycle_id
         - user_nuid
@@ -384,6 +395,8 @@ components:
         - stage
         - updated_at
         - tag_ids
+        - returner
+        - role_returner
       type: object
     ApplicationTagsOutputBody:
       additionalProperties: false
@@ -777,6 +790,8 @@ components:
             - "null"
         role_id:
           type: string
+        role_returner:
+          type: boolean
         stage:
           enum:
             - draft
@@ -803,6 +818,7 @@ components:
         - role_id
         - stage
         - returner
+        - role_returner
         - reviewers
       type: object
     Branch:
@@ -3856,6 +3872,8 @@ components:
           type: boolean
         role_id:
           type: string
+        role_returner:
+          type: boolean
         updated_at:
           format: date-time
           type: string
@@ -3866,6 +3884,7 @@ components:
         - email
         - role_id
         - returner
+        - role_returner
         - id
         - preference_list_id
         - application_id
@@ -3969,6 +3988,8 @@ components:
           type: boolean
         role_id:
           type: string
+        role_returner:
+          type: boolean
         updated_at:
           format: date-time
           type: string
@@ -3978,6 +3999,7 @@ components:
         - email
         - role_id
         - returner
+        - role_returner
         - id
         - preference_list_id
         - owner_nuid
@@ -8039,6 +8061,109 @@ paths:
       summary: Assign a lead to write-review an application
       tags:
         - Lead assignments
+  /applications/{id}/reject:
+    delete:
+      description: Chief only. Returns the applicant to the stage they were rejected from, if their letter isn't marked sent. Dropped assignments aren't restored.
+      operationId: unreject-application
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Undo rejecting one applicant
+      tags:
+        - Decisions
+    post:
+      description: Chief only. Moves the applicant to rejected and drops their unfinished review and interview assignments. Their letter waits on the Feedback page; nothing is sent.
+      operationId: reject-application
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Reject one applicant now
+      tags:
+        - Decisions
   /applications/{id}/review-cutoff-override:
     delete:
       description: Chiefs and admins. Refused with 409 until the opening's reviews are in.
@@ -9186,15 +9311,16 @@ paths:
           schema:
             description: Comma-separated list of interview ratings, e.g. "must_hire,great"
             type: string
-        - description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+        - description: "\"true\" for anyone who's been in Generate, \"role\" for those accepted to this role before, \"false\" for first-timers; omit for all"
           explode: false
           in: query
           name: returner
           schema:
-            description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+            description: "\"true\" for anyone who's been in Generate, \"role\" for those accepted to this role before, \"false\" for first-timers; omit for all"
             enum:
               - "true"
               - "false"
+              - role
             type: string
         - description: Comma-separated cycle tag ids; an application matches any of them
           explode: false
@@ -9503,15 +9629,16 @@ paths:
           schema:
             description: Comma-separated list of interview ratings, e.g. "must_hire,great"
             type: string
-        - description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+        - description: "\"true\" for anyone who's been in Generate, \"role\" for those accepted to this role before, \"false\" for first-timers; omit for all"
           explode: false
           in: query
           name: returner
           schema:
-            description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+            description: "\"true\" for anyone who's been in Generate, \"role\" for those accepted to this role before, \"false\" for first-timers; omit for all"
             enum:
               - "true"
               - "false"
+              - role
             type: string
         - description: Comma-separated cycle tag ids; an application matches any of them
           explode: false

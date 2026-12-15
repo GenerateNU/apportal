@@ -87,7 +87,9 @@ export function ApplicantRow({
           <span className="text-ink truncate text-sm font-semibold">
             {applicant.fullName}
           </span>
-          {applicant.returner && <ReturnerBadge />}
+          {applicant.returner && (
+            <ReturnerBadge sameRole={applicant.roleReturner} />
+          )}
         </div>
       </td>
       <td

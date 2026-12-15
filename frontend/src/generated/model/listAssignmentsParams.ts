@@ -38,7 +38,7 @@ answer_filters?: string;
  */
 rating_filters?: string;
 /**
- * "true" for applicants who worked on a Generate project before, "false" for first-timers; omit for both
+ * "true" for anyone who's been in Generate, "role" for those accepted to this role before, "false" for first-timers; omit for all
  */
 returner?: ListAssignmentsReturner;
 /**

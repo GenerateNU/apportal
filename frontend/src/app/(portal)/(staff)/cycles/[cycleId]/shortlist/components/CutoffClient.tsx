@@ -659,6 +659,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
             stage: opened.stage,
             submittedAt: opened.submitted_at,
             returner: opened.returner,
+            roleReturner: opened.role_returner,
           }}
           onClose={() => setOpen(null)}
         />

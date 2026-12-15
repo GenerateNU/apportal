@@ -20,6 +20,7 @@ export function toApplicantDetail(
     stage: summary.stage,
     submittedAt: summary.submitted_at,
     returner: summary.returner,
+    roleReturner: summary.role_returner,
   }
 }
 
