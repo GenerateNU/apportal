@@ -128,7 +128,7 @@ func clearDeadline(db *gorm.DB, cycleID, roleID string, s models.Step, k models.
 				p.Unchanged = true
 				return p, nil
 			}
-			if err := f.listsClosedBlock(roleID, s, k, now); err != nil {
+			if err := adminPast(&p, caller, caller.operation(OpSetDeadline, s, roleID), f.listsClosedBlock(roleID, s, k, now)); err != nil {
 				return p, err
 			}
 			p.Require(caller.operation(OpSetDeadline, s, roleID))
@@ -149,7 +149,7 @@ func previewDeadline(f *CycleState, in DeadlineInput) (Preview, error) {
 	if err := f.DeadlineBlock(in.RoleID, in.Step, in.Kind, in.DueAt); err != nil {
 		return p, err
 	}
-	if err := f.listsClosedBlock(in.RoleID, in.Step, in.Kind, in.Now); err != nil {
+	if err := adminPast(&p, in.Caller, in.Caller.operation(OpSetDeadline, in.Step, in.RoleID), f.listsClosedBlock(in.RoleID, in.Step, in.Kind, in.Now)); err != nil {
 		return p, err
 	}
 	op := in.Caller.operation(OpSetDeadline, in.Step, in.RoleID)
@@ -230,8 +230,17 @@ func previewRelease(f *CycleState, roleID string, s models.Step, caller Caller, 
 		p.Unchanged = true
 		return p, nil
 	}
-	if err := f.ReleaseBlock(roleID, s, now); err != nil {
-		return p, err
+	if caller.Tier < TierAdmin {
+		if err := f.ReleaseBlock(roleID, s, now); err != nil {
+			return p, err
+		}
+	} else {
+		if err := f.releaseHardBlock(roleID, s, now); err != nil {
+			return p, err
+		}
+		if err := adminPast(&p, caller, caller.operation(OpRelease, s, roleID), f.ReleaseSoftBlock(roleID, s, now)); err != nil {
+			return p, err
+		}
 	}
 	p.Require(caller.operation(OpRelease, s, roleID))
 	p.Say(fmt.Sprintf("Release %s for %s", Label(s), f.RoleName(roleID)))

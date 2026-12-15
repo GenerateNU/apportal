@@ -117,6 +117,9 @@ type LateCounts map[key]map[models.StepKind]int
 
 func (f *CycleState) Overview(c Caller, now time.Time, late LateCounts, counts []TaskCount) Overview {
 	v := Overview{CycleID: f.CycleID, Role: c.Tier.role(), Steps: []StepView{}, Phases: f.Phases(now), NextActions: []NextAction{}, Tasks: f.Tasks(counts, now)}
+	if c.Tier >= TierAdmin && f.SetUp() {
+		unlockForAdmin(v.Phases)
+	}
 	if c.CanOverride() {
 		v.NextActions = f.NextActions(now)
 	}
@@ -129,6 +132,8 @@ func (f *CycleState) Overview(c Caller, now time.Time, late LateCounts, counts [
 			ov := OpeningView{RoleID: o.RoleID, RoleName: o.Name, State: f.State(o.RoleID, s, now), ApplicantCount: f.Count(o.RoleID, s), Deadlines: []DeadlineView{}}
 			if at, ok := f.ReleasedAt(o.RoleID, s); ok {
 				ov.ReleasedAt = &at
+			} else if c.Tier >= TierAdmin {
+				ov.ReleaseBlocked = blockReason(f.releaseHardBlock(o.RoleID, s, now))
 			} else if c.CanOverride() {
 				ov.ReleaseBlocked = blockReason(f.ReleaseBlock(o.RoleID, s, now))
 			}
@@ -238,4 +243,16 @@ func loadTaskCounts(db *gorm.DB, cycleID, nuid string) ([]TaskCount, error) {
 			Where("a.cycle_id = ? AND a.stage = ? AND x.interviewer_nuid = ?", cycleID, models.StageRejected, nuid).Group("a.role_id"),
 	).Scan(&out).Error
 	return out, err
+}
+
+// An admin can confirm past ordering, so ordering locks don't hide pages from them.
+func unlockForAdmin(phases []PhaseView) {
+	for i := range phases {
+		if phases[i].Status == StatusLocked {
+			phases[i].Status, phases[i].LockedReason = StatusOpen, nil
+		}
+		for j := range phases[i].Pages {
+			phases[i].Pages[j].LockedReason = nil
+		}
+	}
 }

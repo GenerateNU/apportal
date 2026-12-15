@@ -18,6 +18,8 @@ type ShortlistRules interface {
 	Editable(ctx context.Context, cycleID, roleID string) error
 	// rejectRest also rejects everyone else still in review, for the final advance once reviews are in.
 	Advance(ctx context.Context, cycleID, roleID string, appIDs []string, verify func(tx *gorm.DB) error, rejectRest bool) ([]string, error)
+	SkipReview(ctx context.Context, cycleID string, appIDs []string) ([]string, error)
+	AdminOverride(ctx context.Context, cycleID, roleID string, block error) error
 }
 
 var ErrNoNextStage = errors.New("no enabled stage after review")
@@ -59,4 +61,18 @@ func (r *workflowRules) Advance(ctx context.Context, cycleID, roleID string, app
 		RejectRest:     rejectRest,
 	})
 	return moved, err
+}
+
+func (r *workflowRules) SkipReview(ctx context.Context, cycleID string, appIDs []string) ([]string, error) {
+	moved, _, err := r.workflow.Advance(ctx, workflow.AdvanceInput{
+		CycleID:        cycleID,
+		Step:           models.StepReviews,
+		ApplicationIDs: appIDs,
+		Skip:           true,
+	})
+	return moved, err
+}
+
+func (r *workflowRules) AdminOverride(ctx context.Context, cycleID, roleID string, block error) error {
+	return r.workflow.AdminOverride(ctx, cycleID, models.StepReviews, roleID, block)
 }

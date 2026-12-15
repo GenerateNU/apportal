@@ -281,7 +281,8 @@ func (s *Service) RequirePreferenceListClosed(ctx context.Context, cycleID, role
 		return utils.StoreErr(err)
 	}
 	if !f.preferenceListClosed(roleID, s.now()) {
-		return huma.Error409Conflict("the preference list deadline for " + f.RoleName(roleID) + " hasn't passed yet")
+		return s.AdminOverride(ctx, cycleID, models.StepDecisions, roleID,
+			huma.Error409Conflict("the preference list deadline for "+f.RoleName(roleID)+" hasn't passed yet"))
 	}
 	return nil
 }

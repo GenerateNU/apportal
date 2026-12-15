@@ -153,3 +153,27 @@ func TestReviewsOpenWhileApplicationsAreOpen(t *testing.T) {
 		t.Fatalf("assigning while applications are still open: %q", r)
 	}
 }
+
+func TestAdminsSeePagesPastOrderingLocks(t *testing.T) {
+	f := newTestFacts()
+	locked := func(c Caller) (n int) {
+		for _, p := range f.Overview(c, now, nil, nil).Phases {
+			for _, pg := range p.Pages {
+				if pg.LockedReason != nil {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if locked(Caller{Tier: TierChief}) == 0 {
+		t.Fatal("a chief sees later pages locked")
+	}
+	if n := locked(Caller{Tier: TierAdmin}); n != 0 {
+		t.Errorf("an admin can confirm past ordering, so nothing is locked: %d", n)
+	}
+	f.Openings = nil
+	if locked(Caller{Tier: TierAdmin}) == 0 {
+		t.Error("with no position, pages stay locked even for an admin")
+	}
+}

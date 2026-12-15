@@ -131,6 +131,8 @@ func TestCheck(t *testing.T) {
 		{"recording reviewer can't interview", open, "rob", models.KindInterviewer, ErrSamePerson},
 		{"interviewer can't review recording", open, "ann", models.KindRecordingReviewer, ErrSamePerson},
 		{"full", Rules{Limit: 1, Eligible: open.Eligible}, "bob", models.KindInterviewer, ErrFull},
+		{"a conflict outranks not being eligible", Rules{Limit: 2, Eligible: []string{"bob"}}, "cat", models.KindInterviewer, ErrConflicted},
+		{"a conflict outranks a full slate", Rules{Limit: 1, Eligible: open.Eligible}, "cat", models.KindInterviewer, ErrConflicted},
 	}
 	for _, c := range cases {
 		if got := Check(app, c.rules, c.nuid, c.kind); !errors.Is(got, c.want) {
@@ -179,5 +181,18 @@ func TestReviewersOnlyWhileInReview(t *testing.T) {
 	}
 	if err := Check(Applicant{Stage: models.StageInterview, Assigned: map[models.StepKind][]string{}}, r, "ann", models.KindInterviewer); err != nil {
 		t.Errorf("the stage rule is only for reviewers: %v", err)
+	}
+}
+
+func TestOnlySomeRulesAreSoft(t *testing.T) {
+	for _, err := range []error{ErrFull, ErrNotEligible, ErrNotInReview} {
+		if !Soft(err) {
+			t.Errorf("%v should be soft", err)
+		}
+	}
+	for _, err := range []error{ErrConflicted, ErrSamePerson, ErrAlready, ErrOff, ErrUnset} {
+		if Soft(err) {
+			t.Errorf("%v must stay hard", err)
+		}
 	}
 }

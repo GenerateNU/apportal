@@ -60,6 +60,18 @@ func (r Rules) RequireLimit(kind models.StepKind) error {
 }
 
 func Check(a Applicant, r Rules, nuid string, kind models.StepKind) error {
+	if err := checkHard(a, r, nuid, kind); err != nil {
+		return err
+	}
+	return checkSoft(a, r, nuid, kind)
+}
+
+// Soft reports a rule an admin may confirm past; the rest hold for everyone.
+func Soft(err error) bool {
+	return errors.Is(err, ErrFull) || errors.Is(err, ErrNotEligible) || errors.Is(err, ErrNotInReview)
+}
+
+func checkHard(a Applicant, r Rules, nuid string, kind models.StepKind) error {
 	switch {
 	case r.Blocked != nil:
 		return r.Blocked
@@ -67,17 +79,23 @@ func Check(a Applicant, r Rules, nuid string, kind models.StepKind) error {
 		return r.RequireLimit(kind)
 	case r.Limit <= 0:
 		return ErrOff
-	case kind == models.KindReviewer && !reviewable(a.Stage):
-		return ErrNotInReview
 	case a.Has(kind, nuid):
 		return ErrAlready
-	case !slices.Contains(r.Eligible, nuid):
-		return ErrNotEligible
 	case a.Conflicted[nuid]:
 		return ErrConflicted
 	case kind == models.KindInterviewer && a.Has(models.KindRecordingReviewer, nuid),
 		kind == models.KindRecordingReviewer && a.Has(models.KindInterviewer, nuid):
 		return ErrSamePerson
+	}
+	return nil
+}
+
+func checkSoft(a Applicant, r Rules, nuid string, kind models.StepKind) error {
+	switch {
+	case kind == models.KindReviewer && !reviewable(a.Stage):
+		return ErrNotInReview
+	case !slices.Contains(r.Eligible, nuid):
+		return ErrNotEligible
 	case len(a.Assigned[kind]) >= r.Limit:
 		return ErrFull
 	}

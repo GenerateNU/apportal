@@ -44,6 +44,7 @@ import { ChallengeCard } from './ChallengeCard'
 import { ORDERED_STAGES, stageBadge, stageLabel } from './constants'
 import { ResponseField } from './ResponseField'
 import { ReviewTeam } from './ReviewTeam'
+import { SkipReviewButton } from './SkipReviewButton'
 import { InterviewFormAnswers } from '@/app/(portal)/(staff)/my-interviews/[id]/components/InterviewFormAnswers'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { Fact } from '@/components/ui/facts'
@@ -243,6 +244,15 @@ export function ApplicantOverview({
               />
             </div>
           </div>
+          {isChief && (
+            <div className="ml-auto shrink-0">
+              <SkipReviewButton
+                applicationId={applicationId}
+                cycleId={cycleId}
+                stage={stage}
+              />
+            </div>
+          )}
         </div>
       )}
 

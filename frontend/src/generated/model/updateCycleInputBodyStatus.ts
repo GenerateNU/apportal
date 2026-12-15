@@ -9,7 +9,7 @@ A write the workflow flags as an override or destructive answers 409 with an err
  */
 
 /**
- * Only archived (from closed) or closed (from archived)
+ * Only archived (from closed), closed (from archived), or open (from closed: reopening, an override confirmed with confirm_override=true)
  */
 export type UpdateCycleInputBodyStatus = typeof UpdateCycleInputBodyStatus[keyof typeof UpdateCycleInputBodyStatus];
 

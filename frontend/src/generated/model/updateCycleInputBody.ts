@@ -17,6 +17,6 @@ export interface UpdateCycleInputBody {
   closes_at?: string;
   name?: string;
   opens_at?: string;
-  /** Only archived (from closed) or closed (from archived) */
+  /** Only archived (from closed), closed (from archived), or open (from closed: reopening, an override confirmed with confirm_override=true) */
   status?: UpdateCycleInputBodyStatus;
 }

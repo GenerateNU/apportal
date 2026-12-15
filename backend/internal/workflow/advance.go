@@ -37,6 +37,8 @@ type AdvanceInput struct {
 	Verify func(tx *gorm.DB) error
 	// RejectRest rejects everyone else still in the step for the same openings, in the same batch.
 	RejectRest bool
+	// Skip moves applicants on without waiting for the step's release or work: a chief override.
+	Skip bool
 }
 
 type movingApp struct {
@@ -84,7 +86,7 @@ func advance(db *gorm.DB, in AdvanceInput, now time.Time) ([]string, Preview, er
 				if in.RoleID != "" && a.RoleID != in.RoleID {
 					return p, invalid("application %s isn't for role_id %s", a.ID, in.RoleID)
 				}
-				if !contains(Stages(in.Step), a.Stage) {
+				if !contains(Stages(in.Step), a.Stage) && !(in.Skip && contains(skippable(f, in.Step), a.Stage)) {
 					return p, conflict("application %s is in %s, not %s", a.ID, a.Stage, Label(in.Step))
 				}
 				byRole[a.RoleID] = append(byRole[a.RoleID], a.ID)
@@ -105,11 +107,19 @@ func advance(db *gorm.DB, in AdvanceInput, now time.Time) ([]string, Preview, er
 					continue
 				}
 				p.Require(in.Caller.operation(OpAdvance, in.Step, o.RoleID))
-				if err := f.AdvanceBlock(o.RoleID, in.Step, now, complete[o.RoleID]); err != nil {
+				if in.Skip {
+					continue
+				}
+				if err := adminPast(&p, in.Caller, in.Caller.operation(OpAdvance, in.Step, o.RoleID), f.AdvanceBlock(o.RoleID, in.Step, now, complete[o.RoleID])); err != nil {
 					return p, err
 				}
 			}
-			p.Say(fmt.Sprintf("Move %d applicant(s) from %s to %s", len(apps), Label(in.Step), Label(next)))
+			if in.Skip {
+				p.Raise(LevelOverride)
+				p.Say(fmt.Sprintf("Skip the rest of %s for %d applicant(s) and move them to %s", Label(in.Step), len(apps), Label(next)))
+			} else {
+				p.Say(fmt.Sprintf("Move %d applicant(s) from %s to %s", len(apps), Label(in.Step), Label(next)))
+			}
 			if in.RejectRest && len(byRole) > 0 {
 				roles := make([]string, 0, len(byRole))
 				for r := range byRole {
@@ -156,13 +166,21 @@ func advance(db *gorm.DB, in AdvanceInput, now time.Time) ([]string, Preview, er
 			if err := tx.Model(&models.Application{}).Where("cycle_id = ? AND stage IN ?", in.CycleID, Stages(in.Step)).Count(&left).Error; err != nil {
 				return err
 			}
-			if left == 0 {
+			if left == 0 && !in.Skip {
 				return tx.Model(&models.CycleStep{}).Where("cycle_id = ? AND step = ?", in.CycleID, in.Step).Update("completed_at", now).Error
 			}
 			return nil
 		},
 	})
 	return moved, p, err
+}
+
+// skippable is the step before s: a skip can take submitted applicants past a review they never entered.
+func skippable(f *CycleState, s models.Step) []models.ApplicationStage {
+	if prev, ok := f.Prev(s); ok {
+		return Stages(prev)
+	}
+	return nil
 }
 
 func contains(stages []models.ApplicationStage, s models.ApplicationStage) bool {

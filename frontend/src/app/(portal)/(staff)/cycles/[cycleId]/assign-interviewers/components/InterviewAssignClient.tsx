@@ -40,7 +40,7 @@ import type { InterviewPlan } from '@/generated/model/interviewPlan'
 import { useCycleScope } from '@/hooks/useCycleScope'
 import { apiErrorDetail } from '@/lib/api/client'
 import { formatDeadline } from '@/lib/deadline'
-import { useCycleStaff } from '@/lib/queries/cycle-staff'
+import { useCycleStaff, useStaffAccess } from '@/lib/queries/cycle-staff'
 import {
   useInterviewPanelMutations,
   useInterviewPanels,
@@ -246,6 +246,7 @@ function Board({
   const { data: staffing, isLoading: staffingLoading } = useStaffing(cycleId)
   const { data: conflicts = [] } = useReviewConflicts(cycleId)
   const { data: staff = [] } = useCycleStaff(cycleId)
+  const { isAdmin } = useStaffAccess()
   const {
     isLoading: setupLoading,
     ivEach,
@@ -430,6 +431,9 @@ function Board({
 
   const eligible = (id: string) =>
     staffing?.positions.find((p) => p.role_id === id)?.interviewers ?? []
+  // Admins may add anyone on staff, past the limit; the backend asks them to confirm.
+  const pickable = (id: string) =>
+    isAdmin ? staff.map((x) => x.user_nuid) : eligible(id)
   const blocked = (r: InterviewEntry) =>
     conflicts
       .filter((c) => c.applicant_nuid === r.applicantNuid)
@@ -618,8 +622,9 @@ function Board({
                       need={ivNeed(r)}
                       locked={r.done || released || !current(r)}
                       canAdd={canAdd && current(r) && !r.done}
+                      overfill={isAdmin}
                       nameOf={nameOf}
-                      options={eligible(r.roleId).filter(
+                      options={pickable(r.roleId).filter(
                         (n) =>
                           !off.has(n) &&
                           !r.interviewers.some((x) => x.nuid === n) &&
@@ -683,8 +688,9 @@ function Board({
                         need={recNeed(r)}
                         locked={released || !current(r)}
                         canAdd={canAdd && current(r)}
+                        overfill={isAdmin}
                         nameOf={nameOf}
-                        options={eligible(r.roleId).filter(
+                        options={pickable(r.roleId).filter(
                           (n) =>
                             !off.has(n) &&
                             !r.interviewers.some((x) => x.nuid === n) &&
@@ -846,6 +852,7 @@ function Chips({
   need,
   locked,
   canAdd,
+  overfill = false,
   nameOf,
   options,
   panelOptions = [],
@@ -861,6 +868,7 @@ function Chips({
   need: number
   locked: boolean
   canAdd: boolean
+  overfill?: boolean
   nameOf: (nuid: string) => string
   options: string[]
   label: string
@@ -942,7 +950,7 @@ function Chips({
           + <TruncatedName name={nameOf(n)} />
         </span>
       ))}
-      {canAdd && need > 0 && (
+      {canAdd && (need > 0 || overfill) && (
         <SearchableSelect
           key={people.length}
           variant="link"

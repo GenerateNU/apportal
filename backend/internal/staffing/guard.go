@@ -121,7 +121,16 @@ func (g *Guard) CheckAdd(ctx context.Context, tx *gorm.DB, applicationID, nuid s
 		return err
 	}
 	if err := snap.Check(applicationID, nuid, kind); err != nil {
-		return err
+		if !Soft(err) {
+			return err
+		}
+		step := models.StepInterviews
+		if kind == models.KindReviewer {
+			step = models.StepReviews
+		}
+		if err := workflow.NewService(tx).AdminOverride(ctx, snap.CycleID, step, roleID, HTTPError(err)); err != nil {
+			return err
+		}
 	}
 	return snap.Authorize(tx, roleID, kind, false)
 }

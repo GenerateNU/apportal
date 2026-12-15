@@ -42,7 +42,7 @@ import {
   useWorkflow,
   useWorkflowMutations,
 } from '@/lib/queries/workflow'
-import { useCycleStaff } from '@/lib/queries/cycle-staff'
+import { useCycleStaff, useStaffAccess } from '@/lib/queries/cycle-staff'
 import { queryKeys } from '@/lib/queries/keys'
 import { useUnassignAllLeads } from '@/lib/queries/lead-assignments'
 import { useCycleTemplateSummary } from '@/lib/queries/cycles'
@@ -327,6 +327,7 @@ function AssignBoard({
   // Moved on or turned down: kept for the record, no longer assignable.
   const current = (r: BoardEntry) => IN_REVIEW.has(r.stage)
   const { data: staff = [] } = useCycleStaff(cycleId)
+  const { isAdmin } = useStaffAccess()
   const { data: staffing, isLoading: staffingLoading } = useStaffing(cycleId)
   const { data: conflicts = [] } = useReviewConflicts(cycleId)
   const auto = useAutoAssign(cycleId)
@@ -559,9 +560,11 @@ function AssignBoard({
           ) : (
             <div className="max-h-[60vh] overflow-y-auto">
               {shown.map((r) => {
-                const eligible =
-                  staffing?.positions.find((p) => p.role_id === r.roleId)
-                    ?.reviewers ?? []
+                // Admins may add anyone on staff, past the limit; the backend asks them to confirm.
+                const eligible = isAdmin
+                  ? staff.map((x) => x.user_nuid)
+                  : (staffing?.positions.find((p) => p.role_id === r.roleId)
+                      ?.reviewers ?? [])
                 const taken = new Set([
                   ...r.reviewers.map((x) => x.leadNuid),
                   ...(proposed.get(r.applicationId) ?? []),
@@ -615,7 +618,7 @@ function AssignBoard({
                           + <TruncatedName name={nameOf(n)} />
                         </span>
                       ))}
-                      {!plan && need > 0 && (
+                      {!plan && (need > 0 || isAdmin) && (
                         <SearchableSelect
                           key={r.reviewers.length}
                           variant="link"
