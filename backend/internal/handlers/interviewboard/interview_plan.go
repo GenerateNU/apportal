@@ -2,6 +2,7 @@ package interviewboard
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -19,6 +20,7 @@ var (
 type facts struct {
 	roles     []string
 	staffSlot map[string]string
+	teamOf    map[string]string
 	appSlots  map[string][]string
 	panels    []models.InterviewPanelDetail
 	names     map[string]string
@@ -88,6 +90,7 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 	}
 	byPanel := opt.byPanel && kind == models.KindInterviewer
 	openings := make([]interviewplan.Opening, 0, len(roles))
+	loose := map[string]map[string]bool{}
 	for _, r := range roles {
 		eligible := snap.Openings.Eligible(r, kind)
 		o := interviewplan.Opening{RoleID: r}
@@ -123,11 +126,22 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 					blocked[n] = true
 				}
 			}
+			if kind == models.KindRecordingReviewer {
+				loose[id] = maps.Clone(blocked)
+				blockTeammates(blocked, eligible, a.Assigned[models.KindInterviewer], f.teamOf)
+			}
 			o.Applicants = append(o.Applicants, interviewplan.Applicant{ID: id, Need: need, Blocked: blocked, Slots: f.appSlots[id]})
 		}
 		openings = append(openings, o)
 	}
 	res := interviewplan.Plan(openings, loads(snap)[kind], opt.matchSlots && kind == models.KindInterviewer)
+	if len(res.Short) > 0 && len(loose) > 0 {
+		before := len(res.Picks)
+		res = fillWithTeammates(openings, loose, res)
+		if n := len(res.Picks) - before; n > 0 {
+			*warnings = append(*warnings, fmt.Sprintf("%d recording review(s) went to a teammate of the interviewer: not enough other reviewers.", n))
+		}
+	}
 
 	planned := []PlannedAssignment{}
 	for _, p := range res.Picks {
@@ -189,4 +203,48 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	slices.SortFunc(out, strings.Compare)
 	return out
+}
+
+// A recording reviewer should bring fresh eyes, so an interviewer's teammates are out.
+func blockTeammates(blocked map[string]bool, eligible, interviewers []string, teamOf map[string]string) {
+	teams := map[string]bool{}
+	for _, n := range interviewers {
+		if teamOf[n] != "" {
+			teams[teamOf[n]] = true
+		}
+	}
+	for _, n := range eligible {
+		if teams[teamOf[n]] {
+			blocked[n] = true
+		}
+	}
+}
+
+// Coverage beats keeping teammates apart: applicants still short get a second pass without the teammate block.
+func fillWithTeammates(openings []interviewplan.Opening, loose map[string]map[string]bool, first interviewplan.Result) interviewplan.Result {
+	picked := map[string][]string{}
+	for _, p := range first.Picks {
+		picked[p.ApplicationID] = append(picked[p.ApplicationID], p.Unit.Members...)
+	}
+	var again []interviewplan.Opening
+	for _, o := range openings {
+		retry := interviewplan.Opening{RoleID: o.RoleID, Units: o.Units}
+		for _, a := range o.Applicants {
+			if !slices.Contains(first.Short, a.ID) {
+				continue
+			}
+			blocked := maps.Clone(loose[a.ID])
+			for _, n := range picked[a.ID] {
+				blocked[n] = true
+			}
+			retry.Applicants = append(retry.Applicants, interviewplan.Applicant{ID: a.ID, Need: a.Need - len(picked[a.ID]), Blocked: blocked, Slots: a.Slots})
+		}
+		if len(retry.Applicants) > 0 {
+			again = append(again, retry)
+		}
+	}
+	second := interviewplan.Plan(again, first.Loads, false)
+	first.Picks = append(first.Picks, second.Picks...)
+	first.Short, first.Loads = second.Short, second.Loads
+	return first
 }

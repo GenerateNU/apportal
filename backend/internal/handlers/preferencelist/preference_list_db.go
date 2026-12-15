@@ -225,6 +225,19 @@ func (p *PreferenceListDB) AddPreferenceListMember(ctx context.Context, listID, 
 	return member, err
 }
 
+// TeamOf names the team leadNUID is already on in cycleID, other than exceptListID; "" if none.
+func (p *PreferenceListDB) TeamOf(ctx context.Context, cycleID, leadNUID, exceptListID string) (string, error) {
+	var names []string
+	err := p.db.WithContext(ctx).Table("preference_list_members m").Select("l.name").
+		Joins("JOIN preference_lists l ON l.id = m.preference_list_id").
+		Where("l.cycle_id = ? AND m.lead_nuid = ? AND l.id::text <> ?", cycleID, leadNUID, exceptListID).
+		Order("l.name").Limit(1).Pluck("l.name", &names).Error
+	if err != nil || len(names) == 0 {
+		return "", err
+	}
+	return names[0], nil
+}
+
 // RemovePreferenceListMember is scoped to the list so a member id from one
 // list can't remove a row on another.
 func (p *PreferenceListDB) RemovePreferenceListMember(ctx context.Context, listID, memberID string) error {

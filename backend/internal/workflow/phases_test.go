@@ -33,6 +33,9 @@ func TestPhasesLockUntilSetUp(t *testing.T) {
 	if r, _ := pageLock(ps, PhaseSetup, PageTeam); r != "Add a position first." {
 		t.Fatalf("team without a position: %q", r)
 	}
+	if r, ok := pageLock(ps, PhaseSetup, PagePreferenceLists); !ok || r != "Add a position first." {
+		t.Fatalf("teams sit in setup and wait on a position: %q %v", r, ok)
+	}
 	for _, p := range ps[1:] {
 		if p.Status != StatusLocked || p.LockedReason == nil || *p.LockedReason != "Add a position first." {
 			t.Fatalf("%s should wait on a position: %+v", p.Key, p)

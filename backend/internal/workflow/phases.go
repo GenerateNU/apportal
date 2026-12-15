@@ -47,7 +47,7 @@ var stepPages = map[models.Step][]Page{
 	models.StepApplications: {PageApplicationForms, PageReviewForms, PageApplicants},
 	models.StepReviews:      {PageAssignReviewers, PageReviewProgress, PageShortlist},
 	models.StepInterviews:   {PageInterviewScript, PageInterviewForms, PageAssignInterviewers, PageInterviewProgress},
-	models.StepDecisions:    {PagePreferenceLists, PageDraft},
+	models.StepDecisions:    {PageDraft},
 	models.StepFeedback:     {PageFeedback},
 }
 
@@ -70,8 +70,14 @@ func reason(s string) *string { return &s }
 
 func (f *CycleState) Phases(now time.Time) []PhaseView {
 	setup := PhaseView{Key: PhaseSetup, Label: "Setup", Status: StatusOpen, Pages: []PageView{{Page: PagePositions}, {Page: PageTeam}}}
+	// Teams live in Setup because reviewer and interview auto-assign keep teammates apart.
+	if f.Enabled[models.StepDecisions] {
+		setup.Pages = append(setup.Pages, PageView{Page: PagePreferenceLists})
+	}
 	if len(f.Openings) == 0 {
-		setup.Pages[1].LockedReason = reason("Add a position first.")
+		for i := range setup.Pages[1:] {
+			setup.Pages[i+1].LockedReason = reason("Add a position first.")
+		}
 	}
 	if f.SetUp() {
 		setup.Status = StatusDone

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -172,10 +173,15 @@ func (s *reviewService) planAuto(ctx context.Context, store reviewStore, cycleID
 	if err != nil {
 		return AutoAssignPlan{}, nil, utils.StoreErr(err)
 	}
+	teamOf, err := store.LeadTeams(ctx, cycleID)
+	if err != nil {
+		return AutoAssignPlan{}, nil, utils.StoreErr(err)
+	}
 
 	openings := buildOpenings(roleIDs, eligible, perApplicant, apps, reviewers, blocked)
 	for i := range openings {
 		openings[i].frozen = frozen[openings[i].roleID]
+		openings[i].teamOf = teamOf
 	}
 	plan, pairs, err := planOpenings(cycleID, openings, requested)
 	if err != nil {
@@ -194,6 +200,7 @@ type opening struct {
 	coverage  int
 	warnings  []string
 	frozen    bool
+	teamOf    map[string]string
 }
 
 func buildOpenings(roleIDs []string, eligible map[string][]string, perApplicant int, pool []models.ApplicationSummary,
@@ -282,15 +289,48 @@ func planOpening(cycleID string, o opening, loads map[string]int) (AutoAssignRes
 	if len(o.appIDs) == 0 || len(o.reviewers) == 0 {
 		return res, nil, nil
 	}
-	prior := map[string]int{}
-	for _, p := range o.prior {
-		prior[p.LeadNUID]++
+	teams := leadTeams(o.reviewers, o.teamOf)
+	plan, err := fill(cycleID, o, teams, loads)
+	if err != nil {
+		return res, nil, err
 	}
-	need := 0
+	added := plan.New
+	// Coverage beats keeping teammates apart: fill what's left with anyone.
+	if len(plan.UnderCovered) > 0 && len(teams) < len(o.reviewers) {
+		after := maps.Clone(loads)
+		for _, p := range added {
+			after[p.LeadNUID]++
+		}
+		rest := o
+		rest.prior = append(slices.Clone(o.prior), added...)
+		more, err := fill(cycleID, rest, soloTeams(o.reviewers), after)
+		if err != nil {
+			return res, nil, err
+		}
+		added = append(added, more.New...)
+		plan.UnderCovered = more.UnderCovered
+		if len(more.New) > 0 {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%d review(s) went to teammates of someone already reviewing that applicant: not enough teams to keep them apart.", len(more.New)))
+		}
+	}
+
+	res.Added = len(added)
+	res.Short = len(plan.UnderCovered)
+	if res.Short > 0 {
+		res.Warnings = append(res.Warnings, fmt.Sprintf("%d applicant(s) still need reviewers: too few reviewers without a conflict.", res.Short))
+	}
+	return res, added, nil
+}
+
+// fill plans the opening's missing reviews, spreading them by load.
+func fill(cycleID string, o opening, teams []assign.Team, loads map[string]int) (assign.Plan, error) {
+	prior := map[string]int{}
 	depth := map[string]int{}
 	for _, p := range o.prior {
+		prior[p.LeadNUID]++
 		depth[p.ApplicationID]++
 	}
+	need := 0
 	for _, id := range o.appIDs {
 		need += max(o.coverage-depth[id], 0)
 	}
@@ -304,7 +344,7 @@ func planOpening(cycleID string, o opening, loads map[string]int) (AutoAssignRes
 		}
 		next, err := assign.Compute(assign.Input{
 			ApplicationIDs: o.appIDs,
-			Teams:          soloTeams(o.reviewers),
+			Teams:          teams,
 			Existing:       o.prior,
 			Cap:            1,
 			CapOverrides:   caps,
@@ -313,7 +353,7 @@ func planOpening(cycleID string, o opening, loads map[string]int) (AutoAssignRes
 			Blocked:        o.blocked,
 		})
 		if err != nil {
-			return res, nil, huma.Error422UnprocessableEntity(err.Error())
+			return assign.Plan{}, huma.Error422UnprocessableEntity(err.Error())
 		}
 		improved := first || len(next.New) > len(plan.New)
 		if improved {
@@ -321,18 +361,11 @@ func planOpening(cycleID string, o opening, loads map[string]int) (AutoAssignRes
 		}
 		short := need - len(plan.New)
 		if short <= 0 || !improved {
-			break
+			return plan, nil
 		}
 		// Conflicts stranded some budget; give the shortfall to whoever is least loaded and retry.
 		budgets = fairFill(o.reviewers, loads, budgets, short)
 	}
-
-	res.Added = len(plan.New)
-	res.Short = len(plan.UnderCovered)
-	if res.Short > 0 {
-		res.Warnings = append(res.Warnings, fmt.Sprintf("%d applicant(s) still need reviewers: too few reviewers without a conflict.", res.Short))
-	}
-	return res, plan.New, nil
 }
 
 func fairFill(reviewers []string, loads, budgets map[string]int, n int) map[string]int {
@@ -374,9 +407,21 @@ func leadLoads(staff []models.CycleStaffMember, loads []LeadLoad) []LeadLoad {
 }
 
 func soloTeams(nuids []string) []assign.Team {
-	teams := make([]assign.Team, len(nuids))
-	for i, n := range nuids {
-		teams[i] = assign.Team{Name: n, LeadNUIDs: []string{n}}
+	return leadTeams(nuids, nil)
+}
+
+// Leads not on a team stand alone.
+func leadTeams(nuids []string, teamOf map[string]string) []assign.Team {
+	var teams []assign.Team
+	index := map[string]int{}
+	for _, n := range nuids {
+		team := teamOf[n]
+		if i, ok := index[team]; ok && team != "" {
+			teams[i].LeadNUIDs = append(teams[i].LeadNUIDs, n)
+			continue
+		}
+		index[team] = len(teams)
+		teams = append(teams, assign.Team{Name: n, LeadNUIDs: []string{n}})
 	}
 	return teams
 }

@@ -258,10 +258,48 @@ func TestAutoAssignReportsWhoCantBeCovered(t *testing.T) {
 	}
 }
 
-func TestEachReviewerIsTheirOwnTeam(t *testing.T) {
-	teams := soloTeams([]string{"a", "b"})
-	if len(teams) != 2 || !slices.Equal(teams[1].LeadNUIDs, []string{"b"}) {
-		t.Errorf("teams: %+v", teams)
+func TestTeammatesShareATeam(t *testing.T) {
+	teams := leadTeams([]string{"a", "b", "c", "d"}, map[string]string{"a": "mon", "c": "mon", "b": "tue"})
+	if len(teams) != 3 || !slices.Equal(teams[0].LeadNUIDs, []string{"a", "c"}) || !slices.Equal(teams[2].LeadNUIDs, []string{"d"}) {
+		t.Errorf("a and c are teammates, b and d stand alone: %+v", teams)
+	}
+}
+
+func TestAutoAssignSplitsTeammates(t *testing.T) {
+	store := standardStore()
+	store.apps = append(store.apps, app("a2", "u2", roleA, models.StageSubmitted), app("a3", "u3", roleA, models.StageSubmitted))
+	store.teams = map[string]string{"l1": "mon", "l2": "mon", "l3": "tue", "l4": "tue"}
+	rules := fakeRules{perApplicant: 2, eligible: map[string][]string{roleA: {"l1", "l2", "l3", "l4"}}}
+	out, err := newReviewService(store, rules).autoAssign(dryRun(chief()), autoIn(roleA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	teamsOn := map[string]map[string]bool{}
+	for _, p := range out.Body.New {
+		if teamsOn[p.ApplicationID] == nil {
+			teamsOn[p.ApplicationID] = map[string]bool{}
+		}
+		if team := store.teams[p.LeadNUID]; teamsOn[p.ApplicationID][team] {
+			t.Errorf("teammates share %s: %v", p.ApplicationID, out.Body.New)
+		} else {
+			teamsOn[p.ApplicationID][team] = true
+		}
+	}
+	if pos := out.Body.Positions[0]; pos.Added != 6 || pos.Short != 0 {
+		t.Errorf("each applicant gets one lead from each team: %+v", pos)
+	}
+}
+
+func TestCoverageBeatsKeepingTeammatesApart(t *testing.T) {
+	store := standardStore()
+	store.teams = map[string]string{"l1": "red", "l2": "red"}
+	rules := fakeRules{perApplicant: 2, eligible: map[string][]string{roleA: {"l1", "l2"}}}
+	out, err := newReviewService(store, rules).autoAssign(dryRun(chief()), autoIn(roleA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pos := out.Body.Positions[0]; pos.Coverage != 2 || pos.Added != 2 || pos.Short != 0 || len(pos.Warnings) == 0 {
+		t.Errorf("both teammates review rather than leave the applicant short, with a warning: %+v", pos)
 	}
 }
 
