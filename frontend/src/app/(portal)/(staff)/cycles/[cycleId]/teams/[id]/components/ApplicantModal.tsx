@@ -217,6 +217,7 @@ export function ApplicantModal({
               { id: 'application', label: 'Application' },
               { id: 'reviews', label: 'Reviews' },
               { id: 'comments', label: 'Comments' },
+              { id: 'notes', label: 'Notes' },
             ]}
             value={tab}
             onChange={setTab}

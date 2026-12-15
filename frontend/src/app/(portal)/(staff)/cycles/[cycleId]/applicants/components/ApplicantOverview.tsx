@@ -20,6 +20,7 @@ import { Card } from '@/components/ui/card'
 import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
 import { SectionLabel } from '@/components/ui/section-label'
+import { ApplicationNotes } from '@/components/ApplicationNotes'
 import { ReturnerBadge } from '@/components/ReturnerBadge'
 import { CandidateTags } from '@/components/CandidateTags'
 import type {
@@ -135,7 +136,7 @@ export function sectionsReached({
 }
 
 export type OverviewSection =
-  'interview' | 'application' | 'reviews' | 'comments'
+  'notes' | 'interview' | 'application' | 'reviews' | 'comments'
 
 export function ApplicantOverview({
   applicationId,
@@ -254,6 +255,13 @@ export function ApplicantOverview({
             </div>
           )}
         </div>
+      )}
+
+      {show('notes') && (
+        <Card className={SECTION_CLASS}>
+          <SectionLabel>Notes</SectionLabel>
+          <ApplicationNotes applicationId={applicationId} />
+        </Card>
       )}
 
       {/* Directly under the name: for a draft call this is what people open

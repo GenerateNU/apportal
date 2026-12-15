@@ -260,6 +260,23 @@ type ApplicationCommentDetail struct {
 	AuthorName string `json:"author_name,omitempty"`
 }
 
+// ApplicationNote is a short note any staff member leaves on an application, apart from reviews and interview comments.
+type ApplicationNote struct {
+	ID            string      `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	ApplicationID string      `json:"application_id" gorm:"type:uuid;not null;index:idx_application_notes_app"`
+	AuthorNUID    string      `json:"author_nuid" gorm:"not null"`
+	Body          string      `json:"body" gorm:"not null;check:application_notes_body_len,char_length(body) BETWEEN 1 AND 500"`
+	CreatedAt     time.Time   `json:"created_at" gorm:"not null;default:now()"`
+	UpdatedAt     time.Time   `json:"updated_at" gorm:"not null;default:now()"`
+	Application   Application `json:"-" gorm:"foreignKey:ApplicationID;references:ID;constraint:OnDelete:CASCADE"`
+	Author        User        `json:"-" gorm:"foreignKey:AuthorNUID;references:NUID"`
+}
+
+type ApplicationNoteDetail struct {
+	ApplicationNote
+	AuthorName string `json:"author_name,omitempty"`
+}
+
 // LeadSelection: a lead marking an application as wanted for their team.
 type LeadSelection struct {
 	ID            string      `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
