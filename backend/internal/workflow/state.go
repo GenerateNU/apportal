@@ -240,7 +240,15 @@ func (f *CycleState) StartedAnywhere(s models.Step) bool {
 	return false
 }
 
+// Rolling steps stay open while the step after them runs, so applicants keep flowing through.
+func Rolling(s models.Step) bool {
+	return s == models.StepApplications || s == models.StepReviews
+}
+
 func (f *CycleState) Frozen(role string, s models.Step) bool {
+	if Rolling(s) {
+		return false
+	}
 	next, ok := f.Next(s)
 	return ok && f.Started(role, next)
 }
@@ -290,19 +298,10 @@ func (f *CycleState) StepStatus(s models.Step, now time.Time) Status {
 	if cur, ok := f.Current(); (ok && cur == s) || (!t.ByOutcome && f.StartedAnywhere(s)) {
 		return StatusOpen
 	}
-	if prev, ok := f.Prev(s); ok && prev == models.StepApplications && f.overAnywhere(prev, now) {
+	if prev, ok := f.Prev(s); ok && Rolling(prev) && f.StartedAnywhere(prev) {
 		return StatusOpen
 	}
 	return StatusLocked
-}
-
-func (f *CycleState) overAnywhere(s models.Step, now time.Time) bool {
-	for _, o := range f.Openings {
-		if f.Started(o.RoleID, s) && f.Ready(o.RoleID, s, now) {
-			return true
-		}
-	}
-	return false
 }
 
 func (f *CycleState) AllDone() bool {

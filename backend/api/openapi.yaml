@@ -4567,7 +4567,7 @@ components:
             - array
             - "null"
         reviews_in:
-          description: Every assigned review is submitted or the review due date has passed; until then the cutoff, hand-picks and advancing are locked
+          description: Every assigned review is submitted or the review due date has passed; until then only applicants with every review in can advance, and the rest stay in review
           type: boolean
       required:
         - cutoff
@@ -4599,6 +4599,9 @@ components:
           description: Submitted written reviews with at least one ranked score
           format: int64
           type: integer
+        reviews_complete:
+          description: Every review it needs is in, or reviews are over for the opening; only these can advance
+          type: boolean
         scaled_average:
           description: Raw scores mapped onto 0-1 by each question's scale, then averaged
           format: double
@@ -4624,6 +4627,7 @@ components:
         - review_count
         - above_cutoff
         - included
+        - reviews_complete
       type: object
     ReviewerProgress:
       additionalProperties: false

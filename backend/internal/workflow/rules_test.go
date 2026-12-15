@@ -154,6 +154,8 @@ func TestLock(t *testing.T) {
 	type setup func(f *CycleState)
 	reviewsReleased := func(f *CycleState) { f.SetRelease(swe, models.StepReviews, past) }
 	movedIntoReviews := func(f *CycleState) { f.AddMove(swe, models.StageLeadReview) }
+	interviewsStarted := func(f *CycleState) { f.AddMove(swe, models.StageInterview) }
+	decisionsStarted := func(f *CycleState) { f.AddMove(swe, models.StageSelection) }
 	cases := []struct {
 		name  string
 		setup setup
@@ -167,19 +169,23 @@ func TestLock(t *testing.T) {
 		{"assignments once moved into", movedIntoReviews, Operation{Op: OpSetAssignment, Step: models.StepReviews}, http.StatusConflict},
 		{"assignments on a later step still open", movedIntoReviews, Operation{Op: OpSetAssignment, Step: models.StepInterviews}, 0},
 		{"applicant deadline before reviews start", nil, Operation{Op: OpSetDeadline, Step: models.StepApplications, RoleID: swe}, 0},
-		{"applicant deadline once reviews released", reviewsReleased, Operation{Op: OpSetDeadline, Step: models.StepApplications, RoleID: swe}, http.StatusConflict},
-		{"applicant deadline once moved into reviews", movedIntoReviews, Operation{Op: OpSetDeadline, Step: models.StepApplications, RoleID: swe}, http.StatusConflict},
-		{"admin overrides the freeze once confirmed", movedIntoReviews, Operation{Op: OpSetDeadline, Step: models.StepApplications, RoleID: swe, Caller: confirmedAdmin}, 0},
-		{"chief must confirm an override", movedIntoReviews, Operation{Op: OpSetDeadline, Step: models.StepApplications, RoleID: swe, Caller: Caller{Tier: TierChief}}, http.StatusConflict},
-		{"chief overrides once confirmed", movedIntoReviews, Operation{Op: OpSetDeadline, Step: models.StepApplications, RoleID: swe, Caller: Caller{Tier: TierChief, Intent: middleware.Intent{Confirm: true}}}, 0},
-		{"freeze is per opening", movedIntoReviews, Operation{Op: OpSetDeadline, Step: models.StepApplications, RoleID: "other"}, 0},
-		{"release frozen", movedIntoReviews, Operation{Op: OpRelease, Step: models.StepApplications, RoleID: swe}, http.StatusConflict},
-		{"unrelease frozen", movedIntoReviews, Operation{Op: OpUnrelease, Step: models.StepApplications, RoleID: swe}, http.StatusConflict},
-		{"submissions frozen", movedIntoReviews, Operation{Op: OpSubmit, Step: models.StepApplications, RoleID: swe}, http.StatusConflict},
+		{"applicant deadline once reviews released", reviewsReleased, Operation{Op: OpSetDeadline, Step: models.StepApplications, RoleID: swe}, 0},
+		{"applicant deadline once moved into reviews", movedIntoReviews, Operation{Op: OpSetDeadline, Step: models.StepApplications, RoleID: swe}, 0},
+		{"submissions stay open once reviews start", movedIntoReviews, Operation{Op: OpSubmit, Step: models.StepApplications, RoleID: swe}, 0},
+		{"review deadline once interviews start", interviewsStarted, Operation{Op: OpSetDeadline, Step: models.StepReviews, RoleID: swe}, 0},
+		{"reviews stay open once interviews start", interviewsStarted, Operation{Op: OpSubmit, Step: models.StepReviews, RoleID: swe}, 0},
+		{"interview deadline once decisions start", decisionsStarted, Operation{Op: OpSetDeadline, Step: models.StepInterviews, RoleID: swe}, http.StatusConflict},
+		{"admin overrides the freeze once confirmed", decisionsStarted, Operation{Op: OpSetDeadline, Step: models.StepInterviews, RoleID: swe, Caller: confirmedAdmin}, 0},
+		{"chief must confirm an override", decisionsStarted, Operation{Op: OpSetDeadline, Step: models.StepInterviews, RoleID: swe, Caller: Caller{Tier: TierChief}}, http.StatusConflict},
+		{"chief overrides once confirmed", decisionsStarted, Operation{Op: OpSetDeadline, Step: models.StepInterviews, RoleID: swe, Caller: Caller{Tier: TierChief, Intent: middleware.Intent{Confirm: true}}}, 0},
+		{"freeze is per opening", decisionsStarted, Operation{Op: OpSetDeadline, Step: models.StepInterviews, RoleID: "other"}, 0},
+		{"release frozen", decisionsStarted, Operation{Op: OpRelease, Step: models.StepInterviews, RoleID: swe}, http.StatusConflict},
+		{"unrelease frozen", decisionsStarted, Operation{Op: OpUnrelease, Step: models.StepInterviews, RoleID: swe}, http.StatusConflict},
+		{"submissions frozen", decisionsStarted, Operation{Op: OpSubmit, Step: models.StepInterviews, RoleID: swe}, http.StatusConflict},
 		{"reviews not frozen by their own start", movedIntoReviews, Operation{Op: OpSetDeadline, Step: models.StepReviews, RoleID: swe}, 0},
-		{"advance into a step whose successor started", func(f *CycleState) { f.AddMove(swe, models.StageInterview) }, Operation{Op: OpAdvance, Step: models.StepApplications, RoleID: swe}, http.StatusConflict},
+		{"advance into a step whose successor started", decisionsStarted, Operation{Op: OpAdvance, Step: models.StepReviews, RoleID: swe}, http.StatusConflict},
 		{"advance normally", movedIntoReviews, Operation{Op: OpAdvance, Step: models.StepApplications, RoleID: swe}, 0},
-		{"undo frozen once the step after started", func(f *CycleState) { f.SetRelease(swe, models.StepInterviews, past) }, Operation{Op: OpUndo, Step: models.StepReviews, RoleID: swe}, http.StatusConflict},
+		{"undo frozen once the step after started", func(f *CycleState) { f.SetRelease(swe, models.StepDecisions, past) }, Operation{Op: OpUndo, Step: models.StepInterviews, RoleID: swe}, http.StatusConflict},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -196,10 +202,10 @@ func TestLock(t *testing.T) {
 
 func TestFreezeFollowsDisabledSteps(t *testing.T) {
 	f := newTestFacts()
-	f.Enabled[models.StepReviews] = false
-	f.AddMove(swe, models.StageInterview)
-	if !f.Frozen(swe, models.StepApplications) {
-		t.Fatal("applications should freeze once interviews start when reviews are off")
+	f.Enabled[models.StepDecisions] = false
+	f.SetRelease(swe, models.StepFeedback, past)
+	if !f.Frozen(swe, models.StepInterviews) {
+		t.Fatal("interviews should freeze once feedback starts when decisions are off")
 	}
 }
 
@@ -217,11 +223,14 @@ func TestReleaseBlock(t *testing.T) {
 		{"applications with a future deadline", models.StepApplications, func(f *CycleState) {
 			f.SetDeadline(swe, models.StepApplications, Deadline{Kind: models.KindApplicant, DueAt: future})
 		}, 0},
+		{"reviews before applications are released", models.StepReviews, func(f *CycleState) {
+			f.SetDeadline(swe, models.StepReviews, Deadline{Kind: models.KindReviewer, DueAt: future})
+		}, http.StatusConflict},
 		{"reviews while applications are open", models.StepReviews, func(f *CycleState) {
 			f.SetRelease(swe, models.StepApplications, past)
 			f.SetDeadline(swe, models.StepApplications, Deadline{Kind: models.KindApplicant, DueAt: future})
 			f.SetDeadline(swe, models.StepReviews, Deadline{Kind: models.KindReviewer, DueAt: future})
-		}, http.StatusConflict},
+		}, 0},
 		{"reviews once applications close", models.StepReviews, func(f *CycleState) {
 			f.SetRelease(swe, models.StepApplications, past)
 			f.SetDeadline(swe, models.StepApplications, Deadline{Kind: models.KindApplicant, DueAt: past})
@@ -374,8 +383,7 @@ func TestSubmissionBlock(t *testing.T) {
 		{"soft deadline passed", func(f *CycleState) {
 			f.SetDeadline(swe, models.StepReviews, Deadline{Kind: models.KindReviewer, DueAt: past})
 		}, false, 0},
-		{"frozen by interviews", func(f *CycleState) { f.AddMove(swe, models.StageInterview) }, false, http.StatusConflict},
-		{"frozen, admin overrides", func(f *CycleState) { f.AddMove(swe, models.StageInterview) }, true, 0},
+		{"still open once interviews start", func(f *CycleState) { f.AddMove(swe, models.StageInterview) }, false, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -434,8 +442,8 @@ func TestReviewsOpenOnceAnyPositionCloses(t *testing.T) {
 		f.Assigned[key{r, models.StepReviews}] = 1
 		f.Submitted[key{r, models.StepReviews}] = 1
 	}
-	if got := f.StepStatus(models.StepInterviews, now); got != StatusLocked {
-		t.Fatalf("every review in but no one advanced: got %s, want locked", got)
+	if got := f.StepStatus(models.StepInterviews, now); got != StatusOpen {
+		t.Fatalf("reviews released: got %s, want open", got)
 	}
 }
 
@@ -483,21 +491,20 @@ func TestReleaseNeedsPeopleAssigned(t *testing.T) {
 	}
 }
 
-func TestInterviewsReleaseOnceEveryReviewIsIn(t *testing.T) {
+func TestInterviewsReleaseOnceReviewsAreReleased(t *testing.T) {
 	f := newTestFacts()
 	f.SetRelease(swe, models.StepApplications, past)
 	f.SetDeadline(swe, models.StepApplications, Deadline{Kind: models.KindApplicant, DueAt: past})
+	f.SetDeadline(swe, models.StepInterviews, Deadline{Kind: models.KindInterviewer, DueAt: now.Add(48 * time.Hour)})
+	if got := statusOf(f.ReleaseBlock(swe, models.StepInterviews, now)); got != http.StatusConflict {
+		t.Fatalf("reviews not released: got %d, want 409", got)
+	}
 	f.SetRelease(swe, models.StepReviews, past)
 	f.SetDeadline(swe, models.StepReviews, Deadline{Kind: models.KindReviewer, DueAt: now.Add(time.Hour)})
-	f.SetDeadline(swe, models.StepInterviews, Deadline{Kind: models.KindInterviewer, DueAt: now.Add(48 * time.Hour)})
 	f.Assigned[key{swe, models.StepReviews}] = 2
 	f.Submitted[key{swe, models.StepReviews}] = 1
-	if got := statusOf(f.ReleaseBlock(swe, models.StepInterviews, now)); got != http.StatusConflict {
-		t.Fatalf("a review still out: got %d, want 409", got)
-	}
-	f.Submitted[key{swe, models.StepReviews}] = 2
 	if got := statusOf(f.ReleaseBlock(swe, models.StepInterviews, now)); got != 0 {
-		t.Fatalf("every review in: got %d, want 0", got)
+		t.Fatalf("a review still out: got %d, want 0", got)
 	}
 }
 
@@ -638,6 +645,8 @@ func TestTasks(t *testing.T) {
 func TestMoveBlock(t *testing.T) {
 	interviewsStarted := newTestFacts()
 	interviewsStarted.SetRelease(swe, models.StepInterviews, past)
+	decisionsStarted := newTestFacts()
+	decisionsStarted.SetRelease(swe, models.StepDecisions, past)
 	cases := []struct {
 		name     string
 		f        *CycleState
@@ -659,11 +668,12 @@ func TestMoveBlock(t *testing.T) {
 		{"out of an outcome", newTestFacts(), models.StageRejected, models.StageInterview, false, false, http.StatusConflict},
 		{"restoring an outcome", newTestFacts(), models.StageRejected, models.StageInterview, true, false, 0},
 		{"between outcomes", newTestFacts(), models.StageAccepted, models.StageRejected, false, false, 0},
-		{"within a frozen step", interviewsStarted, models.StageLeadReview, models.StageChiefReview, false, false, http.StatusConflict},
-		{"within a frozen step as admin", interviewsStarted, models.StageLeadReview, models.StageChiefReview, false, true, 0},
-		{"outcome from a frozen step", interviewsStarted, models.StageChiefReview, models.StageRejected, false, false, http.StatusConflict},
-		{"outcome from a frozen step as admin", interviewsStarted, models.StageChiefReview, models.StageRejected, false, true, 0},
-		{"restoring into a frozen step", interviewsStarted, models.StageRejected, models.StageLeadReview, true, false, http.StatusConflict},
+		{"within reviews while interviews run", interviewsStarted, models.StageLeadReview, models.StageChiefReview, false, false, 0},
+		{"within a frozen step", decisionsStarted, models.StageInterview, models.StageInterviewScheduled, false, false, http.StatusConflict},
+		{"within a frozen step as admin", decisionsStarted, models.StageInterview, models.StageInterviewScheduled, false, true, 0},
+		{"outcome from a frozen step", decisionsStarted, models.StageInterviewReview, models.StageRejected, false, false, http.StatusConflict},
+		{"outcome from a frozen step as admin", decisionsStarted, models.StageInterviewReview, models.StageRejected, false, true, 0},
+		{"restoring into a frozen step", decisionsStarted, models.StageRejected, models.StageInterview, true, false, http.StatusConflict},
 		{"within the step that started", interviewsStarted, models.StageInterview, models.StageInterviewReview, false, false, 0},
 	}
 	for _, tc := range cases {
@@ -727,5 +737,20 @@ func TestValidateReorder(t *testing.T) {
 				t.Fatalf("got %d, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestAssigningAfterRelease(t *testing.T) {
+	f := newTestFacts()
+	f.SetRelease(swe, models.StepReviews, past)
+	f.SetRelease(swe, models.StepInterviews, past)
+	chief := Caller{Tier: TierChief}
+	for _, w := range []Work{WorkReviewAssignment, WorkInterviewAssignment} {
+		if err := f.AssignmentPermission(chief, w, swe, false); err != nil {
+			t.Errorf("%s: adding for applicants still arriving: %v", w, err)
+		}
+		if got := statusOf(f.AssignmentPermission(chief, w, swe, true)); got != http.StatusConflict {
+			t.Errorf("%s: removing should need confirmation, got %d", w, got)
+		}
 	}
 }

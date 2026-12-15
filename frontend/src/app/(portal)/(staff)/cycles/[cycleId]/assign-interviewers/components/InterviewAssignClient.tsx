@@ -263,6 +263,8 @@ function Board({
   const { data: workflow, isLoading: workflowLoading } = useWorkflow(cycleId)
   const released = isReleased(workflow, 'interviews', roleId)
   const editable = !plan && !released
+  // After release, applicants advanced later still need people, but nobody already assigned can be removed.
+  const canAdd = !plan
   const { data: days = new Map<string, string>() } = useStaffSlots(cycleId)
   const { cycle } = useCycleScope()
   const matching = !!cycle?.match_by_slot
@@ -503,7 +505,7 @@ function Board({
                   Clear
                 </Button>
               )}
-              {editable &&
+              {canAdd &&
                 (shortIn(roleId) === 0 ? (
                   <Tooltip label="Everyone has enough people">
                     <Button size="sm" disabled>
@@ -615,7 +617,7 @@ function Board({
                       proposed={newIv.get(r.applicationId) ?? []}
                       need={ivNeed(r)}
                       locked={r.done || released || !current(r)}
-                      canAdd={editable}
+                      canAdd={canAdd && current(r) && !r.done}
                       nameOf={nameOf}
                       options={eligible(r.roleId).filter(
                         (n) =>
@@ -680,7 +682,7 @@ function Board({
                         proposed={newRec.get(r.applicationId) ?? []}
                         need={recNeed(r)}
                         locked={released || !current(r)}
-                        canAdd={editable}
+                        canAdd={canAdd && current(r)}
                         nameOf={nameOf}
                         options={eligible(r.roleId).filter(
                           (n) =>
@@ -940,7 +942,7 @@ function Chips({
           + <TruncatedName name={nameOf(n)} />
         </span>
       ))}
-      {canAdd && need > 0 && !locked && (
+      {canAdd && need > 0 && (
         <SearchableSelect
           key={people.length}
           variant="link"
@@ -1311,8 +1313,8 @@ function ReleaseInterviews({
         title={`Release interviews for ${name}?`}
         description={
           withRecording
-            ? 'Interviewers and recording reviewers can start. After this you can’t add, remove or swap anyone.'
-            : 'Interviewers can start. After this you can’t add, remove or swap interviewers.'
+            ? 'Interviewers and recording reviewers can start. After this you can still add people for applicants who arrive later, but you can’t remove or swap anyone.'
+            : 'Interviewers can start. After this you can still add interviewers for applicants who arrive later, but you can’t remove or swap anyone.'
         }
         confirmLabel="Release"
         pending={update.isPending}

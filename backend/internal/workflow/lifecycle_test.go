@@ -73,7 +73,8 @@ func TestLifecycleUnlocksForChiefsAndLeads(t *testing.T) {
 	f.SetRelease(swe, models.StepReviews, past)
 	f.SetDeadline(swe, models.StepReviews, Deadline{Kind: models.KindReviewer, DueAt: future})
 	wantChief(t, stage, f, reviews, PageReviewProgress, true)
-	wantChief(t, stage, f, reviews, PageShortlist, false)
+	wantChief(t, stage, f, reviews, PageShortlist, true)
+	wantChief(t, stage, f, interviews, PageAssignInterviewers, true)
 	wantLead(t, stage, leadTasks(f, counts), leadView{TaskReview: StatusOpen, TaskInterview: StatusLocked})
 
 	stage = "every review in"

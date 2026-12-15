@@ -33,10 +33,9 @@ import {
 } from '@/lib/queries/review-ranking'
 import { useReviewQuestions } from '@/lib/queries/review-questions'
 import { cn } from '@/lib/utils'
-import { formatDeadline } from '@/lib/deadline'
 import {
-  dueAt as pipelineDue,
   perApplicant,
+  released as isReleased,
   useCycleSteps,
   useWorkflow,
 } from '@/lib/queries/workflow'
@@ -44,7 +43,6 @@ import { useReviewBoard } from '@/lib/queries/reviewer-pools'
 import { useCycleScope } from '@/hooks/useCycleScope'
 import { ApplicationDetail } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ApplicationDetail'
 import { ADVANCEABLE_STAGES, type CutoffDraft, previewEntries } from './cutoff'
-import { Stats } from '@/components/ui/facts'
 import { useCycleHref } from '@/hooks/useCycleHref'
 import { useStoredFlag } from '@/hooks/useStoredFlag'
 import { useChiefReviewsByApplicationIds } from '@/lib/queries/chief-reviews'
@@ -240,7 +238,11 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   const rows = entries
 
   const inReview = entries.filter((e) => ADVANCEABLE_STAGES.has(e.stage))
-  const toAdvance = inReview.filter((e) => e.included)
+  const picked = inReview.filter((e) => e.included)
+  // Mid-review only the picked with every review in move on; the rest wait in review.
+  const rolling = !ranking?.reviews_in
+  const toAdvance = picked.filter((e) => e.reviews_complete)
+  const waiting = picked.length - toAdvance.length
   const handPicked = inReview.filter((e) => e.override !== undefined).length
   const isOut = (stage: string) => stage === 'rejected' || stage === 'withdrawn'
   const rejected = entries.filter((e) => isOut(e.stage)).length
@@ -278,7 +280,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
 
   async function selectAllOrNone() {
     setDraft(
-      toAdvance.length
+      picked.length
         ? { mode: 'none', value: 0 }
         : { mode: 'top_n', value: ranked }
     )
@@ -318,49 +320,25 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   const assigned = board
     .filter((r) => r.roleId === roleId)
     .flatMap((r) => r.reviewers)
-  const reviewsIn = assigned.filter((x) => x.submitted).length
-  const dueAt = pipelineDue(workflow, 'reviews', roleId, 'reviewer')
-  const due = dueAt ? new Date(dueAt) : null
-  const reviewsClosed = !!due && due < new Date()
-  if (
-    inReview.length > 0 &&
-    (assigned.length === 0 || (reviewsIn < assigned.length && !reviewsClosed))
-  ) {
+  if (inReview.length > 0 && !isReleased(workflow, 'reviews', roleId)) {
     return (
-      <>
-        <EmptyState
-          title="Shortlist opens once reviews are in"
-          description={
-            assigned.length === 0 ? (
-              'Assign reviewers and release reviews first.'
-            ) : (
-              <Stats
-                className="text-ink mt-2 justify-center"
-                items={[
-                  {
-                    label: 'Reviews in',
-                    value: `${reviewsIn} of ${assigned.length}`,
-                  },
-                  due && { label: 'Reviews close', value: formatDeadline(due) },
-                ]}
-              />
-            )
-          }
-          action={
-            <Link
-              href={
-                assigned.length === 0
-                  ? toCycle('/cycle/assign-reviewers')
-                  : toCycle('/cycle/assign-reviewers')
-              }
-              className="text-ink inline-flex items-center gap-1 text-sm font-medium hover:underline"
-            >
-              {assigned.length === 0 ? 'Assign reviewers' : 'See progress'}{' '}
-              <ArrowRight size={14} />
-            </Link>
-          }
-        />
-      </>
+      <EmptyState
+        title="Shortlist opens once reviews are released"
+        description={
+          assigned.length === 0
+            ? 'Assign reviewers and release reviews first.'
+            : 'Release reviews for this opening first.'
+        }
+        action={
+          <Link
+            href={toCycle('/cycle/assign-reviewers')}
+            className="text-ink inline-flex items-center gap-1 text-sm font-medium hover:underline"
+          >
+            {assigned.length === 0 ? 'Assign reviewers' : 'Release reviews'}{' '}
+            <ArrowRight size={14} />
+          </Link>
+        }
+      />
     )
   }
 
@@ -455,16 +433,16 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                 <th className="w-10 px-3 py-2">
                   <Checkbox
                     checked={
-                      toAdvance.length === 0
+                      picked.length === 0
                         ? false
-                        : toAdvance.length === inReview.length
+                        : picked.length === inReview.length
                           ? true
                           : 'indeterminate'
                     }
                     disabled={clearOverrides.isPending || inReview.length === 0}
                     onCheckedChange={selectAllOrNone}
                     aria-label={
-                      toAdvance.length ? 'Select no one' : 'Select everyone'
+                      picked.length ? 'Select no one' : 'Select everyone'
                     }
                   />
                 </th>
@@ -594,12 +572,15 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-3">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            {toAdvance.length > 0 ? (
+            {picked.length > 0 ? (
               <span>
-                <span className="text-ink font-semibold">
-                  {toAdvance.length}
-                </span>{' '}
+                <span className="text-ink font-semibold">{picked.length}</span>{' '}
                 <span className="text-text-muted">selected</span>
+                {waiting > 0 && (
+                  <span className="ml-3 text-amber-600">
+                    {waiting} waiting on reviews
+                  </span>
+                )}
                 {handPicked > 0 && (
                   <span className="text-text-muted ml-3">
                     {handPicked} changed by hand
@@ -645,12 +626,14 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
         onOpenChange={setConfirmAdvance}
         title={`Advance ${toAdvance.length} to ${nextLabel}?`}
         description={
-          inReview.length > toAdvance.length
-            ? `${inReview.length - toAdvance.length} not picked will be rejected, and Reviews is marked done.`
-            : 'Reviews is marked done.'
+          rolling
+            ? `Everyone else stays in review${waiting > 0 ? `, including ${waiting} picked who are still waiting on reviews` : ''}. You can advance more as their reviews come in.`
+            : inReview.length > toAdvance.length
+              ? `${inReview.length - toAdvance.length} not picked will be rejected, and Reviews is marked done.`
+              : 'Reviews is marked done.'
         }
         confirmLabel={
-          inReview.length > toAdvance.length
+          !rolling && inReview.length > toAdvance.length
             ? 'Advance and reject the rest'
             : 'Advance'
         }

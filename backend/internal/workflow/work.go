@@ -140,8 +140,9 @@ func (s *Service) WorkVisible(ctx context.Context, applicationID string, w Work)
 	return len(ids) > 0, err
 }
 
-// AssignmentPermission covers adding or removing someone on work for an opening: once its step is
-// released, adding needs a confirmed override and removing is destructive, since it can drop unfinished work.
+// AssignmentPermission covers adding or removing someone on work for an opening. Once its step is released,
+// removing is destructive since it can drop unfinished work; adding needs an override unless applicants are
+// still rolling in from a step that stays open.
 func (f *CycleState) AssignmentPermission(c Caller, w Work, roleID string, remove bool) error {
 	return f.EnforcePermission(f.AssignmentOp(c, w, roleID, remove))
 }
@@ -149,11 +150,16 @@ func (f *CycleState) AssignmentPermission(c Caller, w Work, roleID string, remov
 func (f *CycleState) AssignmentOp(c Caller, w Work, roleID string, remove bool) Operation {
 	step := StepOf(w)
 	op := c.operation(OpAssign, step, roleID)
-	if f.Released(roleID, step) {
-		op.Level, op.Reason = LevelOverride, fmt.Sprintf("%s is released for %s", Label(step), f.RoleName(roleID))
-		if remove {
-			op.Level, op.Reason = LevelDestructive, op.Reason+"; removing someone drops their unfinished work"
-		}
+	if !f.Released(roleID, step) {
+		return op
+	}
+	reason := fmt.Sprintf("%s is released for %s", Label(step), f.RoleName(roleID))
+	prev, hasPrev := f.Prev(step)
+	switch {
+	case remove:
+		op.Level, op.Reason = LevelDestructive, reason+"; removing someone drops their unfinished work"
+	case !hasPrev || !Rolling(prev):
+		op.Level, op.Reason = LevelOverride, reason
 	}
 	return op
 }

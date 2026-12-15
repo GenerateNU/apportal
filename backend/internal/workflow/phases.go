@@ -118,8 +118,8 @@ func (f *CycleState) pageLock(pg Page, now time.Time) *string {
 			return reason("Opens once a chief opens Feedback.")
 		}
 	case PageShortlist:
-		if !f.reviewsIn(now) {
-			return reason("Opens once every review is in or the review deadline passes.")
+		if !f.releasedAnywhere(models.StepReviews) {
+			return reason("Opens once you release reviews.")
 		}
 	}
 	return nil
@@ -142,18 +142,6 @@ func (f *CycleState) preferenceListClosedAnywhere(now time.Time) bool {
 func (f *CycleState) releasedAnywhere(s models.Step) bool {
 	for _, o := range f.Openings {
 		if f.Released(o.RoleID, s) {
-			return true
-		}
-	}
-	return false
-}
-
-func (f *CycleState) reviewsIn(now time.Time) bool {
-	if f.Reviews.Assigned > 0 && f.Reviews.Submitted >= f.Reviews.Assigned {
-		return true
-	}
-	for _, o := range f.Openings {
-		if f.Ready(o.RoleID, models.StepReviews, now) {
 			return true
 		}
 	}

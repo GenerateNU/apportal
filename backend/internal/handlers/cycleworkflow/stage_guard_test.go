@@ -143,9 +143,9 @@ func TestShortlistAdvanceAdminOverride(t *testing.T) {
 	f.deadline(f.roleA, models.StepReviews, models.KindReviewer, f.now.Add(-time.Minute))
 	f.freeze(f.roleA, models.StepDecisions)
 
-	_, err := rules.Advance(f.as(f.chiefA), f.cycleA, f.roleA, []string{app}, nil)
+	_, err := rules.Advance(f.as(f.chiefA), f.cycleA, f.roleA, []string{app}, nil, true)
 	testutil.WantStatus(t, err, 409)
-	moved, err := rules.Advance(f.confirmed(f.admin), f.cycleA, f.roleA, []string{app}, nil)
+	moved, err := rules.Advance(f.confirmed(f.admin), f.cycleA, f.roleA, []string{app}, nil, true)
 	f.must(err)
 	if len(moved) != 1 {
 		t.Fatalf("moved %v", moved)

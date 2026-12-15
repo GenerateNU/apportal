@@ -117,8 +117,11 @@ func (f *CycleState) waitingOn(role string, s models.Step, now time.Time) (model
 	if !ok {
 		return "", false
 	}
-	if prev == models.StepDecisions {
+	switch {
+	case prev == models.StepDecisions:
 		return prev, !f.Done(prev)
+	case Rolling(prev):
+		return prev, !f.Started(role, prev)
 	}
 	return prev, !f.Ready(role, prev, now)
 }
@@ -144,8 +147,11 @@ func (f *CycleState) ReleaseBlock(role string, s models.Step, now time.Time) err
 		}
 	}
 	if prev, waiting := f.waitingOn(role, s, now); waiting {
-		if prev == models.StepDecisions {
+		switch {
+		case prev == models.StepDecisions:
 			return conflict("finish drafting every position before releasing %s", Label(s))
+		case Rolling(prev):
+			return conflict("release %s for %s before %s", Label(prev), f.RoleName(role), Label(s))
 		}
 		return conflict("%s must close for %s before %s is released", Label(prev), f.RoleName(role), Label(s))
 	}

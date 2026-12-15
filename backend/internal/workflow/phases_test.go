@@ -138,3 +138,15 @@ func TestClosedPreferenceListsCannotMove(t *testing.T) {
 		t.Fatalf("other deadlines are unaffected: %v", err)
 	}
 }
+
+func TestReviewsOpenWhileApplicationsAreOpen(t *testing.T) {
+	f := newTestFacts()
+	if r, _ := pageLock(f.Phases(now), string(models.StepReviews), PageAssignReviewers); r != "Finish Applications first." {
+		t.Fatalf("assigning before applications are released: %q", r)
+	}
+	f.SetRelease(swe, models.StepApplications, past)
+	f.SetDeadline(swe, models.StepApplications, Deadline{Kind: models.KindApplicant, DueAt: future})
+	if r, ok := pageLock(f.Phases(now), string(models.StepReviews), PageAssignReviewers); !ok || r != "" {
+		t.Fatalf("assigning while applications are still open: %q", r)
+	}
+}
