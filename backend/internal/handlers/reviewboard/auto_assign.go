@@ -172,10 +172,15 @@ func (s *reviewService) planAuto(ctx context.Context, store reviewStore, cycleID
 	if err != nil {
 		return AutoAssignPlan{}, nil, utils.StoreErr(err)
 	}
+	teamOf, err := store.LeadTeams(ctx, cycleID)
+	if err != nil {
+		return AutoAssignPlan{}, nil, utils.StoreErr(err)
+	}
 
 	openings := buildOpenings(roleIDs, eligible, perApplicant, apps, reviewers, blocked)
 	for i := range openings {
 		openings[i].frozen = frozen[openings[i].roleID]
+		openings[i].teamOf = teamOf
 	}
 	plan, pairs, err := planOpenings(cycleID, openings, requested)
 	if err != nil {
@@ -194,6 +199,7 @@ type opening struct {
 	coverage  int
 	warnings  []string
 	frozen    bool
+	teamOf    map[string]string
 }
 
 func buildOpenings(roleIDs []string, eligible map[string][]string, perApplicant int, pool []models.ApplicationSummary,
@@ -274,6 +280,11 @@ func planOpenings(cycleID string, openings []opening, requested []string) (AutoA
 }
 
 func planOpening(cycleID string, o opening, loads map[string]int) (AutoAssignResult, []assign.Pair, error) {
+	teams := leadTeams(o.reviewers, o.teamOf)
+	if len(teams) > 0 && o.coverage > len(teams) {
+		o.coverage = len(teams)
+		o.warnings = append(slices.Clone(o.warnings), fmt.Sprintf("Teammates never review the same applicant, so each applicant gets %d reviewer(s), one per team.", len(teams)))
+	}
 	res := AutoAssignResult{RoleID: o.roleID, Applicants: len(o.appIDs), Reviewers: len(o.reviewers), Coverage: o.coverage, Warnings: o.warnings}
 	if o.frozen {
 		res.Warnings = append(res.Warnings, "Reviews are frozen for this opening because the next step has started.")
@@ -304,7 +315,7 @@ func planOpening(cycleID string, o opening, loads map[string]int) (AutoAssignRes
 		}
 		next, err := assign.Compute(assign.Input{
 			ApplicationIDs: o.appIDs,
-			Teams:          soloTeams(o.reviewers),
+			Teams:          teams,
 			Existing:       o.prior,
 			Cap:            1,
 			CapOverrides:   caps,
@@ -373,10 +384,18 @@ func leadLoads(staff []models.CycleStaffMember, loads []LeadLoad) []LeadLoad {
 	return out
 }
 
-func soloTeams(nuids []string) []assign.Team {
-	teams := make([]assign.Team, len(nuids))
-	for i, n := range nuids {
-		teams[i] = assign.Team{Name: n, LeadNUIDs: []string{n}}
+// Leads not on a team stand alone.
+func leadTeams(nuids []string, teamOf map[string]string) []assign.Team {
+	var teams []assign.Team
+	index := map[string]int{}
+	for _, n := range nuids {
+		team := teamOf[n]
+		if i, ok := index[team]; ok && team != "" {
+			teams[i].LeadNUIDs = append(teams[i].LeadNUIDs, n)
+			continue
+		}
+		index[team] = len(teams)
+		teams = append(teams, assign.Team{Name: n, LeadNUIDs: []string{n}})
 	}
 	return teams
 }

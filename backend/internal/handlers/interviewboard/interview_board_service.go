@@ -195,6 +195,9 @@ func (s *interviewBoardService) plan(ctx context.Context, db *gorm.DB, cycleID s
 	if f.staffSlot, err = staffSlots(db, cycleID); err != nil {
 		return InterviewPlan{}, staffing.Snapshot{}, err
 	}
+	if f.teamOf, err = staffing.Teammates(ctx, db, cycleID); err != nil {
+		return InterviewPlan{}, staffing.Snapshot{}, err
+	}
 	if f.appSlots, err = applicationSlots(db, ids); err != nil {
 		return InterviewPlan{}, staffing.Snapshot{}, err
 	}

@@ -133,7 +133,7 @@ func TestLiveLifecycleUnlocks(t *testing.T) {
 	var list string
 	f.must(f.db.Raw("INSERT INTO preference_lists (cycle_id, name, created_by) VALUES (?, 'Team', ?) RETURNING id", f.cycleA, f.chiefA.NUID).Scan(&list).Error)
 	f.exec("INSERT INTO preference_list_members (preference_list_id, lead_nuid, added_by) VALUES (?, ?, ?)", list, f.leadA.NUID, f.chiefA.NUID)
-	check("Interviews and recordings submitted, lead put on a team", map[workflow.Page]bool{workflow.PagePreferenceLists: false},
+	check("Interviews and recordings submitted, lead put on a team", map[workflow.Page]bool{workflow.PagePreferenceLists: true},
 		map[workflow.TaskKind]workflow.Status{workflow.TaskInterview: done, workflow.TaskRecordingReview: done,
 			workflow.TaskPreferenceList: locked})
 

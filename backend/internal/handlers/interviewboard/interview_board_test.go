@@ -235,3 +235,18 @@ func TestPlanSlotMatching(t *testing.T) {
 		t.Errorf("no_slot_match %v", plan.NoSlotMatch)
 	}
 }
+
+func TestRecordingReviewerSkipsTheInterviewersTeammate(t *testing.T) {
+	x := applicant("x", "eng", models.StageInterview, map[models.StepKind][]string{models.KindInterviewer: {"ann"}})
+	snap := snapshot(x)
+	snap.Limits[models.KindInterviewer] = 1
+	snap.Openings.Staff = []string{"ann", "bob", "cat"}
+	f := facts{roles: []string{"eng"}, teamOf: map[string]string{"ann": "t1", "bob": "t1"}}
+	if got := who(buildPlan(snap, f, options{withRecording: true}).RecordingReviewers, "x"); !slices.Equal(got, []string{"cat"}) {
+		t.Errorf("bob is ann's teammate, so only cat is left: %v", got)
+	}
+	f.teamOf["cat"] = "t1"
+	if got := who(buildPlan(snap, f, options{withRecording: true}).RecordingReviewers, "x"); len(got) != 0 {
+		t.Errorf("everyone left is on ann's team: %v", got)
+	}
+}

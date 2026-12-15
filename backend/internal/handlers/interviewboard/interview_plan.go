@@ -19,6 +19,7 @@ var (
 type facts struct {
 	roles     []string
 	staffSlot map[string]string
+	teamOf    map[string]string
 	appSlots  map[string][]string
 	panels    []models.InterviewPanelDetail
 	names     map[string]string
@@ -123,6 +124,9 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 					blocked[n] = true
 				}
 			}
+			if kind == models.KindRecordingReviewer {
+				blockTeammates(blocked, eligible, a.Assigned[models.KindInterviewer], f.teamOf)
+			}
 			o.Applicants = append(o.Applicants, interviewplan.Applicant{ID: id, Need: need, Blocked: blocked, Slots: f.appSlots[id]})
 		}
 		openings = append(openings, o)
@@ -189,4 +193,19 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	slices.SortFunc(out, strings.Compare)
 	return out
+}
+
+// A recording reviewer should bring fresh eyes, so an interviewer's teammates are out.
+func blockTeammates(blocked map[string]bool, eligible, interviewers []string, teamOf map[string]string) {
+	teams := map[string]bool{}
+	for _, n := range interviewers {
+		if teamOf[n] != "" {
+			teams[teamOf[n]] = true
+		}
+	}
+	for _, n := range eligible {
+		if teams[teamOf[n]] {
+			blocked[n] = true
+		}
+	}
 }
