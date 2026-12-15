@@ -559,7 +559,7 @@ function Everyone({
             stage: opened.stage as ApplicationStage,
             submittedAt: opened.submittedAt,
             returner: opened.returner,
-            roleReturner: opened.role_returner,
+            roleReturner: opened.roleReturner,
           }}
           onClose={() => setOpen(null)}
         />

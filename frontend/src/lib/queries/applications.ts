@@ -18,6 +18,7 @@ import type {
   ApplicationsOutputBody,
   ListAssignmentsKind,
   ListCycleApplicationsParams,
+  ListCycleApplicationsReturner,
 } from '@/generated/model'
 import type {
   AnswerFilterParam,
@@ -219,7 +220,9 @@ function toListParams(
     ...(score_filters?.length
       ? { score_filters: JSON.stringify(score_filters) }
       : {}),
-    ...(returner === undefined ? {} : { returner: String(returner) }),
+    ...(returner === undefined
+      ? {}
+      : { returner: String(returner) as ListCycleApplicationsReturner }),
   }
 }
 
