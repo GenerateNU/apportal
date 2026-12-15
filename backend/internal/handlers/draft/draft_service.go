@@ -3,6 +3,7 @@ package draft
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -238,7 +239,13 @@ func (s *draftService) setTeams(ctx context.Context, in *SetDraftTeamsInput) (*D
 			return nil, utils.StoreErr(err)
 		}
 		if !sameTeams(existing, in.Body.PreferenceListIDs) {
-			return nil, huma.Error409Conflict("teams can't be added or removed once picking has started; they can only be reordered")
+			if !keepsTeams(existing, in.Body.PreferenceListIDs) {
+				return nil, huma.Error409Conflict("teams can't be removed once picking has started; they can only be reordered")
+			}
+			if err := s.workflow.AdminOverride(ctx, draft.CycleID, models.StepDecisions, "",
+				huma.Error409Conflict("Adding a team after picking has started changes who's up next")); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := s.draftDB.SetDraftTeams(ctx, in.ID, in.Body.PreferenceListIDs); err != nil {
@@ -292,6 +299,16 @@ func (s *draftService) setMaxPicks(ctx context.Context, id string, set func(draf
 
 // sameTeams reports whether ids names exactly the teams already seated, in
 // any order.
+// keepsTeams is true when ids still seats every existing team: adding never drops a pick.
+func keepsTeams(existing []models.DraftTeamDetail, ids []string) bool {
+	for _, t := range existing {
+		if !slices.Contains(ids, t.PreferenceListID) {
+			return false
+		}
+	}
+	return true
+}
+
 func sameTeams(existing []models.DraftTeamDetail, ids []string) bool {
 	if len(existing) != len(ids) {
 		return false

@@ -101,6 +101,43 @@ type Caller struct {
 
 func (a Caller) CanOverride() bool { return a.Tier >= TierChief }
 
+const OpAdminOverride Op = "admin_override"
+
+// adminPast lets an admin confirm past a block that holds firm for everyone else.
+func adminPast(p *Preview, c Caller, op Operation, block error) error {
+	if block == nil {
+		return nil
+	}
+	if c.Tier < TierAdmin {
+		return block
+	}
+	op.Level, op.Reason = LevelOverride, errMessage(block)
+	p.Require(op)
+	return nil
+}
+
+// AdminOverride is adminPast for checks outside a workflow change: an admin confirms, and it's recorded.
+func (s *Service) AdminOverride(ctx context.Context, cycleID string, step models.Step, roleID string, block error) error {
+	if block == nil {
+		return nil
+	}
+	db := s.db.WithContext(ctx)
+	tier, err := tierOf(ctx, db, cycleID)
+	if err != nil {
+		return HTTPErr(err)
+	}
+	if tier < TierAdmin {
+		return block
+	}
+	c := callerFrom(ctx, tier)
+	d := PermissionResult{Allowed: c.Intent.Confirm, Level: LevelOverride, NeedsConfirm: !c.Intent.Confirm, Reason: errMessage(block)}
+	if d.NeedsConfirm {
+		return overrideRequired(d)
+	}
+	op := Operation{Op: OpAdminOverride, Step: step, RoleID: roleID, Caller: c}
+	return HTTPErr(insertOverrides(db, []models.WorkflowOverride{overrideRow(cycleID, op, d, nil)}))
+}
+
 func (a Caller) operation(op Op, s models.Step, roleID string) Operation {
 	return Operation{Op: op, Step: s, RoleID: roleID, Caller: a}
 }

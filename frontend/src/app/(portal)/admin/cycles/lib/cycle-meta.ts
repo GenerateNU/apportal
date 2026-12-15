@@ -27,10 +27,10 @@ export const CYCLE_STATUS: Record<
 }
 
 // Open and close come from the cycle's workflow; here a closed cycle can only be archived or restored.
+// A closed cycle can also be reopened, which the backend confirms as an override.
 export function statusChoices(current: CycleStatus): CycleStatus[] {
-  return current === 'closed' || current === 'archived'
-    ? ['closed', 'archived']
-    : [current]
+  if (current === 'closed') return ['closed', 'archived', 'open']
+  return current === 'archived' ? ['closed', 'archived'] : [current]
 }
 
 // application_type is a separate enum from applicant role (member/lead/chief).

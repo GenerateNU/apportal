@@ -52,7 +52,7 @@ type UpdateCycleInput struct {
 	ID   string `path:"id"`
 	Body struct {
 		Name            *string                 `json:"name,omitempty"`
-		Status          *models.CycleStatus     `json:"status,omitempty" doc:"Only archived (from closed) or closed (from archived)"`
+		Status          *models.CycleStatus     `json:"status,omitempty" doc:"Only archived (from closed), closed (from archived), or open (from closed: reopening, an override confirmed with confirm_override=true)"`
 		ApplicationType *models.ApplicationType `json:"application_type,omitempty"`
 		OpensAt         *time.Time              `json:"opens_at,omitempty"`
 		ClosesAt        *time.Time              `json:"closes_at,omitempty"`

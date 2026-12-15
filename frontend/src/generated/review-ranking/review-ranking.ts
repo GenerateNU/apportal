@@ -39,7 +39,8 @@ import type {
   PutReviewCutoffParams,
   ReviewCutoff,
   ReviewCutoffOverride,
-  ReviewRanking
+  ReviewRanking,
+  SkipReviewInputBody
 } from '.././model';
 
 import { customInstance } from '../../lib/api/orval-mutator';
@@ -499,6 +500,72 @@ export function useGetReviewRanking<TData = Awaited<ReturnType<typeof getReviewR
 
 
 /**
+ * Chiefs and admins. Skips the rest of review whether or not reviewers are assigned, reviews are in, or reviews are released. An override confirmed with confirm_override=true. Reviews already assigned are kept.
+ * @summary Move applicants straight to interviews without finishing review
+ */
+export const skipReview = (
+    id: string,
+    skipReviewInputBody: NonReadonly<SkipReviewInputBody>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<AdvanceOutputBody>(
+      {url: `/cycles/${id}/reviews/skip`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: skipReviewInputBody, signal
+    },
+      options);
+    }
+  
+
+
+export const getSkipReviewMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipReview>>, TError,{id: string;data: NonReadonly<SkipReviewInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof skipReview>>, TError,{id: string;data: NonReadonly<SkipReviewInputBody>}, TContext> => {
+
+const mutationKey = ['skipReview'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skipReview>>, {id: string;data: NonReadonly<SkipReviewInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  skipReview(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SkipReviewMutationResult = NonNullable<Awaited<ReturnType<typeof skipReview>>>
+    export type SkipReviewMutationBody = NonReadonly<SkipReviewInputBody>
+    export type SkipReviewMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Move applicants straight to interviews without finishing review
+ */
+export const useSkipReview = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipReview>>, TError,{id: string;data: NonReadonly<SkipReviewInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof skipReview>>,
+        TError,
+        {id: string;data: NonReadonly<SkipReviewInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getSkipReviewMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Chiefs and admins. Moves shortlisted applications still in review to the interview stage, or the next enabled stage when interviews are off, in one transaction. Refused with 409 until the opening's reviews are in.
  * @summary Move the shortlist on to interviews
  */

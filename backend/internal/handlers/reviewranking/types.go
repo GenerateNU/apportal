@@ -73,3 +73,10 @@ type AdvanceOutput struct {
 		Moved []string `json:"moved" doc:"Applications moved forward; anyone already past review is left alone"`
 	}
 }
+
+type SkipReviewInput struct {
+	ID   string `path:"id" doc:"Cycle ID"`
+	Body struct {
+		ApplicationIDs []string `json:"application_ids" minItems:"1" maxItems:"200" doc:"Applicants still in review, from any opening"`
+	}
+}

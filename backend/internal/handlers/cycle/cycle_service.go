@@ -8,13 +8,15 @@ import (
 
 	"github.com/GenerateNU/apportal/backend/internal/models"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
+	"github.com/GenerateNU/apportal/backend/internal/workflow"
 
 	"github.com/GenerateNU/apportal/backend/internal/access"
 )
 
 type cycleService struct {
-	access  *access.Checker
-	cycleDB *CycleDB
+	access   *access.Checker
+	cycleDB  *CycleDB
+	workflow *workflow.Service
 }
 
 func (s *cycleService) create(ctx context.Context, in *CreateCycleInput) (*CycleOutput, error) {
@@ -115,7 +117,13 @@ func (s *cycleService) update(ctx context.Context, in *UpdateCycleInput) (*Cycle
 		if err != nil {
 			return nil, utils.StoreErr(err)
 		}
-		if err := archiveOnly(current.Status, *in.Body.Status); err != nil {
+		if current.Status == models.CycleClosed && *in.Body.Status == models.CycleOpen {
+			err = s.workflow.AdminOverride(ctx, in.ID, models.StepDecisions, "",
+				huma.Error409Conflict("Reopening a closed cycle lets its applicants and work change again"))
+		} else {
+			err = archiveOnly(current.Status, *in.Body.Status)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -142,5 +150,5 @@ func archiveOnly(from, to models.CycleStatus) error {
 	case from == models.CycleClosed && to == models.CycleArchived, from == models.CycleArchived && to == models.CycleClosed:
 		return nil
 	}
-	return huma.Error409Conflict("only a closed cycle can be archived or restored; open and close a cycle from its workflow")
+	return huma.Error409Conflict("only a closed cycle can be archived, restored or reopened; open and close a cycle from its workflow")
 }

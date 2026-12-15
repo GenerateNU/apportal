@@ -429,6 +429,8 @@ export * from './setStaffInputBodyRole';
 export * from './setStaffSlotInputBody';
 export * from './setStepAssignmentParams';
 export * from './setStepInputBody';
+export * from './skipReviewInputBody';
+export * from './skipReviewInputBodyApplicationIds';
 export * from './staffGroup';
 export * from './staffGroupMembers';
 export * from './staffSlot';

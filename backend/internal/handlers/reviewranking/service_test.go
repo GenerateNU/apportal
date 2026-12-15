@@ -136,6 +136,8 @@ type fakeRules struct {
 	reviewed   []string // nil means every application is reviewed
 	advanced   []string
 	rejectRest bool
+	skipped    []string
+	admin      bool
 	err        error
 }
 
@@ -158,6 +160,18 @@ func (f *fakeRules) Editable(context.Context, string, string) error { return nil
 
 func (f *fakeRules) Advance(_ context.Context, _, _ string, ids []string, _ func(*gorm.DB) error, rejectRest bool) ([]string, error) {
 	f.advanced, f.rejectRest = ids, rejectRest
+	return ids, f.err
+}
+
+func (f *fakeRules) AdminOverride(_ context.Context, _, _ string, block error) error {
+	if f.admin {
+		return nil
+	}
+	return block
+}
+
+func (f *fakeRules) SkipReview(_ context.Context, _ string, ids []string) ([]string, error) {
+	f.skipped = ids
 	return ids, f.err
 }
 
@@ -468,4 +482,28 @@ func TestShortlisted(t *testing.T) {
 	}
 	_, err = shortlisted(entries, []string{"a", "b"})
 	testutil.WantStatus(t, err, http.StatusUnprocessableEntity)
+}
+
+func TestSkipReview(t *testing.T) {
+	in := &SkipReviewInput{ID: cycleID}
+	in.Body.ApplicationIDs = []string{appMid, appMid}
+	t.Run("chief skips, even with reviews unreleased", func(t *testing.T) {
+		f := newFixture()
+		f.rules.released = false
+		out, err := f.svc.skipReview(testutil.WithActor(chiefActor), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(f.rules.skipped, []string{appMid}) || !slices.Equal(out.Body.Moved, []string{appMid}) {
+			t.Fatalf("skipped %v, moved %v", f.rules.skipped, out.Body.Moved)
+		}
+	})
+	t.Run("a lead can't", func(t *testing.T) {
+		f := newFixture()
+		_, err := f.svc.skipReview(testutil.WithActor(leadActor), in)
+		testutil.WantStatus(t, err, http.StatusForbidden)
+		if f.rules.skipped != nil {
+			t.Fatalf("skipped %v", f.rules.skipped)
+		}
+	})
 }

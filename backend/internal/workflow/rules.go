@@ -126,13 +126,50 @@ func (f *CycleState) waitingOn(role string, s models.Step, now time.Time) (model
 	return prev, !f.Ready(role, prev, now)
 }
 
+// ReleaseBlock is the first thing stopping a release, in the order a chief sets them up.
 func (f *CycleState) ReleaseBlock(role string, s models.Step, now time.Time) error {
 	if !f.SetUp() {
 		return conflict("add a position and a recruitment team before releasing %s", Label(s))
 	}
+	if err := f.staffBlock(role, s); err != nil {
+		return err
+	}
+	if err := f.prereqBlock(role, s, now); err != nil {
+		return err
+	}
+	return f.waitBlock(role, s, now, true)
+}
+
+// releaseHardBlock is what a release can't work without, even for an admin.
+func (f *CycleState) releaseHardBlock(role string, s models.Step, now time.Time) error {
+	if !f.SetUp() {
+		return conflict("add a position and a recruitment team before releasing %s", Label(s))
+	}
+	if err := f.prereqBlock(role, s, now); err != nil {
+		return err
+	}
+	if prev, waiting := f.waitingOn(role, s, now); waiting && prev == models.StepDecisions {
+		return f.waitBlock(role, s, now, true)
+	}
+	return nil
+}
+
+// ReleaseSoftBlock is staffing and ordering an admin may confirm past.
+func (f *CycleState) ReleaseSoftBlock(role string, s models.Step, now time.Time) error {
+	if err := f.staffBlock(role, s); err != nil {
+		return err
+	}
+	return f.waitBlock(role, s, now, false)
+}
+
+func (f *CycleState) staffBlock(role string, s models.Step) error {
 	if who, staffed := releaseNeeds[s]; staffed && f.Assigned[key{role, s}] == 0 {
 		return conflict("assign %s for %s before releasing %s", who, f.RoleName(role), Label(s))
 	}
+	return nil
+}
+
+func (f *CycleState) prereqBlock(role string, s models.Step, now time.Time) error {
 	if k, ok := MainKind(s); ok {
 		d, ok := f.Deadline(role, s, k)
 		if !ok || !d.DueAt.After(now) {
@@ -146,16 +183,24 @@ func (f *CycleState) ReleaseBlock(role string, s models.Step, now time.Time) err
 			}
 		}
 	}
-	if prev, waiting := f.waitingOn(role, s, now); waiting {
-		switch {
-		case prev == models.StepDecisions:
-			return conflict("finish drafting every position before releasing %s", Label(s))
-		case Rolling(prev):
-			return conflict("release %s for %s before %s", Label(prev), f.RoleName(role), Label(s))
-		}
-		return conflict("%s must close for %s before %s is released", Label(prev), f.RoleName(role), Label(s))
-	}
 	return nil
+}
+
+// waitBlock is a release waiting on the step before it; drafting only counts when withDraft is set.
+func (f *CycleState) waitBlock(role string, s models.Step, now time.Time, withDraft bool) error {
+	prev, waiting := f.waitingOn(role, s, now)
+	switch {
+	case !waiting:
+		return nil
+	case prev == models.StepDecisions:
+		if withDraft {
+			return conflict("finish drafting every position before releasing %s", Label(s))
+		}
+		return nil
+	case Rolling(prev):
+		return conflict("release %s for %s before %s", Label(prev), f.RoleName(role), Label(s))
+	}
+	return conflict("%s must close for %s before %s is released", Label(prev), f.RoleName(role), Label(s))
 }
 
 func (f *CycleState) DeadlineBlock(role string, s models.Step, k models.StepKind, due time.Time) error {

@@ -91,7 +91,7 @@ func (s *rankingService) requireReviewsReleased(ctx context.Context, cycleID, ro
 		return utils.StoreErr(err)
 	}
 	if !released {
-		return huma.Error409Conflict(reviewsUnreleased)
+		return s.rules.AdminOverride(ctx, cycleID, roleID, huma.Error409Conflict(reviewsUnreleased))
 	}
 	return nil
 }
@@ -354,4 +354,35 @@ func reviewsComplete(entries []models.ReviewRankingEntry, id string) bool {
 		}
 	}
 	return false
+}
+
+// skipReview moves applicants to interviews whatever their reviews: none assigned, some pending, or unreleased.
+func (s *rankingService) skipReview(ctx context.Context, in *SkipReviewInput) (*AdvanceOutput, error) {
+	if err := parseID(in.ID, "cycle id"); err != nil {
+		return nil, err
+	}
+	ids := slices.Compact(slices.Sorted(slices.Values(in.Body.ApplicationIDs)))
+	for _, id := range ids {
+		if err := parseID(id, "application id "+id); err != nil {
+			return nil, err
+		}
+	}
+	a, err := s.access.Cycle(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.Can(access.ManageCycle); err != nil {
+		return nil, err
+	}
+	moved, err := s.rules.SkipReview(ctx, in.ID, ids)
+	if err != nil {
+		var se huma.StatusError
+		if errors.As(err, &se) {
+			return nil, err
+		}
+		return nil, utils.StoreErr(err)
+	}
+	out := &AdvanceOutput{}
+	out.Body.Moved = append([]string{}, moved...)
+	return out, nil
 }

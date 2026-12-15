@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
 import { apiErrorDetail } from '@/lib/api/client'
+import { useStaffAccess } from '@/lib/queries/cycle-staff'
 import { useApplications } from '@/lib/queries/applications'
 import {
   type CutoffMode,
@@ -177,6 +178,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     useReviewQuestions(cycleId, roleId)
   const { data: board = [], isLoading: boardLoading } = useReviewBoard(cycleId)
   const { data: workflow, isLoading: workflowLoading } = useWorkflow(cycleId)
+  const { isAdmin } = useStaffAccess()
   const { mutate: saveCutoff, isPending: saving } = useSetCutoff(
     cycleId,
     roleId
@@ -320,7 +322,11 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   const assigned = board
     .filter((r) => r.roleId === roleId)
     .flatMap((r) => r.reviewers)
-  if (inReview.length > 0 && !isReleased(workflow, 'reviews', roleId)) {
+  if (
+    inReview.length > 0 &&
+    !isAdmin &&
+    !isReleased(workflow, 'reviews', roleId)
+  ) {
     return (
       <EmptyState
         title="Shortlist opens once reviews are released"

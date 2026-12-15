@@ -101,4 +101,15 @@ func register(api huma.API, s *rankingService) {
 		Tags:   tags,
 		Errors: writeErrors,
 	}, s.advance)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "skip-review",
+		Method:      http.MethodPost,
+		Path:        "/cycles/{id}/reviews/skip",
+		Summary:     "Move applicants straight to interviews without finishing review",
+		Description: "Chiefs and admins. Skips the rest of review whether or not reviewers are assigned, reviews are in, or reviews are released. " +
+			"An override confirmed with confirm_override=true. Reviews already assigned are kept.",
+		Tags:   tags,
+		Errors: writeErrors,
+	}, s.skipReview)
 }
