@@ -136,7 +136,11 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 	}
 	res := interviewplan.Plan(openings, loads(snap)[kind], opt.matchSlots && kind == models.KindInterviewer)
 	if len(res.Short) > 0 && len(loose) > 0 {
+		before := len(res.Picks)
 		res = fillWithTeammates(openings, loose, res)
+		if n := len(res.Picks) - before; n > 0 {
+			*warnings = append(*warnings, fmt.Sprintf("%d recording review(s) went to a teammate of the interviewer: not enough other reviewers.", n))
+		}
 	}
 
 	planned := []PlannedAssignment{}
