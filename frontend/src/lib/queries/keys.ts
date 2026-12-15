@@ -213,6 +213,12 @@ export const queryKeys = {
       [...queryKeys.interviews.all, 'bulk', applicationIds] as const,
   },
 
+  notes: {
+    all: ['application-notes'] as const,
+    list: (applicationId: string) =>
+      [...queryKeys.notes.all, applicationId] as const,
+  },
+
   interviewComments: {
     all: ['interview-comments'] as const,
     lists: () => [...queryKeys.interviewComments.all, 'list'] as const,

@@ -41,7 +41,7 @@ func main() {
 		&models.InterviewSection{}, &models.InterviewQuestion{}, &models.InterviewAnswer{}, &models.CandidateView{},
 		&models.ChiefReview{}, &models.ChiefReviewComment{},
 		&models.Interview{}, &models.Interviewer{}, &models.InterviewReviewer{},
-		&models.ApplicationComment{}, &models.InterviewPanel{}, &models.InterviewPanelMember{}, &models.LeadSelection{}, &models.PreferenceList{},
+		&models.ApplicationComment{}, &models.ApplicationNote{}, &models.InterviewPanel{}, &models.InterviewPanelMember{}, &models.LeadSelection{}, &models.PreferenceList{},
 		&models.PreferenceListMember{}, &models.PreferenceListEntry{},
 		&models.PreferenceListPersonalEntry{}, &models.PreferenceListComment{},
 		&models.Draft{}, &models.DraftTeam{}, &models.DraftPick{},
