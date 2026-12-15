@@ -596,7 +596,7 @@ function AssignBoard({
                             />
                           )}
                           <TruncatedName name={x.name} />
-                          {!released(position) && current(r) && (
+                          {!x.submitted && current(r) && (
                             <button
                               type="button"
                               aria-label={`Remove ${x.name}`}
@@ -896,7 +896,7 @@ function ReleaseControls({
         open={confirm}
         onOpenChange={setConfirm}
         title={`Release reviews for ${p.name}?`}
-        description="Reviewers can start scoring. After this you can’t remove reviewers or clear the opening. Reviews close on their own at the due date."
+        description="Reviewers can start scoring. After this, removing a reviewer asks you to confirm and drops their unfinished review. Reviews close on their own at the due date."
         confirmLabel="Release"
         pending={update.isPending}
         onConfirm={release}

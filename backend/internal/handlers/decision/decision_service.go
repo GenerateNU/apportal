@@ -337,3 +337,29 @@ func (s *decisionService) markSent(ctx context.Context, in *MarkSentInput) (*Mar
 	out.Body.Sent = n
 	return out, nil
 }
+
+func (s *decisionService) reject(ctx context.Context, in *utils.IDInput) (*struct{}, error) {
+	if err := utils.RequireUUIDs("application id", in.ID); err != nil {
+		return nil, err
+	}
+	if err := s.access.CanApplication(ctx, access.ChangeStage, in.ID); err != nil {
+		return nil, err
+	}
+	if err := s.decisionDB.Reject(ctx, in.ID); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return nil, nil
+}
+
+func (s *decisionService) unreject(ctx context.Context, in *utils.IDInput) (*struct{}, error) {
+	if err := utils.RequireUUIDs("application id", in.ID); err != nil {
+		return nil, err
+	}
+	if err := s.access.CanApplication(ctx, access.ChangeStage, in.ID); err != nil {
+		return nil, err
+	}
+	if err := s.decisionDB.Unreject(ctx, in.ID); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return nil, nil
+}

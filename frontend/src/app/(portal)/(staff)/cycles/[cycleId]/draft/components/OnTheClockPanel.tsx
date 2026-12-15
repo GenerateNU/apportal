@@ -157,7 +157,9 @@ export function OnTheClockPanel({
                       >
                         {entry.full_name}
                       </span>
-                      {entry.returner && <ReturnerBadge />}
+                      {entry.returner && (
+                        <ReturnerBadge sameRole={entry.role_returner} />
+                      )}
                     </span>
                     <span className="text-text-subtle block truncate text-xs">
                       {entry.email}

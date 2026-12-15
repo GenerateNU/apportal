@@ -18,6 +18,7 @@ export interface BoardRow {
   returner: boolean;
   reviewers: BoardRowReviewers;
   role_id: string;
+  role_returner: boolean;
   stage: BoardRowStage;
   submitted_at?: string;
 }

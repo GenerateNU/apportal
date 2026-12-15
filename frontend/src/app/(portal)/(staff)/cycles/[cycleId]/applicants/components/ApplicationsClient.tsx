@@ -242,6 +242,7 @@ export function ApplicationsClient({
         stage: app.stage,
         submittedAt: app.submitted_at,
         returner: app.returner,
+        roleReturner: app.role_returner,
       })),
     [applications]
   )

@@ -18,7 +18,11 @@ export interface Application {
   cycle_id: string;
   id: string;
   resume_url?: string;
+  /** Been in Generate: flagged by hand or accepted in an earlier cycle */
+  returner: boolean;
   role_id: string;
+  /** Accepted for a role of the same name in an earlier cycle of this branch */
+  role_returner: boolean;
   stage: ApplicationStage;
   submitted_at?: string;
   tag_ids: ApplicationTagIds;

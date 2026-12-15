@@ -15,4 +15,5 @@ export type ListAssignmentsReturner = typeof ListAssignmentsReturner[keyof typeo
 export const ListAssignmentsReturner = {
   true: 'true',
   false: 'false',
+  role: 'role',
 } as const;

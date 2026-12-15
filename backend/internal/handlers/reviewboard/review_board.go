@@ -26,6 +26,7 @@ type BoardRow struct {
 	Stage         models.ApplicationStage `json:"stage"`
 	SubmittedAt   *time.Time              `json:"submitted_at,omitempty"`
 	Returner      bool                    `json:"returner"`
+	RoleReturner  bool                    `json:"role_returner"`
 	Reviewers     []BoardReviewer         `json:"reviewers"`
 }
 
@@ -105,7 +106,7 @@ func buildBoard(apps []models.ApplicationSummary, reviewers []assignedReviewer) 
 		}
 		out[i] = BoardRow{
 			ApplicationID: a.ID, ApplicantNUID: a.UserNUID, FullName: a.FullName, Email: a.Email, RoleID: a.RoleID,
-			Stage: a.Stage, SubmittedAt: a.SubmittedAt, Returner: a.Returner, Reviewers: rs,
+			Stage: a.Stage, SubmittedAt: a.SubmittedAt, Returner: a.Returner, RoleReturner: a.RoleReturner, Reviewers: rs,
 		}
 	}
 	return out
