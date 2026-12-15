@@ -41,13 +41,28 @@ const SEARCH_DEBOUNCE_MS = 250
 // chips to build. Versioned, like the chief-review queue's key: if a default
 // below ever changes, bump this so the old one can't resurrect itself. v2
 // dropped the standalone role, which is a filter chip now; v3 added the
-// Returner chip.
+// Returner chip. Stored per cycle, since chips name that cycle's questions,
+// tags and roles.
 const FILTERS_STORAGE_KEY = 'applications-filters-v3'
 
 type StoredFilters = {
   stage: ApplicationStage | 'all'
   search: string
   filters: AnswerFilter[]
+}
+
+function defaultFilters(roleFilter?: string): AnswerFilter[] {
+  return roleFilter
+    ? [
+        {
+          question_id: '__role__',
+          question_text: 'Role',
+          question_type: 'dropdown',
+          values: [roleFilter],
+          special: 'role',
+        },
+      ]
+    : []
 }
 
 export function ApplicationsClient({
@@ -70,18 +85,8 @@ export function ApplicationsClient({
   const [selectedApplicationId, setSelectedApplicationId] = useState<
     string | null
   >(null)
-  const [filters, setFilters] = useState<AnswerFilter[]>(
-    roleFilter
-      ? [
-          {
-            question_id: '__role__',
-            question_text: 'Role',
-            question_type: 'dropdown',
-            values: [roleFilter],
-            special: 'role',
-          },
-        ]
-      : []
+  const [filters, setFilters] = useState<AnswerFilter[]>(() =>
+    defaultFilters(roleFilter)
   )
 
   // The search box stays instant while the request it drives waits for a
@@ -115,41 +120,45 @@ export function ApplicationsClient({
   // Every stored value can outlive what it points at — a cycle can be removed,
   // a role retired — so each is checked against the current options and
   // otherwise left at its default.
-  const restoreFilters = useCallback((stored: Partial<StoredFilters>) => {
-    const stage =
-      stored.stage && ORDERED_STAGES.includes(stored.stage as ApplicationStage)
-        ? (stored.stage as ApplicationStage)
-        : 'all'
-    if (stage !== 'all') setActiveStage(stage)
-    if (Array.isArray(stored.filters)) {
+  // Runs again on every cycle switch, so anything not stored resets rather
+  // than carrying over from the cycle before.
+  const restoreFilters = useCallback(
+    (stored: Partial<StoredFilters>) => {
+      const stage =
+        stored.stage &&
+        ORDERED_STAGES.includes(stored.stage as ApplicationStage)
+          ? (stored.stage as ApplicationStage)
+          : 'all'
+      setActiveStage(stage)
       // The stage tabs and the stage chip say the same thing two ways and
       // only one is ever live (see handleStageChange) — a snapshot holding
       // both is stale, and the tab is what's visible.
       setFilters(
-        stage === 'all'
-          ? stored.filters
-          : stored.filters.filter((f) => f.special !== 'stage')
+        !Array.isArray(stored.filters)
+          ? defaultFilters(roleFilter)
+          : stage === 'all'
+            ? stored.filters
+            : stored.filters.filter((f) => f.special !== 'stage')
       )
-    }
-
-    // Both, so a restored term doesn't fire a second query a debounce later.
-    if (stored.search) {
-      setSearch(stored.search)
-      setDebouncedSearch(stored.search)
-    }
-  }, [])
+      // Both, so a restored term doesn't fire a second query a debounce later.
+      setSearch(stored.search ?? '')
+      setDebouncedSearch(stored.search ?? '')
+      setSelectedApplicationId(null)
+    },
+    [roleFilter]
+  )
 
   // The debounced search rather than the live one, so typing doesn't write
   // once per keystroke.
   usePersistedFilters<StoredFilters>(
-    roleFilter ? `${FILTERS_STORAGE_KEY}:${roleFilter}` : FILTERS_STORAGE_KEY,
+    [FILTERS_STORAGE_KEY, activeCycle, roleFilter].filter(Boolean).join(':'),
     {
       stage: activeStage,
       search: debouncedSearch,
       filters,
     },
     restoreFilters,
-    true
+    !!activeCycle
   )
 
   // Which questions the chips can be built from, and the query params they
