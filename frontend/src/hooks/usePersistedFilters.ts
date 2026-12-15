@@ -27,7 +27,10 @@ export function parseStoredFilters<T extends object>(
  * write-through wrapper. Anything the caller can't validate until its own data
  * has loaded (a stored cycle id, say) gates the restore with `ready`.
  *
- * Returns whether the restore has run.
+ * Restores again whenever `key` changes, so `restore` must apply defaults for
+ * anything missing from what it's given.
+ *
+ * Returns whether the current key's restore has run.
  */
 export function usePersistedFilters<T extends object>(
   key: string,
@@ -35,26 +38,25 @@ export function usePersistedFilters<T extends object>(
   restore: (stored: Partial<T>) => void,
   ready = true
 ): boolean {
-  const [restored, setRestored] = useState(false)
-  const restoredOnce = useRef(false)
+  const [restoredKey, setRestoredKey] = useState<string | null>(null)
+  const restoring = useRef<string | null>(null)
 
-  // Restored once on mount — done in an effect (rather than a useState
-  // initializer) so the server-rendered markup and the first client render
-  // match before localStorage is consulted.
+  // In an effect, not a useState initializer, so the server markup and the
+  // first client render match before localStorage is consulted.
   useEffect(() => {
-    if (restoredOnce.current || !ready) return
-    restoredOnce.current = true
+    if (!ready || restoring.current === key) return
+    restoring.current = key
     restore(parseStoredFilters<T>(localStorage.getItem(key)))
-    setRestored(true)
+    setRestoredKey(key)
   }, [key, ready, restore])
 
-  // Gated on `restored` so the first render's defaults can't land on top of
-  // the stored snapshot before the restore above does.
+  // Waits for this key's restore, so neither first-render defaults nor the
+  // previous key's values get written under it.
   const serialized = JSON.stringify(snapshot)
   useEffect(() => {
-    if (!restored) return
+    if (restoredKey !== key) return
     localStorage.setItem(key, serialized)
-  }, [key, serialized, restored])
+  }, [key, serialized, restoredKey])
 
-  return restored
+  return restoredKey === key
 }
