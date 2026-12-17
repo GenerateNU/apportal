@@ -25,7 +25,8 @@ type AutoAssignInput struct {
 	middleware.DryRunQuery
 	ID   string `path:"id" doc:"Cycle ID"`
 	Body struct {
-		RoleIDs []string `json:"role_ids,omitempty" maxItems:"100" doc:"Openings to assign; empty means every opening. Load from the others still counts toward balance"`
+		RoleIDs       []string `json:"role_ids,omitempty" maxItems:"100" doc:"Openings to assign; empty means every opening. Load from the others still counts toward balance"`
+		IgnoreRouting bool     `json:"ignore_routing,omitempty" doc:"Assign from each opening's whole team, not each applicant's routed groups"`
 	}
 }
 
@@ -72,7 +73,7 @@ func (s *reviewService) autoAssign(ctx context.Context, in *AutoAssignInput) (*A
 	dryRun := middleware.IntentFrom(ctx).DryRun
 	var plan AutoAssignPlan
 	run := func(store reviewStore) error {
-		p, pairs, err := s.planAuto(ctx, store, in.ID, requested)
+		p, pairs, err := s.planAuto(ctx, store, in.ID, requested, !in.Body.IgnoreRouting)
 		if err != nil {
 			return err
 		}
@@ -128,7 +129,7 @@ func parseRoleIDs(ids []string) ([]string, error) {
 	return out, nil
 }
 
-func (s *reviewService) planAuto(ctx context.Context, store reviewStore, cycleID string, requested []string) (AutoAssignPlan, []assign.Pair, error) {
+func (s *reviewService) planAuto(ctx context.Context, store reviewStore, cycleID string, requested []string, routed bool) (AutoAssignPlan, []assign.Pair, error) {
 	roleIDs, err := store.RoleIDs(ctx, cycleID)
 	if err != nil {
 		return AutoAssignPlan{}, nil, utils.StoreErr(err)
@@ -156,6 +157,9 @@ func (s *reviewService) planAuto(ctx context.Context, store reviewStore, cycleID
 	}
 	if err := pool.RequireLimit(models.KindReviewer); err != nil {
 		return AutoAssignPlan{}, nil, staffing.HTTPError(err)
+	}
+	if !routed {
+		pool.Routed = nil
 	}
 	perApplicant, eligible := pool.Limit, pool.Eligible
 	staff, err := store.Staff(ctx, cycleID)

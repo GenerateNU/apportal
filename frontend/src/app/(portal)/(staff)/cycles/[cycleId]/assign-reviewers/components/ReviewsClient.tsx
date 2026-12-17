@@ -58,7 +58,11 @@ import {
   useRouting,
   useStaffing,
 } from '@/lib/queries/reviewer-pools'
-import { RouteFilter, routeMatches } from '../../components/RouteFilter'
+import {
+  RouteFilter,
+  RouteToggle,
+  routeMatches,
+} from '../../components/RouteFilter'
 import { useReviewerProgressByRoles } from '@/lib/queries/reviewer-progress'
 import type { ApplicationStage } from '@/lib/api/types'
 import { stageLabel } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/constants'
@@ -335,6 +339,7 @@ function AssignBoard({
   const { data: conflicts = [] } = useReviewConflicts(cycleId)
   const { data: routing } = useRouting(cycleId)
   const [discipline, setDiscipline] = useState('')
+  const [useRoutes, setUseRoutes] = useState(true)
   const auto = useAutoAssign(cycleId)
   const assign = useBoardAssign(cycleId)
   const clearAll = useUnassignAllLeads()
@@ -445,6 +450,7 @@ function AssignBoard({
       const result = await auto.mutateAsync({
         roleIds: [position.roleId],
         dryRun,
+        ignoreRouting: !!route && !useRoutes,
       })
       if (dryRun) {
         if (result.new?.length) return setPlan(result)
@@ -520,6 +526,9 @@ function AssignBoard({
                 >
                   Clear
                 </Button>
+              )}
+              {!plan && route && (
+                <RouteToggle checked={useRoutes} onChange={setUseRoutes} />
               )}
               {!plan &&
                 (blockedAuto ? (

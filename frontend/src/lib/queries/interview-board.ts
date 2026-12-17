@@ -127,6 +127,7 @@ export function useInterviewBoardMutations(cycleId: string) {
         byPanel: boolean
         matchSlots: boolean
         dryRun: boolean
+        ignoreRouting?: boolean
       }) =>
         (await autoPlanInterviews(
           cycleId,
@@ -135,6 +136,7 @@ export function useInterviewBoardMutations(cycleId: string) {
             with_recording: v.withRecording,
             by_panel: v.byPanel,
             match_slots: v.matchSlots,
+            ignore_routing: v.ignoreRouting,
           },
           { dry_run: v.dryRun }
         )) as InterviewPlan,

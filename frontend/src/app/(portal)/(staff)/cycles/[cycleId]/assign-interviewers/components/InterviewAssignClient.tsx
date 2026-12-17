@@ -68,7 +68,11 @@ import {
   useRouting,
   useStaffing,
 } from '@/lib/queries/reviewer-pools'
-import { RouteFilter, routeMatches } from '../../components/RouteFilter'
+import {
+  RouteFilter,
+  RouteToggle,
+  routeMatches,
+} from '../../components/RouteFilter'
 import { cn } from '@/lib/utils'
 import { ConflictsButton } from '../../assign-reviewers/components/ReviewsClient'
 import { TruncatedName } from '@/components/ui/truncated-name'
@@ -253,6 +257,7 @@ function Board({
   const { data: conflicts = [] } = useReviewConflicts(cycleId)
   const { data: routing } = useRouting(cycleId)
   const [discipline, setDiscipline] = useState('')
+  const [useRoutes, setUseRoutes] = useState(true)
   const { data: staff = [] } = useCycleStaff(cycleId)
   const { isAdmin } = useStaffAccess()
   const {
@@ -411,6 +416,7 @@ function Board({
         byPanel: panelMode,
         matchSlots: matching,
         dryRun,
+        ignoreRouting: !!route && !useRoutes,
       })
       const n =
         (result.interviewers?.length ?? 0) +
@@ -528,6 +534,9 @@ function Board({
                 >
                   Clear
                 </Button>
+              )}
+              {canAdd && !plan && route && (
+                <RouteToggle checked={useRoutes} onChange={setUseRoutes} />
               )}
               {canAdd &&
                 (shortIn(roleId) === 0 ? (

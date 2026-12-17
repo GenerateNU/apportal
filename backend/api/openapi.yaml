@@ -629,6 +629,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        ignore_routing:
+          description: Assign from each opening's whole team, not each applicant's routed groups
+          type: boolean
         role_ids:
           description: Openings to assign; empty means every opening. Load from the others still counts toward balance
           items:
@@ -745,6 +748,9 @@ components:
           type: string
         by_panel:
           description: Give each unstaffed applicant one whole panel
+          type: boolean
+        ignore_routing:
+          description: Plan from each opening's whole team, not each applicant's routed groups
           type: boolean
         match_slots:
           description: Prefer interviewers on a slot the applicant can make; defaults to the cycle's match_by_slot

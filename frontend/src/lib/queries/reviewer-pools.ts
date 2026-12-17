@@ -263,10 +263,14 @@ export function useSetConflict(cycleId: string) {
 export function useAutoAssign(cycleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (vars: { roleIds?: string[]; dryRun: boolean }) =>
+    mutationFn: async (vars: {
+      roleIds?: string[]
+      dryRun: boolean
+      ignoreRouting?: boolean
+    }) =>
       (await autoAssignReviewers(
         cycleId,
-        { role_ids: vars.roleIds },
+        { role_ids: vars.roleIds, ignore_routing: vars.ignoreRouting },
         { dry_run: vars.dryRun }
       )) as AutoAssignPlan,
     onSuccess: (_, vars) => {

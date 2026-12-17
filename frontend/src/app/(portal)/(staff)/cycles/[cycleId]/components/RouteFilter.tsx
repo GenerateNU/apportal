@@ -1,5 +1,6 @@
 'use client'
 
+import { Tooltip } from '@/components/Tooltip'
 import { cn } from '@/lib/utils'
 import type {
   OpeningRoute,
@@ -73,5 +74,27 @@ export function RouteFilter({
           </button>
         ))}
     </div>
+  )
+}
+
+export function RouteToggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <Tooltip label="Auto-assign each applicant only from the groups their answer maps to. Off: anyone on the opening's team.">
+      <label className="text-text-muted flex items-center gap-1.5 text-xs">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className="accent-ink h-3.5 w-3.5"
+        />
+        Use routing
+      </label>
+    </Tooltip>
   )
 }
