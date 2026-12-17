@@ -33,6 +33,7 @@ const LOAD_AHEAD_ROWS = 15
 
 export function TableView({
   applicants,
+  matchCount,
   stageCounts,
   activeStage,
   onStageChange,
@@ -58,6 +59,7 @@ export function TableView({
   search,
 }: {
   applicants: ApplicantApplication[]
+  matchCount?: number
   // Counted server-side over the whole match, not the page — a page's worth of
   // rows can't tell you how many are in each stage.
   stageCounts: Record<string, number>
@@ -185,6 +187,17 @@ export function TableView({
             tagNames={tagNames}
           />
         </div>
+        {matchCount !== undefined && (
+          <span
+            className={cn(
+              'shrink-0 text-xs text-gray-500 tabular-nums transition-opacity',
+              loading && 'opacity-60'
+            )}
+          >
+            {matchCount}{' '}
+            {matchCount === 1 ? 'applicant matches' : 'applicants match'}
+          </span>
+        )}
       </div>
 
       {/* This pane is the only thing that scrolls, which is what the sticky

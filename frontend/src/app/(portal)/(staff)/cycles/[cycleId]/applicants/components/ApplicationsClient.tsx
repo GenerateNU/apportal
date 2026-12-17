@@ -190,6 +190,7 @@ export function ApplicationsClient({
   const {
     applications,
     applicationIdPages,
+    total,
     stageCounts,
     isFetching: fetchingApplications,
     fetchNextPage,
@@ -340,6 +341,11 @@ export function ApplicationsClient({
           showStages={!inApplications}
           fullPageHref={fullPageHref}
           applicants={filtered}
+          matchCount={
+            filters.length > 0 || debouncedSearch || activeStage !== 'all'
+              ? total
+              : undefined
+          }
           stageCounts={stageCounts}
           activeStage={activeStage}
           onStageChange={handleStageChange}
