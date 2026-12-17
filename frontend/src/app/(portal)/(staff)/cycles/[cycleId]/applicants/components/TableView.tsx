@@ -1,18 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import type { Interview, Question, WrittenAnswer } from '@/lib/api/types'
-import type { ApplicantApplication, ApplicationStage } from './types'
+import type { ApplicantApplication } from './types'
 import type { AnswerFilter, FilterChangeHandler } from './FilterButton'
-import { FILTER_STAGES } from './constants'
 import { isAvailabilityQuestion } from './meetingAvailability'
 import { ApplicantRow } from './ApplicantRow'
 import { FilterChips } from './FilterButton'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { TABLE_FRAME, TABLE_HEAD } from '@/components/ui/table-styles'
 import { cn } from '@/lib/utils'
 import {
@@ -34,9 +26,6 @@ const LOAD_AHEAD_ROWS = 15
 export function TableView({
   applicants,
   matchCount,
-  stageCounts,
-  activeStage,
-  onStageChange,
   columns,
   questionsByCycleRole,
   answersByApplicationId,
@@ -51,7 +40,6 @@ export function TableView({
   roleOptions,
   tagNames,
   loading,
-  showStages = true,
   fullPageHref,
   hasMore,
   loadingMore,
@@ -60,11 +48,6 @@ export function TableView({
 }: {
   applicants: ApplicantApplication[]
   matchCount?: number
-  // Counted server-side over the whole match, not the page — a page's worth of
-  // rows can't tell you how many are in each stage.
-  stageCounts: Record<string, number>
-  activeStage: ApplicationStage | 'all'
-  onStageChange: (s: ApplicationStage | 'all') => void
   columns: Question[]
   questionsByCycleRole: Record<string, Question[]>
   answersByApplicationId: Record<string, WrittenAnswer[]>
@@ -81,19 +64,12 @@ export function TableView({
   tagNames?: string[]
   // A fetch is in flight while the previous rows are still on screen.
   loading?: boolean
-  showStages?: boolean
   fullPageHref?: (applicationId: string) => string
   search?: React.ReactNode
   hasMore?: boolean
   loadingMore?: boolean
   onLoadMore?: () => void
 }) {
-  // "All" is the sum rather than a separate count, since stageCounts already
-  // excludes drafts and reflects every other active filter.
-  const totalCount = Object.values(stageCounts).reduce((sum, n) => sum + n, 0)
-  const countByStage = (stage: ApplicationStage | 'all') =>
-    stage === 'all' ? totalCount : (stageCounts[stage] ?? 0)
-
   // Meeting availability is already a trailing column, rendered as compact day
   // tags — as a regular column it would be a truncated wall of checkbox text.
   // That's a fact about this grid, so the exclusion lives here rather than in
@@ -156,26 +132,6 @@ export function TableView({
     <div className={cn(TABLE_FRAME, 'flex min-h-0 flex-1 flex-col')}>
       <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3">
         {search}
-        {showStages && (
-          <Select
-            value={activeStage}
-            onValueChange={(v) => onStageChange(v as ApplicationStage | 'all')}
-          >
-            <SelectTrigger
-              className="h-8 w-52 border-gray-200 text-xs font-normal"
-              aria-label="Filter by stage"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {FILTER_STAGES.map(({ label, value }) => (
-                <SelectItem key={value} value={value}>
-                  {label} ({countByStage(value)})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
         <div className="min-w-0 flex-1">
           <FilterChips
             filters={filters}
