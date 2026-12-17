@@ -411,11 +411,42 @@ func TestBuildOpeningsKeepsOnlyPoolWork(t *testing.T) {
 	reviewers := []assignedReviewer{{ApplicationID: "a2", LeadNUID: "l1"}, {ApplicationID: "gone", LeadNUID: "l1"}}
 	blocked := staffing.Blocked{}
 	blocked.Add("a1", "l2")
-	got := buildOpenings([]string{roleA, roleB}, map[string][]string{roleA: {"l1", "l2"}}, 3, pool, reviewers, blocked)
+	got := buildOpenings([]string{roleA, roleB}, map[string][]string{roleA: {"l1", "l2"}}, nil, 3, pool, reviewers, blocked)
 	if !slices.Equal(got[0].appIDs, []string{"a1"}) || !got[0].blocked["a1"]["l2"] || got[0].coverage != 2 {
 		t.Errorf("opening A: %+v", got[0])
 	}
 	if len(got[1].prior) != 1 || len(got[1].reviewers) != 0 || len(got[1].warnings) != 1 {
 		t.Errorf("opening B: %+v", got[1])
+	}
+}
+
+func TestBuildOpeningsSplitsRoutedApplicants(t *testing.T) {
+	pool := []models.ApplicationSummary{
+		app("a1", "u1", roleA, models.StageSubmitted), app("a2", "u2", roleA, models.StageSubmitted),
+		app("a3", "u3", roleA, models.StageSubmitted), app("a4", "u4", roleA, models.StageSubmitted),
+	}
+	routed := map[string][]string{"a2": {"l1"}, "a3": {"l1"}, "a4": {"l2", "l3"}}
+	got := buildOpenings([]string{roleA}, map[string][]string{roleA: {"l1", "l2", "l3"}}, routed, 2, pool, nil, staffing.Blocked{})
+	if len(got) != 3 {
+		t.Fatalf("want the opening plus two routed pools, got %d", len(got))
+	}
+	if !slices.Equal(got[0].appIDs, []string{"a1"}) || !slices.Equal(got[1].appIDs, []string{"a2", "a3"}) || !slices.Equal(got[2].appIDs, []string{"a4"}) {
+		t.Errorf("apps: %v %v %v", got[0].appIDs, got[1].appIDs, got[2].appIDs)
+	}
+	if got[1].coverage != 1 || got[2].coverage != 2 {
+		t.Errorf("coverage clamps to each pool: %d %d", got[1].coverage, got[2].coverage)
+	}
+
+	plan, pairs, err := planOpenings("c1", got, []string{roleA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pairs {
+		if pool, ok := routed[p.ApplicationID]; ok && !slices.Contains(pool, p.LeadNUID) {
+			t.Errorf("%s went to %s, outside its pool %v", p.ApplicationID, p.LeadNUID, pool)
+		}
+	}
+	if len(plan.Positions) != 1 || plan.Positions[0].Applicants != 4 || plan.Positions[0].Reviewers != 3 || plan.Positions[0].Added != 6 {
+		t.Errorf("merged result: %+v", plan.Positions)
 	}
 }

@@ -63,7 +63,16 @@ import {
   useInterviewBoard,
   useInterviewBoardMutations,
 } from '@/lib/queries/interview-board'
-import { useReviewConflicts, useStaffing } from '@/lib/queries/reviewer-pools'
+import {
+  useReviewConflicts,
+  useRouting,
+  useStaffing,
+} from '@/lib/queries/reviewer-pools'
+import {
+  RouteFilter,
+  RouteToggle,
+  routeMatches,
+} from '../../components/RouteFilter'
 import { cn } from '@/lib/utils'
 import { ConflictsButton } from '../../assign-reviewers/components/ReviewsClient'
 import { TruncatedName } from '@/components/ui/truncated-name'
@@ -246,6 +255,9 @@ function Board({
   })
   const { data: staffing, isLoading: staffingLoading } = useStaffing(cycleId)
   const { data: conflicts = [] } = useReviewConflicts(cycleId)
+  const { data: routing } = useRouting(cycleId)
+  const [discipline, setDiscipline] = useState('')
+  const [useRoutes, setUseRoutes] = useState(true)
   const { data: staff = [] } = useCycleStaff(cycleId)
   const { isAdmin } = useStaffAccess()
   const {
@@ -333,7 +345,12 @@ function Board({
     board.filter((r) => r.roleId === id && short(r)).length
 
   const rows = board.filter((r) => r.roleId === roleId)
-  const shown = onlyShort ? rows.filter(short) : rows
+  const route = routing?.routes.find((x) => x.roleId === roleId)
+  const routedOf = (r: InterviewEntry) => routing?.byApp[r.applicationId]
+  const inRoute = rows.filter((r) =>
+    routeMatches(discipline, route, routedOf(r))
+  )
+  const shown = onlyShort ? inRoute.filter(short) : inRoute
   const ivShort = rows.filter((r) => !r.done && ivNeed(r) > 0).length
   const recShort = rows.filter((r) => !r.done && recNeed(r) > 0).length
   const added =
@@ -399,6 +416,7 @@ function Board({
         byPanel: panelMode,
         matchSlots: matching,
         dryRun,
+        ignoreRouting: !!route && !useRoutes,
       })
       const n =
         (result.interviewers?.length ?? 0) +
@@ -429,11 +447,19 @@ function Board({
   if (isLoading || staffingLoading || setupLoading || workflowLoading)
     return <LoadingText />
 
-  const eligible = (id: string) =>
-    staffing?.positions.find((p) => p.role_id === id)?.interviewers ?? []
+  const eligible = (r: InterviewEntry) =>
+    routedOf(r)?.interviewers ??
+    staffing?.positions.find((p) => p.role_id === r.roleId)?.interviewers ??
+    []
+  const eligibleRec = (r: InterviewEntry) =>
+    routedOf(r)?.recordingReviewers ?? eligible(r)
   // Admins may add anyone on staff, past the limit; the backend asks them to confirm.
-  const pickable = (id: string) =>
-    isAdmin ? staff.map((x) => x.user_nuid) : eligible(id)
+  const pickable = (r: InterviewEntry, recording = false) =>
+    isAdmin
+      ? staff.map((x) => x.user_nuid)
+      : recording
+        ? eligibleRec(r)
+        : eligible(r)
   const blocked = (r: InterviewEntry) =>
     conflicts
       .filter((c) => c.applicant_nuid === r.applicantNuid)
@@ -509,6 +535,9 @@ function Board({
                   Clear
                 </Button>
               )}
+              {canAdd && !plan && route && (
+                <RouteToggle checked={useRoutes} onChange={setUseRoutes} />
+              )}
               {canAdd &&
                 (shortIn(roleId) === 0 ? (
                   <Tooltip label="Everyone has enough people">
@@ -536,6 +565,19 @@ function Board({
             </div>
           </div>
 
+          {route && (
+            <div className="border-b border-gray-100 px-5 py-2">
+              <RouteFilter
+                route={route}
+                rows={rows.map((r) => ({
+                  routed: routedOf(r),
+                  short: short(r),
+                }))}
+                value={discipline}
+                onChange={setDiscipline}
+              />
+            </div>
+          )}
           {rows.length > 0 && (
             <div
               className={cn(
@@ -579,7 +621,9 @@ function Board({
             <p className="text-text-subtle px-5 py-6 text-center text-sm">
               {rows.length === 0
                 ? 'No one is in interviews for this opening yet. Advance applicants on Shortlist.'
-                : 'Everyone has enough people.'}
+                : inRoute.length === 0
+                  ? 'No one here picked this.'
+                  : 'Everyone has enough people.'}
             </p>
           ) : (
             <div className="max-h-[60vh] overflow-y-auto">
@@ -613,6 +657,11 @@ function Board({
                       {r.returner && (
                         <ReturnerBadge sameRole={r.roleReturner} />
                       )}
+                      {route && routedOf(r) && (
+                        <span className="text-text-subtle truncate text-xs font-normal">
+                          {routedOf(r)!.options.join(', ')}
+                        </span>
+                      )}
                       {matching && !r.done && noSharedDay(r) && (
                         <span className="shrink-0 text-[10px] font-normal text-amber-600">
                           No shared day
@@ -627,7 +676,7 @@ function Board({
                       canAdd={canAdd && current(r) && !r.done}
                       overfill={isAdmin}
                       nameOf={nameOf}
-                      options={pickable(r.roleId).filter(
+                      options={pickable(r).filter(
                         (n) =>
                           !off.has(n) &&
                           !r.interviewers.some((x) => x.nuid === n) &&
@@ -639,7 +688,7 @@ function Board({
                           (g.members ?? []).every(
                             (x) =>
                               !off.has(x.user_nuid) &&
-                              eligible(r.roleId).includes(x.user_nuid) &&
+                              eligible(r).includes(x.user_nuid) &&
                               !r.interviewers.some(
                                 (i) => i.nuid === x.user_nuid
                               )
@@ -693,7 +742,7 @@ function Board({
                         canAdd={canAdd && current(r)}
                         overfill={isAdmin}
                         nameOf={nameOf}
-                        options={pickable(r.roleId).filter(
+                        options={pickable(r, true).filter(
                           (n) =>
                             !off.has(n) &&
                             !r.interviewers.some((x) => x.nuid === n) &&

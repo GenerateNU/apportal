@@ -14,6 +14,8 @@ export interface AutoPlanInputBody {
   readonly $schema?: string;
   /** Give each unstaffed applicant one whole panel */
   by_panel?: boolean;
+  /** Plan from each opening's whole team, not each applicant's routed groups */
+  ignore_routing?: boolean;
   /** Prefer interviewers on a slot the applicant can make; defaults to the cycle's match_by_slot */
   match_slots?: boolean;
   /**

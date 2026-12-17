@@ -629,6 +629,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        ignore_routing:
+          description: Assign from each opening's whole team, not each applicant's routed groups
+          type: boolean
         role_ids:
           description: Openings to assign; empty means every opening. Load from the others still counts toward balance
           items:
@@ -745,6 +748,9 @@ components:
           type: string
         by_panel:
           description: Give each unstaffed applicant one whole panel
+          type: boolean
+        ignore_routing:
+          description: Plan from each opening's whole team, not each applicant's routed groups
           type: boolean
         match_slots:
           description: Prefer interviewers on a slot the applicant can make; defaults to the cycle's match_by_slot
@@ -3425,6 +3431,57 @@ components:
           minimum: 0
           type: integer
       type: object
+    OpeningRoute:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/OpeningRoute.json
+          format: uri
+          readOnly: true
+          type: string
+        options:
+          items:
+            $ref: "#/components/schemas/RouteOption"
+          type:
+            - array
+            - "null"
+        question_id:
+          type: string
+        role_id:
+          type: string
+      required:
+        - role_id
+        - question_id
+        - options
+      type: object
+    OpeningRoutes:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/OpeningRoutes.json
+          format: uri
+          readOnly: true
+          type: string
+        applications:
+          items:
+            $ref: "#/components/schemas/RoutedApplication"
+          type:
+            - array
+            - "null"
+        routes:
+          items:
+            $ref: "#/components/schemas/OpeningRoute"
+          type:
+            - array
+            - "null"
+      required:
+        - routes
+        - applications
+      type: object
     OpeningTeam:
       additionalProperties: false
       properties:
@@ -4778,6 +4835,65 @@ components:
         - name
         - created_at
       type: object
+    RouteOption:
+      additionalProperties: false
+      properties:
+        group_ids:
+          items:
+            type: string
+          maxItems: 50
+          type:
+            - array
+            - "null"
+        option:
+          maxLength: 500
+          minLength: 1
+          type: string
+      required:
+        - option
+        - group_ids
+      type: object
+    RoutedApplication:
+      additionalProperties: false
+      properties:
+        application_id:
+          type: string
+        interviewers:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        options:
+          description: The routed options this applicant picked
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        recording_reviewers:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        reviewers:
+          description: "Who may review them: the opening's reviewers in the picked options' groups"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        role_id:
+          type: string
+      required:
+        - application_id
+        - role_id
+        - options
+        - reviewers
+        - interviewers
+        - recording_reviewers
+      type: object
     ScoreFilterInput:
       additionalProperties: false
       properties:
@@ -4953,6 +5069,30 @@ components:
             - "null"
       required:
         - preference_list_ids
+      type: object
+    SetOpeningRouteInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SetOpeningRouteInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        options:
+          items:
+            $ref: "#/components/schemas/RouteOption"
+          maxItems: 100
+          type:
+            - array
+            - "null"
+        question_id:
+          description: A checkbox, dropdown or multiple-choice question on this opening's form; empty clears routing
+          type: string
+      required:
+        - question_id
+        - options
       type: object
     SetOpeningTeamInputBody:
       additionalProperties: false
@@ -12292,6 +12432,127 @@ paths:
       summary: Rename a meeting slot
       tags:
         - Meeting slots
+  /cycles/{id}/opening-routes:
+    get:
+      description: Chief or admin. A routed applicant is staffed only by the opening's staff in the groups their answer maps to.
+      operationId: list-opening-routes
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningRoutes"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List each opening's routing question and who each routed applicant may be staffed by
+      tags:
+        - Staff groups
+  /cycles/{id}/opening-routes/{role_id}:
+    put:
+      description: Chief or admin. Replaces the routing; an empty question_id clears it.
+      operationId: set-opening-route
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+        - in: path
+          name: role_id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetOpeningRouteInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningRoute"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Route an opening's applicants to staff groups by their answer to one question
+      tags:
+        - Staff groups
   /cycles/{id}/opening-teams:
     get:
       description: Chief or admin. An opening with no groups for a kind is staffed by the whole cycle staff; recording reviews with none fall back to the interviewers' groups.

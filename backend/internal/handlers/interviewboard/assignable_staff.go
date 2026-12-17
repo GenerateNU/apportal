@@ -96,7 +96,7 @@ func (s *interviewBoardService) assignable(ctx context.Context, in *AssignableIn
 			return nil, huma.Error404NotFound("application " + id + " isn't in this cycle")
 		}
 		row := AssignableApplication{ApplicationID: id, RoleID: a.RoleID, Locked: lockedReason(facts, *a, in.Kind, limit, caller)}
-		rules := staffing.Rules{Limit: limit, Eligible: snap.Openings.Eligible(a.RoleID, in.Kind)}
+		rules := staffing.Rules{Limit: limit, Eligible: snap.Openings.EligibleFor(a.RoleID, id, in.Kind)}
 		if limit <= 0 {
 			rules.Limit = len(snap.Openings.Staff) + 1
 		}

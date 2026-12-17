@@ -20,12 +20,18 @@ import { useCycleStaff } from '@/lib/queries/cycle-staff'
 import { useUsers } from '@/lib/queries/users'
 import { cn } from '@/lib/utils'
 import {
+  type OpeningRoute,
   useReviewConflicts,
+  useRouting,
   useSetConflict,
+  useSetRoute,
   useStaffGroupCandidates,
   useStaffing,
   useStaffingMutations,
 } from '@/lib/queries/reviewer-pools'
+import { useQuestions } from '@/lib/queries/questions'
+import { CHOICE_TYPES } from '@/lib/candidate-views/filters'
+import type { Question } from '@/lib/api/types'
 import {
   Dialog,
   DialogContent,
@@ -282,6 +288,9 @@ export function StaffingTable({
   roles: { id: string; name: string }[]
 }) {
   const { groups, positions, isLoading, label, m, run } = useTeam(cycleId)
+  const { data: routing } = useRouting(cycleId)
+  const { data: questions = [] } = useQuestions(cycleId)
+  const setRoute = useSetRoute(cycleId)
   const { data: steps = [], isLoading: stepsLoading } = useCycleSteps(cycleId)
   const showReview = !!stepConfig(steps, 'reviews')?.enabled
   const showInterview = !!stepConfig(steps, 'interviews')?.enabled
@@ -326,30 +335,41 @@ export function StaffingTable({
         return (
           <div
             key={r.id}
-            className={cn(
-              cols,
-              'border-b border-gray-100 px-5 py-3 last:border-b-0'
-            )}
+            className="flex flex-col gap-2 border-b border-gray-100 px-5 py-3 last:border-b-0"
           >
-            <span className="text-ink truncate pt-0.5 font-medium">
-              {r.name}
-            </span>
-            {showReview && (
-              <GroupPicker
-                groups={groups}
-                picked={team.review_groups}
-                people={team.reviewers.map(label)}
-                onChange={(ids) => save({ review_groups: ids })}
-              />
-            )}
-            {showInterview && (
-              <GroupPicker
-                groups={groups}
-                picked={team.interview_groups}
-                people={team.interviewers.map(label)}
-                onChange={(ids) => save({ interview_groups: ids })}
-              />
-            )}
+            <div className={cols}>
+              <span className="text-ink truncate pt-0.5 font-medium">
+                {r.name}
+              </span>
+              {showReview && (
+                <GroupPicker
+                  groups={groups}
+                  picked={team.review_groups}
+                  people={team.reviewers.map(label)}
+                  onChange={(ids) => save({ review_groups: ids })}
+                />
+              )}
+              {showInterview && (
+                <GroupPicker
+                  groups={groups}
+                  picked={team.interview_groups}
+                  people={team.interviewers.map(label)}
+                  onChange={(ids) => save({ interview_groups: ids })}
+                />
+              )}
+            </div>
+            <RouteEditor
+              route={routing?.routes.find((x) => x.roleId === r.id)}
+              questions={questions.filter(
+                (q) =>
+                  (!q.role_id || q.role_id === r.id) &&
+                  CHOICE_TYPES.includes(q.question_type)
+              )}
+              groups={groups}
+              onSave={(questionId, options) =>
+                run(setRoute.mutateAsync({ roleId: r.id, questionId, options }))
+              }
+            />
           </div>
         )
       })}
@@ -362,11 +382,15 @@ function GroupPicker({
   picked,
   people,
   onChange,
+  none = 'Everyone',
+  hint = 'No staff group picked means everyone.',
 }: {
   groups: { id: string; name: string }[]
   picked: string[]
   people: string[]
   onChange: (ids: string[]) => void
+  none?: string
+  hint?: string
 }) {
   const names = groups.filter((g) => picked.includes(g.id)).map((g) => g.name)
   return (
@@ -378,7 +402,7 @@ function GroupPicker({
             className="hover:border-ink flex w-fit max-w-full items-center gap-2 border border-gray-300 bg-white px-3 py-1.5 text-sm transition-colors"
           >
             <span className="text-ink truncate">
-              {names.length ? names.join(', ') : 'Everyone'}
+              {names.length ? names.join(', ') : none}
               <span className="text-text-subtle"> · {people.length}</span>
             </span>
             <ChevronDown size={14} className="text-text-subtle shrink-0" />
@@ -415,13 +439,105 @@ function GroupPicker({
             })
           )}
           <div className="mt-1 border-t border-gray-100 pt-1">
-            <p className="text-text-subtle px-2 pb-1 text-xs">
-              No staff group picked means everyone.
-            </p>
+            <p className="text-text-subtle px-2 pb-1 text-xs">{hint}</p>
           </div>
         </PopoverContent>
       </Popover>
       <Faces names={people} />
+    </div>
+  )
+}
+
+function RouteEditor({
+  route,
+  questions,
+  groups,
+  onSave,
+}: {
+  route?: OpeningRoute
+  questions: Question[]
+  groups: { id: string; name: string; member_nuids: string[] }[]
+  onSave: (questionId: string, options: OpeningRoute['options']) => unknown
+}) {
+  const [adding, setAdding] = useState(false)
+  if (!route && !adding) {
+    if (questions.length === 0) return null
+    return (
+      <button
+        type="button"
+        onClick={() => setAdding(true)}
+        className="text-text-muted hover:text-ink w-fit text-sm font-medium"
+      >
+        + Route applicants by an answer
+      </button>
+    )
+  }
+  const question = questions.find((q) => q.id === route?.questionId)
+  const picked = (option: string) =>
+    route?.options.find((o) => o.option === option)?.groupIds ?? []
+  const setOption = (option: string, groupIds: string[]) =>
+    onSave(route!.questionId, [
+      ...(route?.options ?? []).filter((o) => o.option !== option),
+      ...(groupIds.length ? [{ option, groupIds }] : []),
+    ])
+  const peopleIn = (ids: string[]) => [
+    ...new Set(
+      groups.filter((g) => ids.includes(g.id)).flatMap((g) => g.member_nuids)
+    ),
+  ]
+  return (
+    <div className="flex flex-col gap-2 border-l-2 border-gray-200 pl-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-text-subtle">Route by</span>
+        <SearchableSelect
+          options={questions.map((q) => ({
+            value: q.id,
+            label: q.question_text,
+          }))}
+          value={route?.questionId ?? ''}
+          onValueChange={(id) => onSave(id, [])}
+          placeholder="Pick a question"
+          searchPlaceholder="Search questions"
+          emptyText="No choice questions"
+          className="h-8 w-64"
+          ariaLabel="Question to route applicants by"
+        />
+        <button
+          type="button"
+          onClick={async () => {
+            if (route) await onSave('', [])
+            setAdding(false)
+          }}
+          className="text-text-subtle hover:text-ink text-sm"
+        >
+          {route ? 'Stop routing' : 'Cancel'}
+        </button>
+      </div>
+      {question && (
+        <div className="flex flex-col gap-2">
+          {(question.options ?? []).map((option) => (
+            <div
+              key={option}
+              className="grid items-start gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]"
+            >
+              <span className="text-ink truncate pt-1.5 text-sm">{option}</span>
+              <GroupPicker
+                groups={groups}
+                picked={picked(option)}
+                people={peopleIn(picked(option))}
+                onChange={(ids) => setOption(option, ids)}
+                none="Whole team"
+                hint="Applicants who pick this get only the opening's staff in these groups. None picked: the whole team."
+              />
+            </div>
+          ))}
+          <p className="text-text-subtle text-xs">
+            Applicants are reviewed and interviewed only by staff in the groups
+            their answer maps to. Several picked: any of those groups. None
+            mapped: the whole team.
+          </p>
+        </div>
+      )}
     </div>
   )
 }

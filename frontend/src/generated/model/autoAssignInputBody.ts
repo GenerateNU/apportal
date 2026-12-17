@@ -12,6 +12,8 @@ import type { AutoAssignInputBodyRoleIds } from './autoAssignInputBodyRoleIds';
 export interface AutoAssignInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
+  /** Assign from each opening's whole team, not each applicant's routed groups */
+  ignore_routing?: boolean;
   /**
    * Openings to assign; empty means every opening. Load from the others still counts toward balance
    * @maxItems 100
