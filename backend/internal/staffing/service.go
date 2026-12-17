@@ -10,10 +10,11 @@ import (
 )
 
 // KindRules is one kind of staffing work across a cycle's openings, as a planner sees it: the per-applicant limit, who is
-// eligible per opening, and the openings the workflow blocks adding to.
+// eligible per opening (Routed: per routed applicant), and the openings the workflow blocks adding to.
 type KindRules struct {
 	Limit    int
 	Eligible map[string][]string
+	Routed   map[string][]string
 	Blocked  map[string]error
 }
 
@@ -38,7 +39,7 @@ func (s *Service) ForKind(ctx context.Context, cycleID string, kind models.StepK
 	if err != nil {
 		return KindRules{}, err
 	}
-	out := KindRules{Limit: p.Limits[kind], Eligible: map[string][]string{}, Blocked: map[string]error{}}
+	out := KindRules{Limit: p.Limits[kind], Eligible: map[string][]string{}, Routed: o.RoutedPools(kind), Blocked: map[string]error{}}
 	for role, blocked := range p.Adds[kind] {
 		out.Eligible[role] = o.Eligible(role, kind)
 		out.Blocked[role] = blocked

@@ -37,8 +37,9 @@ func (s Snapshot) Authorize(tx *gorm.DB, roleID string, kind models.StepKind, re
 	return s.record(tx, roleID, kind, remove)
 }
 
-func (s Snapshot) Rules(roleID string, kind models.StepKind) Rules {
-	return Rules{Blocked: s.Adds.Of(kind, roleID), Limit: s.Limits[kind], Eligible: s.Openings.Eligible(roleID, kind)}
+func (s Snapshot) Rules(a Applicant, kind models.StepKind) Rules {
+	return Rules{Blocked: s.Adds.Of(kind, a.RoleID), Limit: s.Limits[kind],
+		Eligible: s.Openings.EligibleFor(a.RoleID, a.ApplicationID, kind)}
 }
 
 func (s Snapshot) RequireLimit(kind models.StepKind) error {
@@ -58,7 +59,7 @@ func (s Snapshot) Check(applicationID, nuid string, kind models.StepKind) error 
 	if !ok {
 		return utils.ErrNotFound
 	}
-	return Check(*a, s.Rules(a.RoleID, kind), nuid, kind)
+	return Check(*a, s.Rules(*a, kind), nuid, kind)
 }
 
 func (g *Guard) Load(ctx context.Context, db *gorm.DB, cycleID string, applicationIDs []string) (Snapshot, error) {

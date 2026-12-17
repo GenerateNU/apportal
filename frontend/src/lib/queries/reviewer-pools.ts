@@ -15,13 +15,16 @@ import {
   addStaffGroupMember,
   createStaffGroup,
   deleteStaffGroup,
+  listOpeningRoutes,
   listOpeningTeams,
   listStaffGroupCandidates,
   listStaffGroups,
   removeStaffGroupMember,
   renameStaffGroup,
+  setOpeningRoute,
   setOpeningTeam,
 } from '@/generated/staff-groups/staff-groups'
+import type { OpeningRoutes } from '@/generated/model/openingRoutes'
 import type { AutoAssignPlan } from '@/generated/model/autoAssignPlan'
 import type { BoardRow } from '@/generated/model/boardRow'
 import {
@@ -90,6 +93,75 @@ export function useStaffing(cycleId: string) {
     queryKey: queryKeys.staffing.detail(cycleId),
     queryFn: () => fetchStaffing(cycleId),
     enabled: !!cycleId,
+  })
+}
+
+export type RouteOption = { option: string; groupIds: string[] }
+export type OpeningRoute = {
+  roleId: string
+  questionId: string
+  options: RouteOption[]
+}
+export type RoutedApplication = {
+  options: string[]
+  reviewers: string[]
+  interviewers: string[]
+  recordingReviewers: string[]
+}
+export type Routing = {
+  routes: OpeningRoute[]
+  byApp: Record<string, RoutedApplication>
+}
+
+// Under the staffing key, so group edits refresh who each routed applicant can get.
+export function useRouting(cycleId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.staffing.detail(cycleId), 'routes'],
+    queryFn: async (): Promise<Routing> => {
+      const r = ((await listOpeningRoutes(cycleId)) ?? {}) as OpeningRoutes
+      const byApp: Record<string, RoutedApplication> = {}
+      for (const a of r.applications ?? [])
+        byApp[a.application_id] = {
+          options: a.options ?? [],
+          reviewers: a.reviewers ?? [],
+          interviewers: a.interviewers ?? [],
+          recordingReviewers: a.recording_reviewers ?? [],
+        }
+      return {
+        routes: (r.routes ?? []).map((x) => ({
+          roleId: x.role_id,
+          questionId: x.question_id,
+          options: (x.options ?? []).map((o) => ({
+            option: o.option,
+            groupIds: o.group_ids ?? [],
+          })),
+        })),
+        byApp,
+      }
+    },
+    enabled: !!cycleId,
+  })
+}
+
+export function useSetRoute(cycleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (vars: {
+      roleId: string
+      questionId: string
+      options: RouteOption[]
+    }) =>
+      setOpeningRoute(cycleId, vars.roleId, {
+        question_id: vars.questionId,
+        options: vars.options.map((o) => ({
+          option: o.option,
+          group_ids: o.groupIds,
+        })),
+      }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.staffing.detail(cycleId),
+      }),
   })
 }
 

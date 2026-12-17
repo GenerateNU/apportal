@@ -92,22 +92,35 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 	openings := make([]interviewplan.Opening, 0, len(roles))
 	loose := map[string]map[string]bool{}
 	for _, r := range roles {
-		eligible := snap.Openings.Eligible(r, kind)
-		o := interviewplan.Opening{RoleID: r}
-		if byPanel {
-			o.Units = panelUnits(f, eligible, limit)
-			if len(o.Units) == 0 {
-				*warnings = append(*warnings, fmt.Sprintf("No panel for opening %s is made only of its interviewers and within the interviewer count.", r))
+		// Routed applicants get a sub-opening per distinct pool, so each draws only from its own staff.
+		byPool := map[string]int{}
+		units := func(eligible []string) []interviewplan.Unit {
+			var out []interviewplan.Unit
+			if byPanel {
+				return panelUnits(f, eligible, limit)
 			}
-		} else {
 			for _, n := range eligible {
-				o.Units = append(o.Units, interviewplan.Unit{ID: n, Members: []string{n}, Slot: f.staffSlot[n]})
+				out = append(out, interviewplan.Unit{ID: n, Members: []string{n}, Slot: f.staffSlot[n]})
 			}
+			return out
 		}
+		base := snap.Openings.Eligible(r, kind)
+		byPool[strings.Join(base, ",")] = len(openings)
+		openings = append(openings, interviewplan.Opening{RoleID: r, Units: units(base)})
+		noPanel := byPanel && len(openings[len(openings)-1].Units) == 0
 		for _, id := range sortedKeys(snap.Applicants) {
 			a := snap.Applicants[id]
 			if a.RoleID != r || !slices.Contains(stages, a.Stage) {
 				continue
+			}
+			eligible := snap.Openings.EligibleFor(r, id, kind)
+			key := strings.Join(eligible, ",")
+			i, ok := byPool[key]
+			if !ok {
+				i = len(openings)
+				byPool[key] = i
+				openings = append(openings, interviewplan.Opening{RoleID: r, Units: units(eligible)})
+				noPanel = noPanel || (byPanel && len(openings[i].Units) == 0)
 			}
 			have := len(a.Assigned[kind])
 			need := max(0, limit-have)
@@ -130,9 +143,11 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 				loose[id] = maps.Clone(blocked)
 				blockTeammates(blocked, eligible, a.Assigned[models.KindInterviewer], f.teamOf)
 			}
-			o.Applicants = append(o.Applicants, interviewplan.Applicant{ID: id, Need: need, Blocked: blocked, Slots: f.appSlots[id]})
+			openings[i].Applicants = append(openings[i].Applicants, interviewplan.Applicant{ID: id, Need: need, Blocked: blocked, Slots: f.appSlots[id]})
 		}
-		openings = append(openings, o)
+		if noPanel {
+			*warnings = append(*warnings, fmt.Sprintf("No panel for opening %s is made only of its interviewers and within the interviewer count.", r))
+		}
 	}
 	res := interviewplan.Plan(openings, loads(snap)[kind], opt.matchSlots && kind == models.KindInterviewer)
 	if len(res.Short) > 0 && len(loose) > 0 {

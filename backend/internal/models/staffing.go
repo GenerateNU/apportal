@@ -34,6 +34,24 @@ type OpeningTeam struct {
 	Group   StaffGroup `json:"-" gorm:"foreignKey:GroupID;references:ID;constraint:OnDelete:CASCADE"`
 }
 
+// OpeningRoute narrows an opening's staff per applicant by their answer to one choice question.
+type OpeningRoute struct {
+	RoleID     string   `json:"role_id" gorm:"primaryKey;type:uuid"`
+	CycleID    string   `json:"cycle_id" gorm:"type:uuid;not null;index:idx_opening_routes_cycle"`
+	QuestionID string   `json:"question_id" gorm:"type:uuid;not null;index:idx_opening_routes_question"`
+	Cycle      Cycle    `json:"-" gorm:"foreignKey:CycleID;references:ID;constraint:OnDelete:CASCADE"`
+	Role       Role     `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:CASCADE"`
+	Question   Question `json:"-" gorm:"foreignKey:QuestionID;references:ID;constraint:OnDelete:CASCADE"`
+}
+
+type OpeningRouteGroup struct {
+	RoleID  string     `json:"role_id" gorm:"primaryKey;type:uuid"`
+	Option  string     `json:"option" gorm:"primaryKey;type:text"`
+	GroupID string     `json:"group_id" gorm:"primaryKey;type:uuid;index:idx_opening_route_groups_group"`
+	Role    Role       `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:CASCADE"`
+	Group   StaffGroup `json:"-" gorm:"foreignKey:GroupID;references:ID;constraint:OnDelete:CASCADE"`
+}
+
 type InterviewPanel struct {
 	ID        string    `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
 	CycleID   string    `json:"cycle_id" gorm:"type:uuid;not null;uniqueIndex:interview_panels_cycle_id_name_key,priority:1"`

@@ -55,8 +55,10 @@ import {
   useBoardAssign,
   useReviewBoard,
   useReviewConflicts,
+  useRouting,
   useStaffing,
 } from '@/lib/queries/reviewer-pools'
+import { RouteFilter, routeMatches } from '../../components/RouteFilter'
 import { useReviewerProgressByRoles } from '@/lib/queries/reviewer-progress'
 import type { ApplicationStage } from '@/lib/api/types'
 import { stageLabel } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/constants'
@@ -331,6 +333,8 @@ function AssignBoard({
   const { isAdmin } = useStaffAccess()
   const { data: staffing, isLoading: staffingLoading } = useStaffing(cycleId)
   const { data: conflicts = [] } = useReviewConflicts(cycleId)
+  const { data: routing } = useRouting(cycleId)
+  const [discipline, setDiscipline] = useState('')
   const auto = useAutoAssign(cycleId)
   const assign = useBoardAssign(cycleId)
   const clearAll = useUnassignAllLeads()
@@ -409,7 +413,12 @@ function AssignBoard({
       : shortIn(position.roleId) === 0
         ? 'Everyone has enough reviewers'
         : null
-  const shown = onlyShort ? rows.filter((r) => missing(r) > 0) : rows
+  const route = routing?.routes.find((x) => x.roleId === position.roleId)
+  const routedOf = (r: BoardEntry) => routing?.byApp[r.applicationId]
+  const inRoute = rows.filter((r) =>
+    routeMatches(discipline, route, routedOf(r))
+  )
+  const shown = onlyShort ? inRoute.filter((r) => missing(r) > 0) : inRoute
   const unsubmitted = (r: BoardEntry) =>
     r.reviewers.filter((x) => !x.submitted).length
   const clearable = positions.filter(
@@ -550,22 +559,40 @@ function AssignBoard({
             </div>
             <ReleaseControls cycleId={cycleId} position={position} />
           </div>
+          {route && (
+            <div className="border-b border-gray-100 px-5 py-2">
+              <RouteFilter
+                route={route}
+                rows={rows.map((r) => ({
+                  routed: routedOf(r),
+                  short: missing(r) > 0,
+                }))}
+                value={discipline}
+                onChange={setDiscipline}
+              />
+            </div>
+          )}
           {boardLoading ? (
             <LoadingText className="px-5 py-4" />
           ) : shown.length === 0 ? (
             <p className="text-text-subtle px-5 py-6 text-center text-sm">
               {rows.length === 0
                 ? 'No one is waiting on reviews.'
-                : 'Everyone has enough reviewers.'}
+                : inRoute.length === 0
+                  ? 'No one here picked this.'
+                  : 'Everyone has enough reviewers.'}
             </p>
           ) : (
             <div className="max-h-[60vh] overflow-y-auto">
               {shown.map((r) => {
                 // Admins may add anyone on staff, past the limit; the backend asks them to confirm.
+                const routed = routedOf(r)
                 const eligible = isAdmin
                   ? staff.map((x) => x.user_nuid)
-                  : (staffing?.positions.find((p) => p.role_id === r.roleId)
-                      ?.reviewers ?? [])
+                  : (routed?.reviewers ??
+                    staffing?.positions.find((p) => p.role_id === r.roleId)
+                      ?.reviewers ??
+                    [])
                 const taken = new Set([
                   ...r.reviewers.map((x) => x.leadNuid),
                   ...(proposed.get(r.applicationId) ?? []),
@@ -580,10 +607,17 @@ function AssignBoard({
                     key={r.applicationId}
                     className="flex items-center gap-4 border-b border-gray-100 px-5 py-2 last:border-b-0"
                   >
-                    <span className="text-ink flex w-48 shrink-0 items-center gap-1.5 text-sm font-medium">
-                      <span className="truncate">{r.name}</span>
-                      {r.returner && (
-                        <ReturnerBadge sameRole={r.roleReturner} />
+                    <span className="flex w-48 shrink-0 flex-col">
+                      <span className="text-ink flex items-center gap-1.5 text-sm font-medium">
+                        <span className="truncate">{r.name}</span>
+                        {r.returner && (
+                          <ReturnerBadge sameRole={r.roleReturner} />
+                        )}
+                      </span>
+                      {route && routed && (
+                        <span className="text-text-subtle truncate text-xs">
+                          {routed.options.join(', ')}
+                        </span>
                       )}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
