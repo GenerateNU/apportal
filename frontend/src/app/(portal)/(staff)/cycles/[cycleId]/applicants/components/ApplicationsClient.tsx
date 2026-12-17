@@ -41,12 +41,27 @@ const SEARCH_DEBOUNCE_MS = 250
 // chips to build. Versioned, like the chief-review queue's key: if a default
 // below ever changes, bump this so the old one can't resurrect itself. v2
 // dropped the standalone role, which is a filter chip now; v3 added the
-// Returner chip.
+// Returner chip. Stored per cycle, since chips name that cycle's questions,
+// tags and roles.
 const FILTERS_STORAGE_KEY = 'applications-filters-v3'
 
 type StoredFilters = {
   search: string
   filters: AnswerFilter[]
+}
+
+function defaultFilters(roleFilter?: string): AnswerFilter[] {
+  return roleFilter
+    ? [
+        {
+          question_id: '__role__',
+          question_text: 'Role',
+          question_type: 'dropdown',
+          values: [roleFilter],
+          special: 'role',
+        },
+      ]
+    : []
 }
 
 export function ApplicationsClient({
@@ -66,18 +81,8 @@ export function ApplicationsClient({
   const [selectedApplicationId, setSelectedApplicationId] = useState<
     string | null
   >(null)
-  const [filters, setFilters] = useState<AnswerFilter[]>(
-    roleFilter
-      ? [
-          {
-            question_id: '__role__',
-            question_text: 'Role',
-            question_type: 'dropdown',
-            values: [roleFilter],
-            special: 'role',
-          },
-        ]
-      : []
+  const [filters, setFilters] = useState<AnswerFilter[]>(() =>
+    defaultFilters(roleFilter)
   )
 
   // The search box stays instant while the request it drives waits for a
@@ -108,26 +113,33 @@ export function ApplicationsClient({
     inApplications && (isChief || isAdmin)
   )
 
-  const restoreFilters = useCallback((stored: Partial<StoredFilters>) => {
-    if (Array.isArray(stored.filters)) setFilters(stored.filters)
-
-    // Both, so a restored term doesn't fire a second query a debounce later.
-    if (stored.search) {
-      setSearch(stored.search)
-      setDebouncedSearch(stored.search)
-    }
-  }, [])
+  // Runs again on every cycle switch, so anything not stored resets rather
+  // than carrying over from the cycle before.
+  const restoreFilters = useCallback(
+    (stored: Partial<StoredFilters>) => {
+      setFilters(
+        Array.isArray(stored.filters)
+          ? stored.filters
+          : defaultFilters(roleFilter)
+      )
+      // Both, so a restored term doesn't fire a second query a debounce later.
+      setSearch(stored.search ?? '')
+      setDebouncedSearch(stored.search ?? '')
+      setSelectedApplicationId(null)
+    },
+    [roleFilter]
+  )
 
   // The debounced search rather than the live one, so typing doesn't write
   // once per keystroke.
   usePersistedFilters<StoredFilters>(
-    roleFilter ? `${FILTERS_STORAGE_KEY}:${roleFilter}` : FILTERS_STORAGE_KEY,
+    [FILTERS_STORAGE_KEY, activeCycle, roleFilter].filter(Boolean).join(':'),
     {
       search: debouncedSearch,
       filters,
     },
     restoreFilters,
-    true
+    !!activeCycle
   )
 
   // Which questions the chips can be built from, and the query params they
@@ -210,6 +222,7 @@ export function ApplicationsClient({
         stage: app.stage,
         submittedAt: app.submitted_at,
         returner: app.returner,
+        roleReturner: app.role_returner,
       })),
     [applications]
   )

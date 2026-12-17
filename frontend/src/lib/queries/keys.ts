@@ -45,7 +45,7 @@ export const queryKeys = {
       role_ids?: string
       rating_filters?: string
       answer_filters?: AnswerFilterParam[]
-      returner?: boolean
+      returner?: boolean | 'role'
       tag_ids?: string
       interview_answer_filters?: unknown[]
       score_filters?: unknown[]
@@ -65,7 +65,7 @@ export const queryKeys = {
       role_ids?: string
       rating_filters?: string
       answer_filters?: AnswerFilterParam[]
-      returner?: boolean
+      returner?: boolean | 'role'
       tag_ids?: string
       search?: string
       limit?: number
@@ -211,6 +211,12 @@ export const queryKeys = {
     // id list so a batch stays cached as more are loaded alongside it.
     bulk: (applicationIds: string[]) =>
       [...queryKeys.interviews.all, 'bulk', applicationIds] as const,
+  },
+
+  notes: {
+    all: ['application-notes'] as const,
+    list: (applicationId: string) =>
+      [...queryKeys.notes.all, applicationId] as const,
   },
 
   interviewComments: {

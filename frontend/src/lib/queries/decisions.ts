@@ -3,6 +3,8 @@ import {
   listDecisionTemplates,
   listDecisions,
   markDecisionsSent,
+  rejectApplication,
+  unrejectApplication,
   updateDecisionTemplate,
   upsertDecision,
 } from '@/generated/decisions/decisions'
@@ -134,6 +136,31 @@ export function useMarkGenericSent(cycleId: string) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.applications.all,
       })
+    },
+  })
+}
+
+// Reject drops unfinished assignments, so every board that lists them is stale too.
+export function useRejectApplication(cycleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (vars: { applicationId: string; undo?: boolean }) =>
+      vars.undo
+        ? unrejectApplication(vars.applicationId)
+        : rejectApplication(vars.applicationId),
+    onSuccess: () => {
+      for (const key of [
+        queryKeys.applications.all,
+        queryKeys.decisions.listsForCycle(cycleId),
+        queryKeys.leadAssignments.all,
+        queryKeys.interviews.all,
+        queryKeys.interviewBoard.all,
+        queryKeys.reviewBoard.all,
+        queryKeys.interviewReviewAssignments.all,
+        queryKeys.reviewRanking.all,
+        queryKeys.workflow.all,
+      ])
+        void queryClient.invalidateQueries({ queryKey: key })
     },
   })
 }

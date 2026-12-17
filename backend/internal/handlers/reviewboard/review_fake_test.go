@@ -19,6 +19,7 @@ type fakeStore struct {
 	apps      []models.ApplicationSummary
 	reviewers []assignedReviewer
 	conflicts []staffing.Conflict
+	teams     map[string]string
 	saved     []assign.Pair
 	locked    int
 }
@@ -86,6 +87,10 @@ func (f *fakeStore) Blocked(context.Context, string) (staffing.Blocked, error) {
 		}
 	}
 	return out, nil
+}
+
+func (f *fakeStore) LeadTeams(context.Context, string) (map[string]string, error) {
+	return f.teams, nil
 }
 
 type fakeRules struct {

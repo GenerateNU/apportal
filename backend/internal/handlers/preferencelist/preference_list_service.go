@@ -2,6 +2,7 @@ package preferencelist
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -88,11 +89,17 @@ func (s *preferenceListService) create(ctx context.Context, in *CreatePreference
 	if err := s.checkGroupNotLocked(ctx, in.ID); err != nil {
 		return nil, err
 	}
+	join := !cycle.Allows(access.ManageCycle)
+	if join {
+		if err := s.requireNoOtherTeam(ctx, in.ID, utils.CurrentActor(ctx).NUID, "", "You're"); err != nil {
+			return nil, err
+		}
+	}
 	list, err := s.preferenceListDB.CreatePreferenceList(ctx, PreferenceListCreate{
 		CycleID:   in.ID,
 		Name:      strings.TrimSpace(in.Body.Name),
 		CreatedBy: utils.CurrentActor(ctx).NUID,
-		Join:      !cycle.Allows(access.ManageCycle),
+		Join:      join,
 	})
 	if err != nil {
 		return nil, utils.StoreErr(err)
@@ -215,6 +222,9 @@ func (s *preferenceListService) addMember(ctx context.Context, in *AddPreference
 	}
 	if !targetCycle.Allows(access.ReviewCycle) {
 		return nil, huma.Error422UnprocessableEntity("target user can't review this cycle")
+	}
+	if err := s.requireNoOtherTeam(ctx, list.CycleID, in.Body.LeadNUID, in.ID, target.FullName+" is"); err != nil {
+		return nil, err
 	}
 	member, err := s.preferenceListDB.AddPreferenceListMember(ctx, in.ID, in.Body.LeadNUID, utils.CurrentActor(ctx).NUID)
 	if err != nil {
@@ -369,4 +379,16 @@ func (s *preferenceListService) setMeetingDay(ctx context.Context, in *SetPrefer
 		return nil, utils.StoreErr(err)
 	}
 	return &PreferenceListOutput{Body: updated}, nil
+}
+
+// Auto-assign keeps teammates apart, so a lead belongs to one team per cycle.
+func (s *preferenceListService) requireNoOtherTeam(ctx context.Context, cycleID, leadNUID, exceptListID, who string) error {
+	team, err := s.preferenceListDB.TeamOf(ctx, cycleID, leadNUID, exceptListID)
+	if err != nil {
+		return utils.StoreErr(err)
+	}
+	if team != "" {
+		return huma.Error409Conflict(fmt.Sprintf("%s already on %s. Each lead can be on one team per cycle.", who, team))
+	}
+	return nil
 }

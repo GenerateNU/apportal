@@ -7,12 +7,13 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/GenerateNU/apportal/backend/internal/access"
+	"github.com/GenerateNU/apportal/backend/internal/workflow"
 )
 
 func Route(api huma.API, db *gorm.DB) {
 	cycleDB := NewCycleDB(db)
 
-	registerCycle(api, &cycleService{access: access.NewChecker(db), cycleDB: cycleDB})
+	registerCycle(api, &cycleService{access: access.NewChecker(db), cycleDB: cycleDB, workflow: workflow.NewService(db)})
 }
 
 func registerCycle(api huma.API, s *cycleService) {

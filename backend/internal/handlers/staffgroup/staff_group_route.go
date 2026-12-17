@@ -64,4 +64,15 @@ func register(api huma.API, s *staffGroupService) {
 		Summary: "Choose the groups that do one kind of work on an opening", Description: "Chief or admin. Replaces the set; empty clears it.",
 		Tags: tags, Errors: read,
 	}, s.setTeam)
+	huma.Register(api, huma.Operation{
+		OperationID: "list-opening-routes", Method: http.MethodGet, Path: "/cycles/{id}/opening-routes",
+		Summary:     "List each opening's routing question and who each routed applicant may be staffed by",
+		Description: "Chief or admin. A routed applicant is staffed only by the opening's staff in the groups their answer maps to.",
+		Tags:        tags, Errors: read,
+	}, s.listRoutes)
+	huma.Register(api, huma.Operation{
+		OperationID: "set-opening-route", Method: http.MethodPut, Path: "/cycles/{id}/opening-routes/{role_id}",
+		Summary: "Route an opening's applicants to staff groups by their answer to one question", Description: "Chief or admin. Replaces the routing; an empty question_id clears it.",
+		Tags: tags, Errors: write,
+	}, s.setRoute)
 }

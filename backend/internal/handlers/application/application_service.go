@@ -81,6 +81,8 @@ func (s *applicationService) get(ctx context.Context, in *ApplicationIDInput) (*
 		if err := s.ownerView(ctx, &app); err != nil {
 			return nil, utils.StoreErr(err)
 		}
+	} else if err := s.applicationDB.FillReturner(ctx, &app); err != nil {
+		return nil, utils.StoreErr(err)
 	}
 	return &ApplicationOutput{Body: app}, nil
 }
@@ -255,6 +257,9 @@ func (s *applicationService) listPage(ctx context.Context, filter ApplicationFil
 		if err := s.ownerView(ctx, mine...); err != nil {
 			return nil, utils.StoreErr(err)
 		}
+		if err := s.fillClosesAt(ctx, mine); err != nil {
+			return nil, utils.StoreErr(err)
+		}
 		return out, nil
 	}
 	for stage, n := range page.StageCounts {
@@ -263,20 +268,12 @@ func (s *applicationService) listPage(ctx context.Context, filter ApplicationFil
 	return out, nil
 }
 
-// parseReturner decodes the returner filter; empty means "don't filter".
-func parseReturner(raw string) (*bool, error) {
-	switch strings.TrimSpace(raw) {
-	case "":
-		return nil, nil
-	case "true":
-		v := true
-		return &v, nil
-	case "false":
-		v := false
-		return &v, nil
-	default:
-		return nil, huma.Error422UnprocessableEntity("invalid returner: " + raw)
+func parseReturner(raw string) (ReturnerFilter, error) {
+	switch f := ReturnerFilter(strings.TrimSpace(raw)); f {
+	case "", ReturnerAny, ReturnerNone, ReturnerSameRole:
+		return f, nil
 	}
+	return "", huma.Error422UnprocessableEntity("invalid returner: " + raw)
 }
 
 // parseTagIDs decodes a comma-separated list of tag UUIDs; empty means "don't filter".
@@ -421,6 +418,14 @@ func (s *applicationService) update(ctx context.Context, in *UpdateApplicationIn
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
+	if markSubmitted {
+		if err := s.workflow.EnterReleasedStep(ctx, in.ID); err != nil {
+			return nil, err
+		}
+		if updated, err = s.applicationDB.GetApplication(ctx, in.ID); err != nil {
+			return nil, utils.StoreErr(err)
+		}
+	}
 	return &ApplicationOutput{Body: updated}, nil
 }
 
@@ -517,4 +522,18 @@ func (s *applicationService) delete(ctx context.Context, in *ApplicationIDInput)
 		return nil, utils.StoreErr(err)
 	}
 	return nil, nil
+}
+
+func (s *applicationService) setReturner(ctx context.Context, in *SetReturnerInput) (*ApplicationOutput, error) {
+	if err := utils.RequireUUIDs("application id", in.ID); err != nil {
+		return nil, err
+	}
+	if err := s.access.CanApplication(ctx, access.ChangeStage, in.ID); err != nil {
+		return nil, err
+	}
+	app, err := s.applicationDB.SetReturner(ctx, in.ID, in.Body.Returner)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return &ApplicationOutput{Body: app}, nil
 }

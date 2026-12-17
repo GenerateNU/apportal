@@ -1,5 +1,6 @@
 'use client'
 
+import { ReturnerBadge } from '@/components/ReturnerBadge'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Pencil, Plus, Sparkles, Users, X } from 'lucide-react'
@@ -40,7 +41,7 @@ import type { InterviewPlan } from '@/generated/model/interviewPlan'
 import { useCycleScope } from '@/hooks/useCycleScope'
 import { apiErrorDetail } from '@/lib/api/client'
 import { formatDeadline } from '@/lib/deadline'
-import { useCycleStaff } from '@/lib/queries/cycle-staff'
+import { useCycleStaff, useStaffAccess } from '@/lib/queries/cycle-staff'
 import {
   useInterviewPanelMutations,
   useInterviewPanels,
@@ -62,7 +63,16 @@ import {
   useInterviewBoard,
   useInterviewBoardMutations,
 } from '@/lib/queries/interview-board'
-import { useReviewConflicts, useStaffing } from '@/lib/queries/reviewer-pools'
+import {
+  useReviewConflicts,
+  useRouting,
+  useStaffing,
+} from '@/lib/queries/reviewer-pools'
+import {
+  RouteFilter,
+  RouteToggle,
+  routeMatches,
+} from '../../components/RouteFilter'
 import { cn } from '@/lib/utils'
 import { ConflictsButton } from '../../assign-reviewers/components/ReviewsClient'
 import { TruncatedName } from '@/components/ui/truncated-name'
@@ -245,7 +255,11 @@ function Board({
   })
   const { data: staffing, isLoading: staffingLoading } = useStaffing(cycleId)
   const { data: conflicts = [] } = useReviewConflicts(cycleId)
+  const { data: routing } = useRouting(cycleId)
+  const [discipline, setDiscipline] = useState('')
+  const [useRoutes, setUseRoutes] = useState(true)
   const { data: staff = [] } = useCycleStaff(cycleId)
+  const { isAdmin } = useStaffAccess()
   const {
     isLoading: setupLoading,
     ivEach,
@@ -263,6 +277,7 @@ function Board({
   const { data: workflow, isLoading: workflowLoading } = useWorkflow(cycleId)
   const released = isReleased(workflow, 'interviews', roleId)
   const editable = !plan && !released
+  const canAdd = !plan
   const { data: days = new Map<string, string>() } = useStaffSlots(cycleId)
   const { cycle } = useCycleScope()
   const matching = !!cycle?.match_by_slot
@@ -330,7 +345,12 @@ function Board({
     board.filter((r) => r.roleId === id && short(r)).length
 
   const rows = board.filter((r) => r.roleId === roleId)
-  const shown = onlyShort ? rows.filter(short) : rows
+  const route = routing?.routes.find((x) => x.roleId === roleId)
+  const routedOf = (r: InterviewEntry) => routing?.byApp[r.applicationId]
+  const inRoute = rows.filter((r) =>
+    routeMatches(discipline, route, routedOf(r))
+  )
+  const shown = onlyShort ? inRoute.filter(short) : inRoute
   const ivShort = rows.filter((r) => !r.done && ivNeed(r) > 0).length
   const recShort = rows.filter((r) => !r.done && recNeed(r) > 0).length
   const added =
@@ -396,6 +416,7 @@ function Board({
         byPanel: panelMode,
         matchSlots: matching,
         dryRun,
+        ignoreRouting: !!route && !useRoutes,
       })
       const n =
         (result.interviewers?.length ?? 0) +
@@ -426,8 +447,19 @@ function Board({
   if (isLoading || staffingLoading || setupLoading || workflowLoading)
     return <LoadingText />
 
-  const eligible = (id: string) =>
-    staffing?.positions.find((p) => p.role_id === id)?.interviewers ?? []
+  const eligible = (r: InterviewEntry) =>
+    routedOf(r)?.interviewers ??
+    staffing?.positions.find((p) => p.role_id === r.roleId)?.interviewers ??
+    []
+  const eligibleRec = (r: InterviewEntry) =>
+    routedOf(r)?.recordingReviewers ?? eligible(r)
+  // Admins may add anyone on staff, past the limit; the backend asks them to confirm.
+  const pickable = (r: InterviewEntry, recording = false) =>
+    isAdmin
+      ? staff.map((x) => x.user_nuid)
+      : recording
+        ? eligibleRec(r)
+        : eligible(r)
   const blocked = (r: InterviewEntry) =>
     conflicts
       .filter((c) => c.applicant_nuid === r.applicantNuid)
@@ -503,7 +535,10 @@ function Board({
                   Clear
                 </Button>
               )}
-              {editable &&
+              {canAdd && !plan && route && (
+                <RouteToggle checked={useRoutes} onChange={setUseRoutes} />
+              )}
+              {canAdd &&
                 (shortIn(roleId) === 0 ? (
                   <Tooltip label="Everyone has enough people">
                     <Button size="sm" disabled>
@@ -530,6 +565,19 @@ function Board({
             </div>
           </div>
 
+          {route && (
+            <div className="border-b border-gray-100 px-5 py-2">
+              <RouteFilter
+                route={route}
+                rows={rows.map((r) => ({
+                  routed: routedOf(r),
+                  short: short(r),
+                }))}
+                value={discipline}
+                onChange={setDiscipline}
+              />
+            </div>
+          )}
           {rows.length > 0 && (
             <div
               className={cn(
@@ -573,7 +621,9 @@ function Board({
             <p className="text-text-subtle px-5 py-6 text-center text-sm">
               {rows.length === 0
                 ? 'No one is in interviews for this opening yet. Advance applicants on Shortlist.'
-                : 'Everyone has enough people.'}
+                : inRoute.length === 0
+                  ? 'No one here picked this.'
+                  : 'Everyone has enough people.'}
             </p>
           ) : (
             <div className="max-h-[60vh] overflow-y-auto">
@@ -604,6 +654,14 @@ function Board({
                         />
                       )}
                       <span className="truncate">{r.name}</span>
+                      {r.returner && (
+                        <ReturnerBadge sameRole={r.roleReturner} />
+                      )}
+                      {route && routedOf(r) && (
+                        <span className="text-text-subtle truncate text-xs font-normal">
+                          {routedOf(r)!.options.join(', ')}
+                        </span>
+                      )}
                       {matching && !r.done && noSharedDay(r) && (
                         <span className="shrink-0 text-[10px] font-normal text-amber-600">
                           No shared day
@@ -614,10 +672,11 @@ function Board({
                       people={r.interviewers}
                       proposed={newIv.get(r.applicationId) ?? []}
                       need={ivNeed(r)}
-                      locked={r.done || released || !current(r)}
-                      canAdd={editable}
+                      locked={r.done || !current(r)}
+                      canAdd={canAdd && current(r) && !r.done}
+                      overfill={isAdmin}
                       nameOf={nameOf}
-                      options={eligible(r.roleId).filter(
+                      options={pickable(r).filter(
                         (n) =>
                           !off.has(n) &&
                           !r.interviewers.some((x) => x.nuid === n) &&
@@ -629,7 +688,7 @@ function Board({
                           (g.members ?? []).every(
                             (x) =>
                               !off.has(x.user_nuid) &&
-                              eligible(r.roleId).includes(x.user_nuid) &&
+                              eligible(r).includes(x.user_nuid) &&
                               !r.interviewers.some(
                                 (i) => i.nuid === x.user_nuid
                               )
@@ -679,10 +738,11 @@ function Board({
                         people={r.reviewers}
                         proposed={newRec.get(r.applicationId) ?? []}
                         need={recNeed(r)}
-                        locked={released || !current(r)}
-                        canAdd={editable}
+                        locked={!current(r)}
+                        canAdd={canAdd && current(r)}
+                        overfill={isAdmin}
                         nameOf={nameOf}
-                        options={eligible(r.roleId).filter(
+                        options={pickable(r, true).filter(
                           (n) =>
                             !off.has(n) &&
                             !r.interviewers.some((x) => x.nuid === n) &&
@@ -844,6 +904,7 @@ function Chips({
   need,
   locked,
   canAdd,
+  overfill = false,
   nameOf,
   options,
   panelOptions = [],
@@ -859,6 +920,7 @@ function Chips({
   need: number
   locked: boolean
   canAdd: boolean
+  overfill?: boolean
   nameOf: (nuid: string) => string
   options: string[]
   label: string
@@ -940,7 +1002,7 @@ function Chips({
           + <TruncatedName name={nameOf(n)} />
         </span>
       ))}
-      {canAdd && need > 0 && !locked && (
+      {canAdd && (need > 0 || overfill) && (
         <SearchableSelect
           key={people.length}
           variant="link"
@@ -1311,8 +1373,8 @@ function ReleaseInterviews({
         title={`Release interviews for ${name}?`}
         description={
           withRecording
-            ? 'Interviewers and recording reviewers can start. After this you can’t add, remove or swap anyone.'
-            : 'Interviewers can start. After this you can’t add, remove or swap interviewers.'
+            ? 'Interviewers and recording reviewers can start. After this you can still add people for applicants who arrive later, and removing someone asks you to confirm.'
+            : 'Interviewers can start. After this you can still add interviewers for applicants who arrive later, and removing someone asks you to confirm.'
         }
         confirmLabel="Release"
         pending={update.isPending}

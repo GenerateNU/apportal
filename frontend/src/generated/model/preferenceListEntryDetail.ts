@@ -19,6 +19,7 @@ export interface PreferenceListEntryDetail {
   reasoning?: string;
   returner: boolean;
   role_id: string;
+  role_returner: boolean;
   updated_at: string;
   updated_by: string;
 }

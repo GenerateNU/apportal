@@ -32,8 +32,11 @@ import type {
   ListOpeningTeams200,
   ListStaffGroupCandidates200,
   ListStaffGroups200,
+  OpeningRoute,
+  OpeningRoutes,
   OpeningTeam,
   RenameGroupInputBody,
+  SetOpeningRouteInputBody,
   SetOpeningTeamInputBody,
   StaffGroup
 } from '.././model';
@@ -73,6 +76,164 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * Chief or admin. A routed applicant is staffed only by the opening's staff in the groups their answer maps to.
+ * @summary List each opening's routing question and who each routed applicant may be staffed by
+ */
+export const listOpeningRoutes = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<OpeningRoutes>(
+      {url: `/cycles/${id}/opening-routes`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListOpeningRoutesQueryKey = (id?: string,) => {
+    return [
+    `/cycles/${id}/opening-routes`
+    ] as const;
+    }
+
+    
+export const getListOpeningRoutesQueryOptions = <TData = Awaited<ReturnType<typeof listOpeningRoutes>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpeningRoutes>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOpeningRoutesQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOpeningRoutes>>> = ({ signal }) => listOpeningRoutes(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOpeningRoutes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListOpeningRoutesQueryResult = NonNullable<Awaited<ReturnType<typeof listOpeningRoutes>>>
+export type ListOpeningRoutesQueryError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+
+export function useListOpeningRoutes<TData = Awaited<ReturnType<typeof listOpeningRoutes>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpeningRoutes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpeningRoutes>>,
+          TError,
+          Awaited<ReturnType<typeof listOpeningRoutes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOpeningRoutes<TData = Awaited<ReturnType<typeof listOpeningRoutes>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpeningRoutes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOpeningRoutes>>,
+          TError,
+          Awaited<ReturnType<typeof listOpeningRoutes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListOpeningRoutes<TData = Awaited<ReturnType<typeof listOpeningRoutes>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpeningRoutes>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List each opening's routing question and who each routed applicant may be staffed by
+ */
+
+export function useListOpeningRoutes<TData = Awaited<ReturnType<typeof listOpeningRoutes>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listOpeningRoutes>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListOpeningRoutesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
+ * Chief or admin. Replaces the routing; an empty question_id clears it.
+ * @summary Route an opening's applicants to staff groups by their answer to one question
+ */
+export const setOpeningRoute = (
+    id: string,
+    roleId: string,
+    setOpeningRouteInputBody: NonReadonly<SetOpeningRouteInputBody>,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<OpeningRoute>(
+      {url: `/cycles/${id}/opening-routes/${roleId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setOpeningRouteInputBody
+    },
+      options);
+    }
+  
+
+
+export const getSetOpeningRouteMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setOpeningRoute>>, TError,{id: string;roleId: string;data: NonReadonly<SetOpeningRouteInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setOpeningRoute>>, TError,{id: string;roleId: string;data: NonReadonly<SetOpeningRouteInputBody>}, TContext> => {
+
+const mutationKey = ['setOpeningRoute'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setOpeningRoute>>, {id: string;roleId: string;data: NonReadonly<SetOpeningRouteInputBody>}> = (props) => {
+          const {id,roleId,data} = props ?? {};
+
+          return  setOpeningRoute(id,roleId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetOpeningRouteMutationResult = NonNullable<Awaited<ReturnType<typeof setOpeningRoute>>>
+    export type SetOpeningRouteMutationBody = NonReadonly<SetOpeningRouteInputBody>
+    export type SetOpeningRouteMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Route an opening's applicants to staff groups by their answer to one question
+ */
+export const useSetOpeningRoute = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setOpeningRoute>>, TError,{id: string;roleId: string;data: NonReadonly<SetOpeningRouteInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setOpeningRoute>>,
+        TError,
+        {id: string;roleId: string;data: NonReadonly<SetOpeningRouteInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getSetOpeningRouteMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Chief or admin. An opening with no groups for a kind is staffed by the whole cycle staff; recording reviews with none fall back to the interviewers' groups.
  * @summary List which groups staff each opening
  */

@@ -31,6 +31,7 @@ export type InterviewEntry = {
   stage: string
   submittedAt?: string
   returner: boolean
+  roleReturner: boolean
   scheduledAt?: string
   started: boolean
   done: boolean
@@ -67,7 +68,8 @@ export function useInterviewBoard(
         email: r.email,
         roleId: r.role_id,
         stage: r.stage,
-        returner: false,
+        returner: r.returner,
+        roleReturner: r.role_returner,
         scheduledAt: r.scheduled_at,
         started: r.started,
         done: r.done,
@@ -125,6 +127,7 @@ export function useInterviewBoardMutations(cycleId: string) {
         byPanel: boolean
         matchSlots: boolean
         dryRun: boolean
+        ignoreRouting?: boolean
       }) =>
         (await autoPlanInterviews(
           cycleId,
@@ -133,6 +136,7 @@ export function useInterviewBoardMutations(cycleId: string) {
             with_recording: v.withRecording,
             by_panel: v.byPanel,
             match_slots: v.matchSlots,
+            ignore_routing: v.ignoreRouting,
           },
           { dry_run: v.dryRun }
         )) as InterviewPlan,

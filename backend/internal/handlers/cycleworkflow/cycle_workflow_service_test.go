@@ -158,6 +158,11 @@ func TestRoutePermissions(t *testing.T) {
 		m["admin"], m["chief"] = code, code
 		return m
 	}
+	// A confirmed admin gets past what holds a chief.
+	adminPast := func(m map[string]int) map[string]int {
+		m["admin"] = 0
+		return m
+	}
 
 	routes := []struct {
 		name string
@@ -199,7 +204,7 @@ func TestRoutePermissions(t *testing.T) {
 		{"advance while open", func(ctx context.Context) error {
 			_, err := f.advance(ctx, models.StepApplications, nil, f.apps...)
 			return err
-		}, gated(409)},
+		}, adminPast(gated(409))},
 		{"undo with nothing to undo", func(ctx context.Context) error {
 			_, err := f.s.undo(ctx, &UndoInput{ID: f.cycleA, Step: models.StepApplications})
 			return err

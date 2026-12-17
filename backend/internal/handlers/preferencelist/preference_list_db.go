@@ -22,9 +22,9 @@ func NewPreferenceListDB(db *gorm.DB) *PreferenceListDB {
 	return &PreferenceListDB{db: db, users: user.NewUserDB(db)}
 }
 
-const (
-	entryDetailColumns    = "e.*, u.full_name, u.email, a.role_id, u.returner"
-	personalDetailColumns = "pe.*, ou.full_name AS owner_name, au.full_name, au.email, a.role_id, au.returner"
+var (
+	entryDetailColumns    = "e.*, u.full_name, u.email, a.role_id, " + utils.ReturnerSQL("a", "u") + " AS returner, " + utils.RoleReturnerSQL("a") + " AS role_returner"
+	personalDetailColumns = "pe.*, ou.full_name AS owner_name, au.full_name, au.email, a.role_id, " + utils.ReturnerSQL("a", "au") + " AS returner, " + utils.RoleReturnerSQL("a") + " AS role_returner"
 )
 
 func (p *PreferenceListDB) entryDetails(db *gorm.DB) *gorm.DB {
@@ -223,6 +223,19 @@ func (p *PreferenceListDB) AddPreferenceListMember(ctx context.Context, listID, 
 	member := models.PreferenceListMember{PreferenceListID: listID, LeadNUID: leadNUID, AddedBy: addedBy}
 	err := utils.Insert(p.db.WithContext(ctx), &member, "preference_list_id", "lead_nuid", "added_by")
 	return member, err
+}
+
+// TeamOf names the team leadNUID is already on in cycleID, other than exceptListID; "" if none.
+func (p *PreferenceListDB) TeamOf(ctx context.Context, cycleID, leadNUID, exceptListID string) (string, error) {
+	var names []string
+	err := p.db.WithContext(ctx).Table("preference_list_members m").Select("l.name").
+		Joins("JOIN preference_lists l ON l.id = m.preference_list_id").
+		Where("l.cycle_id = ? AND m.lead_nuid = ? AND l.id::text <> ?", cycleID, leadNUID, exceptListID).
+		Order("l.name").Limit(1).Pluck("l.name", &names).Error
+	if err != nil || len(names) == 0 {
+		return "", err
+	}
+	return names[0], nil
 }
 
 // RemovePreferenceListMember is scoped to the list so a member id from one

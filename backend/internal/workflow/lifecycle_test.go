@@ -73,7 +73,8 @@ func TestLifecycleUnlocksForChiefsAndLeads(t *testing.T) {
 	f.SetRelease(swe, models.StepReviews, past)
 	f.SetDeadline(swe, models.StepReviews, Deadline{Kind: models.KindReviewer, DueAt: future})
 	wantChief(t, stage, f, reviews, PageReviewProgress, true)
-	wantChief(t, stage, f, reviews, PageShortlist, false)
+	wantChief(t, stage, f, reviews, PageShortlist, true)
+	wantChief(t, stage, f, interviews, PageAssignInterviewers, true)
 	wantLead(t, stage, leadTasks(f, counts), leadView{TaskReview: StatusOpen, TaskInterview: StatusLocked})
 
 	stage = "every review in"
@@ -98,7 +99,6 @@ func TestLifecycleUnlocksForChiefsAndLeads(t *testing.T) {
 	stage = "interviews done"
 	counts[1].Done, counts[2].Done = 2, 1
 	f.CompletedAt[models.StepInterviews] = &past
-	wantChief(t, stage, f, decisions, PagePreferenceLists, true)
 	wantChief(t, stage, f, decisions, PageDraft, false)
 	wantLead(t, stage, leadTasks(f, counts), leadView{
 		TaskInterview: StatusDone, TaskRecordingReview: StatusDone, TaskPreferenceList: StatusOpen,

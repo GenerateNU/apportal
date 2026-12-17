@@ -33,6 +33,9 @@ func TestPhasesLockUntilSetUp(t *testing.T) {
 	if r, _ := pageLock(ps, PhaseSetup, PageTeam); r != "Add a position first." {
 		t.Fatalf("team without a position: %q", r)
 	}
+	if r, ok := pageLock(ps, PhaseSetup, PagePreferenceLists); !ok || r != "Add a position first." {
+		t.Fatalf("teams sit in setup and wait on a position: %q %v", r, ok)
+	}
 	for _, p := range ps[1:] {
 		if p.Status != StatusLocked || p.LockedReason == nil || *p.LockedReason != "Add a position first." {
 			t.Fatalf("%s should wait on a position: %+v", p.Key, p)
@@ -136,5 +139,41 @@ func TestClosedPreferenceListsCannotMove(t *testing.T) {
 	}
 	if err := f.listsClosedBlock(swe, models.StepReviews, models.KindReviewer, now); err != nil {
 		t.Fatalf("other deadlines are unaffected: %v", err)
+	}
+}
+
+func TestReviewsOpenWhileApplicationsAreOpen(t *testing.T) {
+	f := newTestFacts()
+	if r, _ := pageLock(f.Phases(now), string(models.StepReviews), PageAssignReviewers); r != "Finish Applications first." {
+		t.Fatalf("assigning before applications are released: %q", r)
+	}
+	f.SetRelease(swe, models.StepApplications, past)
+	f.SetDeadline(swe, models.StepApplications, Deadline{Kind: models.KindApplicant, DueAt: future})
+	if r, ok := pageLock(f.Phases(now), string(models.StepReviews), PageAssignReviewers); !ok || r != "" {
+		t.Fatalf("assigning while applications are still open: %q", r)
+	}
+}
+
+func TestAdminsSeePagesPastOrderingLocks(t *testing.T) {
+	f := newTestFacts()
+	locked := func(c Caller) (n int) {
+		for _, p := range f.Overview(c, now, nil, nil).Phases {
+			for _, pg := range p.Pages {
+				if pg.LockedReason != nil {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	if locked(Caller{Tier: TierChief}) == 0 {
+		t.Fatal("a chief sees later pages locked")
+	}
+	if n := locked(Caller{Tier: TierAdmin}); n != 0 {
+		t.Errorf("an admin can confirm past ordering, so nothing is locked: %d", n)
+	}
+	f.Openings = nil
+	if locked(Caller{Tier: TierAdmin}) == 0 {
+		t.Error("with no position, pages stay locked even for an admin")
 	}
 }

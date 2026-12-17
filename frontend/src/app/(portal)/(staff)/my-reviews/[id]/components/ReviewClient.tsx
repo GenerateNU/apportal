@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
+import { ApplicationNotes } from '@/components/ApplicationNotes'
 import { ReturnerBadge } from '@/components/ReturnerBadge'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { PageHeader } from '@/components/ui/page-header'
@@ -170,7 +171,9 @@ export function ReviewClient({
                   )}
                 </Facts>
               )}
-              {applicant?.returner && <ReturnerBadge showLabel />}
+              {application?.returner && (
+                <ReturnerBadge sameRole={application.role_returner} showLabel />
+              )}
             </span>
           }
           actions={
@@ -239,6 +242,8 @@ export function ReviewClient({
                   />
                 ))}
               </div>
+              <SectionLabel className="mt-8 mb-3">Notes</SectionLabel>
+              <ApplicationNotes applicationId={applicationId} />
             </div>
           </>
         }

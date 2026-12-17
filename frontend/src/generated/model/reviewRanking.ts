@@ -15,6 +15,6 @@ export interface ReviewRanking {
   readonly $schema?: string;
   cutoff: ReviewCutoff;
   entries: ReviewRankingEntries;
-  /** Every assigned review is submitted or the review due date has passed; until then the cutoff, hand-picks and advancing are locked */
+  /** Every assigned review is submitted or the review due date has passed; until then only applicants with every review in can advance, and the rest stay in review */
   reviews_in: boolean;
 }

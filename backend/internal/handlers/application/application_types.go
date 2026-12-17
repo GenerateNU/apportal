@@ -51,7 +51,7 @@ type ApplicationListQuery struct {
 	Stages        string `query:"stages" doc:"Comma-separated list of stages, e.g. \"accepted,rejected\"; an application matches any of them"`
 	AnswerFilters string `query:"answer_filters" doc:"JSON array of answer filters, e.g. [{\"question_id\":\"…\",\"question_type\":\"checkbox\",\"values\":[\"Yes\"]}]. Use question_ids for a question authored once per applicant role. Values may be a string or an array of strings; a filter matches any of them, and separate filters are AND'd."`
 	RatingFilters string `query:"rating_filters" doc:"Comma-separated list of interview ratings, e.g. \"must_hire,great\""`
-	Returner      string `query:"returner" doc:"\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both" enum:"true,false"`
+	Returner      string `query:"returner" doc:"\"true\" for anyone who's been in Generate, \"role\" for those accepted to this role before, \"false\" for first-timers; omit for all" enum:"true,false,role"`
 	TagIDs        string `query:"tag_ids" doc:"Comma-separated cycle tag ids; an application matches any of them"`
 	Search        string `query:"search" doc:"Case-insensitive substring match on the applicant's name, NUID, or email"`
 	Limit         int    `query:"limit" doc:"Max results per page; omit (or 0) to return every match" minimum:"0" maximum:"200"`
@@ -141,8 +141,7 @@ type ApplicationFilter struct {
 	ScoreFilters          []ScoreFilter
 	InterviewAnswers      []InterviewAnswerFilter
 	Sort                  *ListSort
-	// Returner is a pointer so "first-timers only" differs from "no filter".
-	Returner *bool
+	Returner              ReturnerFilter
 	// TagIDs keeps applications carrying any of these tags. Must be UUIDs.
 	TagIDs []string
 	// IncludeDraft admits drafts; only set it when users list their own
@@ -168,4 +167,20 @@ type ApplicationPage struct {
 	// would hold rather than zero.
 	StageCounts map[models.ApplicationStage]int
 	NextCursor  string
+}
+
+// ReturnerFilter narrows by Generate history; empty doesn't filter.
+type ReturnerFilter string
+
+const (
+	ReturnerAny      ReturnerFilter = "true"
+	ReturnerNone     ReturnerFilter = "false"
+	ReturnerSameRole ReturnerFilter = "role"
+)
+
+type SetReturnerInput struct {
+	ID   string `path:"id" doc:"Application ID"`
+	Body struct {
+		Returner bool `json:"returner"`
+	}
 }

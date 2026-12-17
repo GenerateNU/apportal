@@ -18,6 +18,7 @@ import {
   usePreferenceListDetails,
   useRemovePreferenceListMember,
 } from '@/lib/queries/preference-lists'
+import { apiErrorDetail } from '@/lib/api/client'
 
 export function MembersDialog({
   open,
@@ -147,7 +148,9 @@ function Members({ list }: { list: PreferenceListDetail }) {
         )}
       </div>
       {add.error && (
-        <p className="text-destructive text-sm">Couldn’t add them.</p>
+        <p className="text-destructive text-sm">
+          {apiErrorDetail(add.error) || 'Couldn’t add them.'}
+        </p>
       )}
     </div>
   )

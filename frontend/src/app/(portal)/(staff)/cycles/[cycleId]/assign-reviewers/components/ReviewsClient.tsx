@@ -1,5 +1,6 @@
 'use client'
 
+import { ReturnerBadge } from '@/components/ReturnerBadge'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -42,7 +43,7 @@ import {
   useWorkflow,
   useWorkflowMutations,
 } from '@/lib/queries/workflow'
-import { useCycleStaff } from '@/lib/queries/cycle-staff'
+import { useCycleStaff, useStaffAccess } from '@/lib/queries/cycle-staff'
 import { queryKeys } from '@/lib/queries/keys'
 import { useUnassignAllLeads } from '@/lib/queries/lead-assignments'
 import { useCycleTemplateSummary } from '@/lib/queries/cycles'
@@ -54,8 +55,14 @@ import {
   useBoardAssign,
   useReviewBoard,
   useReviewConflicts,
+  useRouting,
   useStaffing,
 } from '@/lib/queries/reviewer-pools'
+import {
+  RouteFilter,
+  RouteToggle,
+  routeMatches,
+} from '../../components/RouteFilter'
 import { useReviewerProgressByRoles } from '@/lib/queries/reviewer-progress'
 import type { ApplicationStage } from '@/lib/api/types'
 import { stageLabel } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/constants'
@@ -327,8 +334,12 @@ function AssignBoard({
   // Moved on or turned down: kept for the record, no longer assignable.
   const current = (r: BoardEntry) => IN_REVIEW.has(r.stage)
   const { data: staff = [] } = useCycleStaff(cycleId)
+  const { isAdmin } = useStaffAccess()
   const { data: staffing, isLoading: staffingLoading } = useStaffing(cycleId)
   const { data: conflicts = [] } = useReviewConflicts(cycleId)
+  const { data: routing } = useRouting(cycleId)
+  const [discipline, setDiscipline] = useState('')
+  const [useRoutes, setUseRoutes] = useState(true)
   const auto = useAutoAssign(cycleId)
   const assign = useBoardAssign(cycleId)
   const clearAll = useUnassignAllLeads()
@@ -400,12 +411,19 @@ function AssignBoard({
   const most = Math.max(1, ...loads.map((l) => l.now + l.plus))
 
   const rows = board.filter((r) => r.roleId === position.roleId)
-  const blockedAuto = released(position)
-    ? 'Reviews are already out for this opening'
-    : shortIn(position.roleId) === 0
-      ? 'Everyone has enough reviewers'
-      : null
-  const shown = onlyShort ? rows.filter((r) => missing(r) > 0) : rows
+  // While applications are still open, late applicants need reviewers after release too.
+  const blockedAuto =
+    released(position) && position.closed
+      ? 'Reviews are already out for this opening'
+      : shortIn(position.roleId) === 0
+        ? 'Everyone has enough reviewers'
+        : null
+  const route = routing?.routes.find((x) => x.roleId === position.roleId)
+  const routedOf = (r: BoardEntry) => routing?.byApp[r.applicationId]
+  const inRoute = rows.filter((r) =>
+    routeMatches(discipline, route, routedOf(r))
+  )
+  const shown = onlyShort ? inRoute.filter((r) => missing(r) > 0) : inRoute
   const unsubmitted = (r: BoardEntry) =>
     r.reviewers.filter((x) => !x.submitted).length
   const clearable = positions.filter(
@@ -432,6 +450,7 @@ function AssignBoard({
       const result = await auto.mutateAsync({
         roleIds: [position.roleId],
         dryRun,
+        ignoreRouting: !!route && !useRoutes,
       })
       if (dryRun) {
         if (result.new?.length) return setPlan(result)
@@ -508,6 +527,9 @@ function AssignBoard({
                   Clear
                 </Button>
               )}
+              {!plan && route && (
+                <RouteToggle checked={useRoutes} onChange={setUseRoutes} />
+              )}
               {!plan &&
                 (blockedAuto ? (
                   <Tooltip label={blockedAuto}>
@@ -546,20 +568,40 @@ function AssignBoard({
             </div>
             <ReleaseControls cycleId={cycleId} position={position} />
           </div>
+          {route && (
+            <div className="border-b border-gray-100 px-5 py-2">
+              <RouteFilter
+                route={route}
+                rows={rows.map((r) => ({
+                  routed: routedOf(r),
+                  short: missing(r) > 0,
+                }))}
+                value={discipline}
+                onChange={setDiscipline}
+              />
+            </div>
+          )}
           {boardLoading ? (
             <LoadingText className="px-5 py-4" />
           ) : shown.length === 0 ? (
             <p className="text-text-subtle px-5 py-6 text-center text-sm">
               {rows.length === 0
                 ? 'No one is waiting on reviews.'
-                : 'Everyone has enough reviewers.'}
+                : inRoute.length === 0
+                  ? 'No one here picked this.'
+                  : 'Everyone has enough reviewers.'}
             </p>
           ) : (
             <div className="max-h-[60vh] overflow-y-auto">
               {shown.map((r) => {
-                const eligible =
-                  staffing?.positions.find((p) => p.role_id === r.roleId)
-                    ?.reviewers ?? []
+                // Admins may add anyone on staff, past the limit; the backend asks them to confirm.
+                const routed = routedOf(r)
+                const eligible = isAdmin
+                  ? staff.map((x) => x.user_nuid)
+                  : (routed?.reviewers ??
+                    staffing?.positions.find((p) => p.role_id === r.roleId)
+                      ?.reviewers ??
+                    [])
                 const taken = new Set([
                   ...r.reviewers.map((x) => x.leadNuid),
                   ...(proposed.get(r.applicationId) ?? []),
@@ -574,8 +616,18 @@ function AssignBoard({
                     key={r.applicationId}
                     className="flex items-center gap-4 border-b border-gray-100 px-5 py-2 last:border-b-0"
                   >
-                    <span className="text-ink w-48 shrink-0 truncate text-sm font-medium">
-                      {r.name}
+                    <span className="flex w-48 shrink-0 flex-col">
+                      <span className="text-ink flex items-center gap-1.5 text-sm font-medium">
+                        <span className="truncate">{r.name}</span>
+                        {r.returner && (
+                          <ReturnerBadge sameRole={r.roleReturner} />
+                        )}
+                      </span>
+                      {route && routed && (
+                        <span className="text-text-subtle truncate text-xs">
+                          {routed.options.join(', ')}
+                        </span>
+                      )}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                       {r.reviewers.map((x) => (
@@ -591,7 +643,7 @@ function AssignBoard({
                             />
                           )}
                           <TruncatedName name={x.name} />
-                          {!released(position) && current(r) && (
+                          {!x.submitted && current(r) && (
                             <button
                               type="button"
                               aria-label={`Remove ${x.name}`}
@@ -613,7 +665,7 @@ function AssignBoard({
                           + <TruncatedName name={nameOf(n)} />
                         </span>
                       ))}
-                      {!plan && need > 0 && (
+                      {!plan && (need > 0 || isAdmin) && (
                         <SearchableSelect
                           key={r.reviewers.length}
                           variant="link"
@@ -891,7 +943,7 @@ function ReleaseControls({
         open={confirm}
         onOpenChange={setConfirm}
         title={`Release reviews for ${p.name}?`}
-        description="Reviewers can start scoring. After this you can’t remove reviewers or clear the opening. Reviews close on their own at the due date."
+        description="Reviewers can start scoring. After this, removing a reviewer asks you to confirm and drops their unfinished review. Reviews close on their own at the due date."
         confirmLabel="Release"
         pending={update.isPending}
         onConfirm={release}

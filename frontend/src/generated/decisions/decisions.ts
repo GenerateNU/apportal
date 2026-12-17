@@ -143,6 +143,131 @@ export const useUpsertDecision = <TError = ErrorModel | ErrorModel | ErrorModel 
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Chief only. Returns the applicant to the stage they were rejected from, if their letter isn't marked sent. Dropped assignments aren't restored.
+ * @summary Undo rejecting one applicant
+ */
+export const unrejectApplication = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<void>(
+      {url: `/applications/${id}/reject`, method: 'DELETE'
+    },
+      options);
+    }
+  
+
+
+export const getUnrejectApplicationMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unrejectApplication>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof unrejectApplication>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['unrejectApplication'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unrejectApplication>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  unrejectApplication(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnrejectApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof unrejectApplication>>>
+    
+    export type UnrejectApplicationMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Undo rejecting one applicant
+ */
+export const useUnrejectApplication = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unrejectApplication>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unrejectApplication>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getUnrejectApplicationMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Chief only. Moves the applicant to rejected and drops their unfinished review and interview assignments. Their letter waits on the Feedback page; nothing is sent.
+ * @summary Reject one applicant now
+ */
+export const rejectApplication = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<void>(
+      {url: `/applications/${id}/reject`, method: 'POST', signal
+    },
+      options);
+    }
+  
+
+
+export const getRejectApplicationMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectApplication>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectApplication>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['rejectApplication'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectApplication>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  rejectApplication(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof rejectApplication>>>
+    
+    export type RejectApplicationMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Reject one applicant now
+ */
+export const useRejectApplication = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectApplication>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectApplication>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getRejectApplicationMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Reviewer only. ?role_id= selects the role (required). Returns both kinds, creating default-content rows on first access.
  * @summary A cycle's rejection letter templates for one role
  */

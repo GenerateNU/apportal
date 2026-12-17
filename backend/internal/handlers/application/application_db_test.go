@@ -195,19 +195,19 @@ func TestListApplicationsQueryStages(t *testing.T) {
 }
 
 func TestListApplicationsQueryReturner(t *testing.T) {
-	// Nil is "don't filter", unlike false, which is how the UI asks for
-	// first-timers only. u.returner is always selected, so check the predicate.
-	unfiltered, _ := listSQL(t, ApplicationFilter{})
-	if strings.Contains(unfiltered, "u.returner =") {
-		t.Fatalf("nil Returner should not filter: %s", unfiltered)
+	where := func(f ApplicationFilter) string {
+		q, _ := listSQL(t, f)
+		return q[strings.LastIndex(q, " FROM applications a "):]
 	}
-
-	for _, want := range []bool{true, false} {
-		query, args := listSQL(t, ApplicationFilter{CycleID: "c1", Returner: &want})
-		assertContains(t, query, `u.returner = $2`)
-		if got := []any{"c1", want, models.StageDraft}; !reflect.DeepEqual(args, got) {
-			t.Fatalf("args = %#v, want %#v", args, got)
-		}
+	if w := where(ApplicationFilter{}); strings.Contains(w, "returner") || strings.Contains(w, "pa.stage") {
+		t.Fatalf("no filter, no predicate: %s", w)
+	}
+	assertContains(t, where(ApplicationFilter{Returner: ReturnerAny}), `(u.returner OR EXISTS`)
+	assertContains(t, where(ApplicationFilter{Returner: ReturnerNone}), `NOT (u.returner OR EXISTS`)
+	role := where(ApplicationFilter{Returner: ReturnerSameRole})
+	assertContains(t, role, `lower(btrim(pr.name)) = lower(btrim(cr.name))`)
+	if strings.Contains(role, "u.returner") {
+		t.Fatalf("the manual flag says nothing about the role: %s", role)
 	}
 }
 
@@ -311,7 +311,7 @@ func TestListApplicationsQueryVisibleCycles(t *testing.T) {
 		t.Fatalf("sql missing %q:\n%s", want, stmt.SQL.String())
 	}
 	query, _ := listSQL(t, ApplicationFilter{})
-	if strings.Contains(query, "cycles") {
+	if strings.Contains(query, "a.cycle_id IN") {
 		t.Fatalf("no visibility filter means no cycles subquery: %s", query)
 	}
 }

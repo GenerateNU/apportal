@@ -30,7 +30,8 @@ func TestBoardHistoryKeepsInterviewedApplicants(t *testing.T) {
 		}
 		return id
 	}
-	app("interview", false)
+	flagged := app("interview", false)
+	exec("UPDATE users SET returner = true WHERE nuid = (SELECT user_nuid FROM applications WHERE id = ?)", flagged)
 	app("selection", true)
 	app("rejected", false)
 
@@ -44,6 +45,9 @@ func TestBoardHistoryKeepsInterviewedApplicants(t *testing.T) {
 	}
 	if len(now) != 1 || len(all) != 2 {
 		t.Fatalf("current %d (want 1), with history %d (want 2)", len(now), len(all))
+	}
+	if !now[0].Returner || now[0].RoleReturner {
+		t.Errorf("the hand-set flag reaches the board, without a role match: %+v", now[0])
 	}
 }
 

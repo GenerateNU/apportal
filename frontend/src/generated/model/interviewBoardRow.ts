@@ -21,7 +21,9 @@ export interface InterviewBoardRow {
   full_name: string;
   interviewers: InterviewBoardRowInterviewers;
   recording_reviewers: InterviewBoardRowRecordingReviewers;
+  returner: boolean;
   role_id: string;
+  role_returner: boolean;
   scheduled_at?: string;
   /** Meeting slots the applicant can make */
   slot_ids: InterviewBoardRowSlotIds;

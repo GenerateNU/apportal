@@ -260,6 +260,23 @@ type ApplicationCommentDetail struct {
 	AuthorName string `json:"author_name,omitempty"`
 }
 
+// ApplicationNote is a short note any staff member leaves on an application, apart from reviews and interview comments.
+type ApplicationNote struct {
+	ID            string      `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	ApplicationID string      `json:"application_id" gorm:"type:uuid;not null;index:idx_application_notes_app"`
+	AuthorNUID    string      `json:"author_nuid" gorm:"not null"`
+	Body          string      `json:"body" gorm:"not null;check:application_notes_body_len,char_length(body) BETWEEN 1 AND 500"`
+	CreatedAt     time.Time   `json:"created_at" gorm:"not null;default:now()"`
+	UpdatedAt     time.Time   `json:"updated_at" gorm:"not null;default:now()"`
+	Application   Application `json:"-" gorm:"foreignKey:ApplicationID;references:ID;constraint:OnDelete:CASCADE"`
+	Author        User        `json:"-" gorm:"foreignKey:AuthorNUID;references:NUID"`
+}
+
+type ApplicationNoteDetail struct {
+	ApplicationNote
+	AuthorName string `json:"author_name,omitempty"`
+}
+
 // LeadSelection: a lead marking an application as wanted for their team.
 type LeadSelection struct {
 	ID            string      `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
@@ -320,7 +337,7 @@ type ReviewCutoffOverride struct {
 
 type ReviewRanking struct {
 	Cutoff    *ReviewCutoff        `json:"cutoff"`
-	ReviewsIn bool                 `json:"reviews_in" doc:"Every assigned review is submitted or the review due date has passed; until then the cutoff, hand-picks and advancing are locked"`
+	ReviewsIn bool                 `json:"reviews_in" doc:"Every assigned review is submitted or the review due date has passed; until then only applicants with every review in can advance, and the rest stay in review"`
 	Entries   []ReviewRankingEntry `json:"entries"`
 }
 
@@ -334,4 +351,5 @@ type ReviewRankingEntry struct {
 	AboveCutoff     bool             `json:"above_cutoff"`
 	Override        *bool            `json:"override,omitempty" doc:"A manual include (true) or exclude (false)"`
 	Included        bool             `json:"included" doc:"The override if set, otherwise above_cutoff"`
+	ReviewsComplete bool             `json:"reviews_complete" doc:"Every review it needs is in, or reviews are over for the opening; only these can advance"`
 }

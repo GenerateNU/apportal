@@ -30,6 +30,7 @@ type reviewStore interface {
 	Locked(ctx context.Context, cycleID string, fn func(reviewStore) error) error
 
 	Blocked(ctx context.Context, cycleID string) (staffing.Blocked, error)
+	LeadTeams(ctx context.Context, cycleID string) (map[string]string, error)
 }
 
 type assignedReviewer struct {
@@ -48,6 +49,10 @@ type ReviewDB struct {
 
 func NewReviewDB(db *gorm.DB) *ReviewDB {
 	return &ReviewDB{db: db, conflicts: staffing.NewConflictStore(db)}
+}
+
+func (r *ReviewDB) LeadTeams(ctx context.Context, cycleID string) (map[string]string, error) {
+	return staffing.Teammates(ctx, r.db, cycleID)
 }
 
 func (r *ReviewDB) RoleIDs(ctx context.Context, cycleID string) ([]string, error) {

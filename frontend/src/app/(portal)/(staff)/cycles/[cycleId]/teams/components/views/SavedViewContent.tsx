@@ -134,6 +134,7 @@ export function SavedViewContent({
             stage: opened.stage,
             submittedAt: opened.submitted_at,
             returner: !!opened.returner,
+            roleReturner: !!opened.role_returner,
           }}
           fullPageHref={fullPageHref?.(opened.id)}
           onClose={() => setOpen(null)}

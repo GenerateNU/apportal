@@ -164,7 +164,7 @@ export function ChiefTeamClient({ id }: { id: string }) {
                   </div>
                   {e.returner && (
                     <Badge size="sm" className="text-text-muted bg-gray-100">
-                      Returner
+                      {e.role_returner ? 'Same-role returner' : 'Returner'}
                     </Badge>
                   )}
                 </button>
@@ -186,6 +186,7 @@ export function ChiefTeamClient({ id }: { id: string }) {
             stage: openApp.stage,
             submittedAt: openApp.submitted_at,
             returner: openEntry.returner,
+            roleReturner: openEntry.role_returner,
           }}
           fullPageHref={toCycle(`/cycle/teams/${id}/applicants/${openApp.id}`)}
           onClose={() => setOpenId(null)}

@@ -67,6 +67,9 @@ func (s *leadAssignmentService) delete(ctx context.Context, in *utils.IDInput) (
 	err := s.db.Unassign(ctx, in.ID, func(tx *gorm.DB, applicationID string) error {
 		return s.guard.CheckRemove(ctx, tx, applicationID, models.KindReviewer)
 	})
+	if errors.Is(err, utils.ErrConflict) {
+		return nil, huma.Error409Conflict("the reviewer has already submitted their review")
+	}
 	if err != nil {
 		return nil, staffing.HTTPError(err)
 	}

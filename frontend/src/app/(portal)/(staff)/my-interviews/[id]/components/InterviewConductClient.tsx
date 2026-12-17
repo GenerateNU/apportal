@@ -25,6 +25,7 @@ import { PAGE_L, PAGE_R, PAGE_TOP, PAGE_X } from '@/components/ui/page-shell'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { PanelHeading } from '@/components/ui/panel-heading'
 import { SegmentedTabs } from '@/components/ui/segmented-tabs'
+import { ApplicationNotes } from '@/components/ApplicationNotes'
 import { ReturnerBadge } from '@/components/ReturnerBadge'
 import type { InterviewComment } from '@/lib/api/types'
 import { ChallengeCard } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ChallengeCard'
@@ -78,7 +79,7 @@ const BACK_LINK: Record<string, { href: string; label: string }> = {
 }
 
 type LeftTab = 'application' | 'challenge' | 'script'
-type RightTab = 'interview' | 'recordings' | 'comments'
+type RightTab = 'interview' | 'recordings' | 'comments' | 'notes'
 
 export function InterviewConductClient({
   applicationId,
@@ -236,6 +237,7 @@ export function InterviewConductClient({
         ]
       : []),
     { id: 'comments', label: 'Comments', count: discussionComments.length },
+    { id: 'notes', label: 'Notes' },
   ]
   const [pickedRight, setPickedRight] = useState<RightTab | null>(null)
   const rightTab: RightTab =
@@ -319,7 +321,9 @@ export function InterviewConductClient({
                   )}
                 </Facts>
               )}
-              {applicant?.returner && <ReturnerBadge showLabel />}
+              {application?.returner && (
+                <ReturnerBadge sameRole={application.role_returner} showLabel />
+              )}
             </span>
           }
           actions={
@@ -565,6 +569,13 @@ export function InterviewConductClient({
                 )}
               </div>
             )}
+
+            <div className={paneClass('notes')}>
+              <div className={scrollPane}>
+                <PanelHeading className="mb-2">Notes</PanelHeading>
+                <ApplicationNotes applicationId={applicationId} />
+              </div>
+            </div>
 
             <div className={paneClass('comments')}>
               <div className={scrollPane}>

@@ -13,7 +13,8 @@ import (
 func boardApplicants(db *gorm.DB, cycleID, roleID string, history bool, limit int, after *utils.Cursor) ([]InterviewBoardRow, string, error) {
 	rows := []InterviewBoardRow{}
 	q := db.Table("applications a").
-		Select("a.id AS application_id, a.user_nuid AS applicant_nuid, COALESCE(u.full_name, a.user_nuid) AS full_name, COALESCE(u.email, '') AS email, a.role_id, a.stage").
+		Select("a.id AS application_id, a.user_nuid AS applicant_nuid, COALESCE(u.full_name, a.user_nuid) AS full_name, COALESCE(u.email, '') AS email, a.role_id, a.stage, "+
+			"COALESCE("+utils.ReturnerSQL("a", "u")+", false) AS returner, "+utils.RoleReturnerSQL("a")+" AS role_returner").
 		Joins("LEFT JOIN users u ON u.nuid = a.user_nuid").
 		Where("a.cycle_id = ?", cycleID).
 		Order("full_name").Order("a.id")

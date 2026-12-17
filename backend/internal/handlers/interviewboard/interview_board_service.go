@@ -188,11 +188,17 @@ func (s *interviewBoardService) plan(ctx context.Context, db *gorm.DB, cycleID s
 	if err != nil {
 		return InterviewPlan{}, staffing.Snapshot{}, err
 	}
+	if in.Body.IgnoreRouting {
+		snap.Openings.Routed = nil
+	}
 	if err := snap.RequireLimit(models.KindInterviewer); err != nil {
 		return InterviewPlan{}, staffing.Snapshot{}, staffing.HTTPError(err)
 	}
 	f := facts{roles: roleIDs}
 	if f.staffSlot, err = staffSlots(db, cycleID); err != nil {
+		return InterviewPlan{}, staffing.Snapshot{}, err
+	}
+	if f.teamOf, err = staffing.Teammates(ctx, db, cycleID); err != nil {
 		return InterviewPlan{}, staffing.Snapshot{}, err
 	}
 	if f.appSlots, err = applicationSlots(db, ids); err != nil {

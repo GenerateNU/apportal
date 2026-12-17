@@ -63,8 +63,8 @@ const SPECIAL_FILTER_ID: Record<SpecialFilter, string> = {
   wanted: '__wanted__',
 }
 
-// The two sides of the returner flag, as the checkbox list shows them.
 export const RETURNER_OPTION = 'Returner'
+export const SAME_ROLE_OPTION = 'Same-role returner'
 export const FIRST_TIME_OPTION = 'First-time'
 
 export const WANTED_BY_MANY = 'Two or more teams'
@@ -124,6 +124,7 @@ const SPECIAL_QUESTIONS: { special: SpecialFilter; question: Question }[] = [
     special: 'returner',
     question: specialQuestion('returner', 'Returner', [
       RETURNER_OPTION,
+      SAME_ROLE_OPTION,
       FIRST_TIME_OPTION,
     ]),
   },

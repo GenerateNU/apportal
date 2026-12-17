@@ -56,6 +56,26 @@ func (a *ApplicationDB) GetApplication(ctx context.Context, id string) (models.A
 	return app, utils.DBErr(err)
 }
 
+// SetReturner sets the applicant's hand-set flag and returns the application with both flags rederived.
+func (a *ApplicationDB) SetReturner(ctx context.Context, id string, returner bool) (models.Application, error) {
+	app, err := a.GetApplication(ctx, id)
+	if err != nil {
+		return app, err
+	}
+	if err := a.db.WithContext(ctx).Model(&models.User{}).Where("nuid = ?", app.UserNUID).
+		UpdateColumn("returner", returner).Error; err != nil {
+		return app, err
+	}
+	return app, a.FillReturner(ctx, &app)
+}
+
+func (a *ApplicationDB) FillReturner(ctx context.Context, app *models.Application) error {
+	return a.db.WithContext(ctx).Table("applications a").
+		Select(utils.ReturnerSQL("a", "u")+" AS returner, "+utils.RoleReturnerSQL("a")+" AS role_returner").
+		Joins("JOIN users u ON u.nuid = a.user_nuid").Where("a.id = ?", app.ID).
+		Row().Scan(&app.Returner, &app.RoleReturner)
+}
+
 // ListApplications returns every match, unpaged, for the queues and planners
 // that need the whole set.
 func (a *ApplicationDB) ListApplications(ctx context.Context, f ApplicationFilter) ([]models.ApplicationSummary, error) {
@@ -110,7 +130,8 @@ func (a *ApplicationDB) ListApplicationsPage(ctx context.Context, f ApplicationF
 	return page, err
 }
 
-const listedColumns = "a.id, a.cycle_id, a.user_nuid, a.role_id, a.stage, a.availability, a.resume_url, a.submitted_at, a.updated_at, a.tag_ids, u.full_name, u.email, u.returner"
+var listedColumns = "a.id, a.cycle_id, a.user_nuid, a.role_id, a.stage, a.availability, a.resume_url, a.submitted_at, a.updated_at, a.tag_ids, u.full_name, u.email, " +
+	utils.ReturnerSQL("a", "u") + " AS returner, " + utils.RoleReturnerSQL("a") + " AS role_returner"
 
 func listApplicationsQuery(db *gorm.DB, f ApplicationFilter) *gorm.DB {
 	if f.Sort != nil {
@@ -215,8 +236,13 @@ func applicationsFrom(db *gorm.DB, f ApplicationFilter, scope applicationFilterS
 		q = q.Where("EXISTS (?)", db.Table("interviews i").Select("1").
 			Where("i.application_id = a.id AND i.rating IN ?", f.InterviewRatings))
 	}
-	if f.Returner != nil {
-		q = q.Where("u.returner = ?", *f.Returner)
+	switch f.Returner {
+	case ReturnerAny:
+		q = q.Where(utils.ReturnerSQL("a", "u"))
+	case ReturnerNone:
+		q = q.Where("NOT " + utils.ReturnerSQL("a", "u"))
+	case ReturnerSameRole:
+		q = q.Where(utils.RoleReturnerSQL("a"))
 	}
 	if len(f.TagIDs) > 0 {
 		// Ids are UUID-validated by the caller, so the literal is safe to build.
@@ -224,6 +250,9 @@ func applicationsFrom(db *gorm.DB, f ApplicationFilter, scope applicationFilterS
 	}
 	if !f.IncludeDraft {
 		q = q.Where("a.stage != ?", models.StageDraft)
+	} else {
+		q = q.Where("NOT (a.stage = ? AND EXISTS (?))", models.StageDraft, db.Table("opening_deadlines od").Select("1").
+			Where("od.role_id = a.role_id AND od.step = ? AND od.kind = ? AND od.hard AND od.due_at <= now()", models.StepApplications, models.KindApplicant))
 	}
 
 	for i, af := range answerFilters {

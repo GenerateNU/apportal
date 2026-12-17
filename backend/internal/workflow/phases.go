@@ -47,7 +47,7 @@ var stepPages = map[models.Step][]Page{
 	models.StepApplications: {PageApplicationForms, PageReviewForms, PageApplicants},
 	models.StepReviews:      {PageAssignReviewers, PageReviewProgress, PageShortlist},
 	models.StepInterviews:   {PageInterviewScript, PageInterviewForms, PageAssignInterviewers, PageInterviewProgress},
-	models.StepDecisions:    {PagePreferenceLists, PageDraft},
+	models.StepDecisions:    {PageDraft},
 	models.StepFeedback:     {PageFeedback},
 }
 
@@ -70,8 +70,14 @@ func reason(s string) *string { return &s }
 
 func (f *CycleState) Phases(now time.Time) []PhaseView {
 	setup := PhaseView{Key: PhaseSetup, Label: "Setup", Status: StatusOpen, Pages: []PageView{{Page: PagePositions}, {Page: PageTeam}}}
+	// Teams live in Setup because reviewer and interview auto-assign keep teammates apart.
+	if f.Enabled[models.StepDecisions] {
+		setup.Pages = append(setup.Pages, PageView{Page: PagePreferenceLists})
+	}
 	if len(f.Openings) == 0 {
-		setup.Pages[1].LockedReason = reason("Add a position first.")
+		for i := range setup.Pages[1:] {
+			setup.Pages[i+1].LockedReason = reason("Add a position first.")
+		}
 	}
 	if f.SetUp() {
 		setup.Status = StatusDone
@@ -118,8 +124,8 @@ func (f *CycleState) pageLock(pg Page, now time.Time) *string {
 			return reason("Opens once a chief opens Feedback.")
 		}
 	case PageShortlist:
-		if !f.reviewsIn(now) {
-			return reason("Opens once every review is in or the review deadline passes.")
+		if !f.releasedAnywhere(models.StepReviews) {
+			return reason("Opens once you release reviews.")
 		}
 	}
 	return nil
@@ -142,18 +148,6 @@ func (f *CycleState) preferenceListClosedAnywhere(now time.Time) bool {
 func (f *CycleState) releasedAnywhere(s models.Step) bool {
 	for _, o := range f.Openings {
 		if f.Released(o.RoleID, s) {
-			return true
-		}
-	}
-	return false
-}
-
-func (f *CycleState) reviewsIn(now time.Time) bool {
-	if f.Reviews.Assigned > 0 && f.Reviews.Submitted >= f.Reviews.Assigned {
-		return true
-	}
-	for _, o := range f.Openings {
-		if f.Ready(o.RoleID, models.StepReviews, now) {
 			return true
 		}
 	}

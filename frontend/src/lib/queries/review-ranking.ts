@@ -7,6 +7,7 @@ import {
   getReviewRanking,
   putReviewCutoff,
   putReviewCutoffOverride,
+  skipReview,
 } from '@/generated/review-ranking/review-ranking'
 import type { PutCutoffInputBodyMode } from '@/generated/model/putCutoffInputBodyMode'
 import type { ReviewRanking } from '@/generated/model/reviewRanking'
@@ -77,6 +78,22 @@ export function useAdvanceShortlist(cycleId: string, roleId: string) {
         { application_ids: vars.applicationIds },
         { role_id: roleId }
       ),
+    onSuccess: () => {
+      for (const key of [
+        queryKeys.applications.all,
+        queryKeys.reviewRanking.all,
+        queryKeys.workflow.all,
+      ])
+        queryClient.invalidateQueries({ queryKey: key })
+    },
+  })
+}
+
+export function useSkipReview(cycleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (applicationIds: string[]) =>
+      skipReview(cycleId, { application_ids: applicationIds }),
     onSuccess: () => {
       for (const key of [
         queryKeys.applications.all,

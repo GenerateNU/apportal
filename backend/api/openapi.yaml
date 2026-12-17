@@ -209,14 +209,23 @@ components:
           readOnly: true
           type: string
         availability: {}
+        closes_at:
+          format: date-time
+          type: string
         cycle_id:
           type: string
         id:
           type: string
         resume_url:
           type: string
+        returner:
+          description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
+          type: boolean
         role_id:
           type: string
+        role_returner:
+          description: Accepted for a role of the same name in an earlier cycle of this branch
+          type: boolean
         stage:
           enum:
             - draft
@@ -254,6 +263,8 @@ components:
         - stage
         - updated_at
         - tag_ids
+        - returner
+        - role_returner
       type: object
     ApplicationCommentDetail:
       additionalProperties: false
@@ -262,6 +273,40 @@ components:
           description: A URL to the JSON Schema for this object.
           examples:
             - https://example.com/schemas/ApplicationCommentDetail.json
+          format: uri
+          readOnly: true
+          type: string
+        application_id:
+          type: string
+        author_name:
+          type: string
+        author_nuid:
+          type: string
+        body:
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        id:
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - application_id
+        - author_nuid
+        - body
+        - created_at
+        - updated_at
+      type: object
+    ApplicationNoteDetail:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/ApplicationNoteDetail.json
           format: uri
           readOnly: true
           type: string
@@ -324,6 +369,9 @@ components:
       additionalProperties: false
       properties:
         availability: {}
+        closes_at:
+          format: date-time
+          type: string
         cycle_id:
           type: string
         email:
@@ -335,9 +383,13 @@ components:
         resume_url:
           type: string
         returner:
+          description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
           type: boolean
         role_id:
           type: string
+        role_returner:
+          description: Accepted for a role of the same name in an earlier cycle of this branch
+          type: boolean
         stage:
           enum:
             - draft
@@ -370,7 +422,6 @@ components:
       required:
         - full_name
         - email
-        - returner
         - id
         - cycle_id
         - user_nuid
@@ -378,6 +429,8 @@ components:
         - stage
         - updated_at
         - tag_ids
+        - returner
+        - role_returner
       type: object
     ApplicationTagsOutputBody:
       additionalProperties: false
@@ -576,6 +629,9 @@ components:
           format: uri
           readOnly: true
           type: string
+        ignore_routing:
+          description: Assign from each opening's whole team, not each applicant's routed groups
+          type: boolean
         role_ids:
           description: Openings to assign; empty means every opening. Load from the others still counts toward balance
           items:
@@ -693,6 +749,9 @@ components:
         by_panel:
           description: Give each unstaffed applicant one whole panel
           type: boolean
+        ignore_routing:
+          description: Plan from each opening's whole team, not each applicant's routed groups
+          type: boolean
         match_slots:
           description: Prefer interviewers on a slot the applicant can make; defaults to the cycle's match_by_slot
           type: boolean
@@ -771,6 +830,8 @@ components:
             - "null"
         role_id:
           type: string
+        role_returner:
+          type: boolean
         stage:
           enum:
             - draft
@@ -797,6 +858,7 @@ components:
         - role_id
         - stage
         - returner
+        - role_returner
         - reviewers
       type: object
     Branch:
@@ -1485,6 +1547,23 @@ components:
           type: string
       required:
         - lead_nuid
+      type: object
+    CreateNoteInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateNoteInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        body:
+          maxLength: 500
+          minLength: 1
+          type: string
+      required:
+        - body
       type: object
     CreatePanelInputBody:
       additionalProperties: false
@@ -2586,8 +2665,12 @@ components:
           type:
             - array
             - "null"
+        returner:
+          type: boolean
         role_id:
           type: string
+        role_returner:
+          type: boolean
         scheduled_at:
           format: date-time
           type: string
@@ -2623,6 +2706,8 @@ components:
         - email
         - role_id
         - stage
+        - returner
+        - role_returner
         - started
         - done
         - interviewers
@@ -3346,6 +3431,57 @@ components:
           minimum: 0
           type: integer
       type: object
+    OpeningRoute:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/OpeningRoute.json
+          format: uri
+          readOnly: true
+          type: string
+        options:
+          items:
+            $ref: "#/components/schemas/RouteOption"
+          type:
+            - array
+            - "null"
+        question_id:
+          type: string
+        role_id:
+          type: string
+      required:
+        - role_id
+        - question_id
+        - options
+      type: object
+    OpeningRoutes:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/OpeningRoutes.json
+          format: uri
+          readOnly: true
+          type: string
+        applications:
+          items:
+            $ref: "#/components/schemas/RoutedApplication"
+          type:
+            - array
+            - "null"
+        routes:
+          items:
+            $ref: "#/components/schemas/OpeningRoute"
+          type:
+            - array
+            - "null"
+      required:
+        - routes
+        - applications
+      type: object
     OpeningTeam:
       additionalProperties: false
       properties:
@@ -3850,6 +3986,8 @@ components:
           type: boolean
         role_id:
           type: string
+        role_returner:
+          type: boolean
         updated_at:
           format: date-time
           type: string
@@ -3860,6 +3998,7 @@ components:
         - email
         - role_id
         - returner
+        - role_returner
         - id
         - preference_list_id
         - application_id
@@ -3963,6 +4102,8 @@ components:
           type: boolean
         role_id:
           type: string
+        role_returner:
+          type: boolean
         updated_at:
           format: date-time
           type: string
@@ -3972,6 +4113,7 @@ components:
         - email
         - role_id
         - returner
+        - role_returner
         - id
         - preference_list_id
         - owner_nuid
@@ -4561,7 +4703,7 @@ components:
             - array
             - "null"
         reviews_in:
-          description: Every assigned review is submitted or the review due date has passed; until then the cutoff, hand-picks and advancing are locked
+          description: Every assigned review is submitted or the review due date has passed; until then only applicants with every review in can advance, and the rest stay in review
           type: boolean
       required:
         - cutoff
@@ -4593,6 +4735,9 @@ components:
           description: Submitted written reviews with at least one ranked score
           format: int64
           type: integer
+        reviews_complete:
+          description: Every review it needs is in, or reviews are over for the opening; only these can advance
+          type: boolean
         scaled_average:
           description: Raw scores mapped onto 0-1 by each question's scale, then averaged
           format: double
@@ -4618,6 +4763,7 @@ components:
         - review_count
         - above_cutoff
         - included
+        - reviews_complete
       type: object
     ReviewerProgress:
       additionalProperties: false
@@ -4688,6 +4834,65 @@ components:
         - cycle_id
         - name
         - created_at
+      type: object
+    RouteOption:
+      additionalProperties: false
+      properties:
+        group_ids:
+          items:
+            type: string
+          maxItems: 50
+          type:
+            - array
+            - "null"
+        option:
+          maxLength: 500
+          minLength: 1
+          type: string
+      required:
+        - option
+        - group_ids
+      type: object
+    RoutedApplication:
+      additionalProperties: false
+      properties:
+        application_id:
+          type: string
+        interviewers:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        options:
+          description: The routed options this applicant picked
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        recording_reviewers:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        reviewers:
+          description: "Who may review them: the opening's reviewers in the picked options' groups"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        role_id:
+          type: string
+      required:
+        - application_id
+        - role_id
+        - options
+        - reviewers
+        - interviewers
+        - recording_reviewers
       type: object
     ScoreFilterInput:
       additionalProperties: false
@@ -4865,6 +5070,30 @@ components:
       required:
         - preference_list_ids
       type: object
+    SetOpeningRouteInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SetOpeningRouteInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        options:
+          items:
+            $ref: "#/components/schemas/RouteOption"
+          maxItems: 100
+          type:
+            - array
+            - "null"
+        question_id:
+          description: A checkbox, dropdown or multiple-choice question on this opening's form; empty clears routing
+          type: string
+      required:
+        - question_id
+        - options
+      type: object
     SetOpeningTeamInputBody:
       additionalProperties: false
       properties:
@@ -4924,6 +5153,21 @@ components:
           description: monday, tuesday, wednesday, or thursday; omit/null to clear
           type: string
       type: object
+    SetReturnerInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SetReturnerInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        returner:
+          type: boolean
+      required:
+        - returner
+      type: object
     SetStaffInputBody:
       additionalProperties: false
       properties:
@@ -4973,6 +5217,28 @@ components:
           type: boolean
       required:
         - enabled
+      type: object
+    SkipReviewInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SkipReviewInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        application_ids:
+          description: Applicants still in review, from any opening
+          items:
+            type: string
+          maxItems: 200
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - application_ids
       type: object
     StaffGroup:
       additionalProperties: false
@@ -5401,7 +5667,7 @@ components:
           format: date-time
           type: string
         status:
-          description: Only archived (from closed) or closed (from archived)
+          description: "Only archived (from closed), closed (from archived), or open (from closed: reopening, an override confirmed with confirm_override=true)"
           enum:
             - draft
             - open
@@ -5564,6 +5830,23 @@ components:
           type: integer
         name:
           type: string
+      type: object
+    UpdateNoteInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/UpdateNoteInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        body:
+          maxLength: 500
+          minLength: 1
+          type: string
+      required:
+        - body
       type: object
     UpdatePreferenceListCommentInputBody:
       additionalProperties: false
@@ -8007,6 +8290,387 @@ paths:
       summary: Assign a lead to write-review an application
       tags:
         - Lead assignments
+  /applications/{id}/notes:
+    get:
+      description: Any staff on the cycle.
+      operationId: list-application-notes
+      parameters:
+        - description: Application ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Application ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/ApplicationNoteDetail"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List an application's notes
+      tags:
+        - Application notes
+    post:
+      description: Any staff on the cycle, at any stage. Up to 500 characters.
+      operationId: create-application-note
+      parameters:
+        - description: Application ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Application ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNoteInputBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationNoteDetail"
+          description: Created
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Leave a note on an application
+      tags:
+        - Application notes
+  /applications/{id}/notes/{noteId}:
+    delete:
+      description: The note's author, or a chief.
+      operationId: delete-application-note
+      parameters:
+        - description: Application ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Application ID
+            type: string
+        - description: Note ID
+          in: path
+          name: noteId
+          required: true
+          schema:
+            description: Note ID
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Delete a note
+      tags:
+        - Application notes
+    put:
+      description: Only the note's author.
+      operationId: update-application-note
+      parameters:
+        - description: Application ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Application ID
+            type: string
+        - description: Note ID
+          in: path
+          name: noteId
+          required: true
+          schema:
+            description: Note ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNoteInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationNoteDetail"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Edit your note
+      tags:
+        - Application notes
+  /applications/{id}/reject:
+    delete:
+      description: Chief only. Returns the applicant to the stage they were rejected from, if their letter isn't marked sent. Dropped assignments aren't restored.
+      operationId: unreject-application
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Undo rejecting one applicant
+      tags:
+        - Decisions
+    post:
+      description: Chief only. Moves the applicant to rejected and drops their unfinished review and interview assignments. Their letter waits on the Feedback page; nothing is sent.
+      operationId: reject-application
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Reject one applicant now
+      tags:
+        - Decisions
+  /applications/{id}/returner:
+    put:
+      description: Chief only. Sets the hand-set returner flag on the applicant, which shows on all their applications. History from earlier cycles still counts when it's off.
+      operationId: set-applicant-returner
+      parameters:
+        - description: Application ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Application ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetReturnerInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Mark an applicant as having been in Generate
+      tags:
+        - Applications
   /applications/{id}/review-cutoff-override:
     delete:
       description: Chiefs and admins. Refused with 409 until the opening's reviews are in.
@@ -9154,15 +9818,16 @@ paths:
           schema:
             description: Comma-separated list of interview ratings, e.g. "must_hire,great"
             type: string
-        - description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+        - description: "\"true\" for anyone who's been in Generate, \"role\" for those accepted to this role before, \"false\" for first-timers; omit for all"
           explode: false
           in: query
           name: returner
           schema:
-            description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+            description: "\"true\" for anyone who's been in Generate, \"role\" for those accepted to this role before, \"false\" for first-timers; omit for all"
             enum:
               - "true"
               - "false"
+              - role
             type: string
         - description: Comma-separated cycle tag ids; an application matches any of them
           explode: false
@@ -9471,15 +10136,16 @@ paths:
           schema:
             description: Comma-separated list of interview ratings, e.g. "must_hire,great"
             type: string
-        - description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+        - description: "\"true\" for anyone who's been in Generate, \"role\" for those accepted to this role before, \"false\" for first-timers; omit for all"
           explode: false
           in: query
           name: returner
           schema:
-            description: "\"true\" for applicants who worked on a Generate project before, \"false\" for first-timers; omit for both"
+            description: "\"true\" for anyone who's been in Generate, \"role\" for those accepted to this role before, \"false\" for first-timers; omit for all"
             enum:
               - "true"
               - "false"
+              - role
             type: string
         - description: Comma-separated cycle tag ids; an application matches any of them
           explode: false
@@ -11766,6 +12432,127 @@ paths:
       summary: Rename a meeting slot
       tags:
         - Meeting slots
+  /cycles/{id}/opening-routes:
+    get:
+      description: Chief or admin. A routed applicant is staffed only by the opening's staff in the groups their answer maps to.
+      operationId: list-opening-routes
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningRoutes"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: List each opening's routing question and who each routed applicant may be staffed by
+      tags:
+        - Staff groups
+  /cycles/{id}/opening-routes/{role_id}:
+    put:
+      description: Chief or admin. Replaces the routing; an empty question_id clears it.
+      operationId: set-opening-route
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+        - in: path
+          name: role_id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetOpeningRouteInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningRoute"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Route an opening's applicants to staff groups by their answer to one question
+      tags:
+        - Staff groups
   /cycles/{id}/opening-teams:
     get:
       description: Chief or admin. An opening with no groups for a kind is staffed by the whole cycle staff; recording reviews with none fall back to the interviewers' groups.
@@ -13404,6 +14191,70 @@ paths:
       summary: Per-reviewer written-review progress for a cycle
       tags:
         - Review releases
+  /cycles/{id}/reviews/skip:
+    post:
+      description: Chiefs and admins. Skips the rest of review whether or not reviewers are assigned, reviews are in, or reviews are released. An override confirmed with confirm_override=true. Reviews already assigned are kept.
+      operationId: skip-review
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkipReviewInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdvanceOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Move applicants straight to interviews without finishing review
+      tags:
+        - Review ranking
   /cycles/{id}/roles:
     get:
       operationId: list-cycle-roles
@@ -16343,7 +17194,7 @@ paths:
         - Interviews
   /lead-assignments/{id}:
     delete:
-      description: Chief only. Once Reviews is released, removing someone is destructive and needs confirm_override=true.
+      description: Chief only. Not allowed once the reviewer has submitted. Once Reviews is released, removing needs confirm_override=true.
       operationId: unassign-lead
       parameters:
         - in: path
