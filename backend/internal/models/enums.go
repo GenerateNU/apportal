@@ -202,3 +202,22 @@ const (
 func (m CutoffMode) Valid() bool {
 	return m == CutoffMinScore || m == CutoffTopN
 }
+
+type ReturnerKind string
+
+const (
+	Returner         ReturnerKind = "generate"
+	ReturnerSoftware ReturnerKind = "software"
+	ReturnerData     ReturnerKind = "data"
+	ReturnerGames    ReturnerKind = "games"
+	ReturnerHardware ReturnerKind = "hardware"
+	ReturnerOrgStrat ReturnerKind = "orgstrat"
+)
+
+func (k ReturnerKind) Valid() bool {
+	switch k {
+	case Returner, ReturnerSoftware, ReturnerData, ReturnerGames, ReturnerHardware, ReturnerOrgStrat:
+		return true
+	}
+	return false
+}

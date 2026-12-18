@@ -28,6 +28,7 @@ CREATE TYPE cycle_status AS ENUM ('draft', 'open', 'closed', 'archived');
 CREATE TYPE decision_kind AS ENUM ('rejection_post_interview', 'rejection_generic');
 CREATE TYPE interview_rating AS ENUM ('do_not_hire', 'good', 'great', 'must_hire', 'neutral');
 CREATE TYPE question_type AS ENUM ('short_answer', 'long_answer', 'multiple_choice', 'checkbox', 'url', 'dropdown', 'score', 'file', 'url_or_file');
+CREATE TYPE returner_kind AS ENUM ('generate', 'software', 'data', 'games', 'hardware', 'orgstrat');
 CREATE TYPE user_role AS ENUM ('applicant', 'admin');
 `
 
