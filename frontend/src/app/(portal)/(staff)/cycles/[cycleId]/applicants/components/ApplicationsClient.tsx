@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { PAGE_TOP, PAGE_X } from '@/components/ui/page-shell'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ApplicationStage, WrittenAnswer } from '@/lib/api/types'
+import type { WrittenAnswer } from '@/lib/api/types'
 import { usePersistedFilters } from '@/hooks/usePersistedFilters'
 import { useAnswersByApplicationIdBatches } from '@/lib/queries/answers'
 import {
@@ -16,7 +16,7 @@ import {
 import { useCycleScope } from '@/hooks/useCycleScope'
 import { useMyCycles } from '@/lib/queries/cycle-staff'
 import { useCurrentUser } from '@/lib/queries/users'
-import { ORDERED_STAGES, PAGE_SIZE } from './constants'
+import { PAGE_SIZE } from './constants'
 import {
   availabilityChips,
   availabilityOptionsFor,
@@ -46,7 +46,6 @@ const SEARCH_DEBOUNCE_MS = 250
 const FILTERS_STORAGE_KEY = 'applications-filters-v3'
 
 type StoredFilters = {
-  stage: ApplicationStage | 'all'
   search: string
   filters: AnswerFilter[]
 }
@@ -78,9 +77,6 @@ export function ApplicationsClient({
   const { data: currentUser } = useCurrentUser()
   const isChief = useIsChief()
 
-  const [activeStage, setActiveStage] = useState<ApplicationStage | 'all'>(
-    'all'
-  )
   const [search, setSearch] = useState('')
   const [selectedApplicationId, setSelectedApplicationId] = useState<
     string | null
@@ -117,28 +113,14 @@ export function ApplicationsClient({
     inApplications && (isChief || isAdmin)
   )
 
-  // Every stored value can outlive what it points at — a cycle can be removed,
-  // a role retired — so each is checked against the current options and
-  // otherwise left at its default.
   // Runs again on every cycle switch, so anything not stored resets rather
   // than carrying over from the cycle before.
   const restoreFilters = useCallback(
     (stored: Partial<StoredFilters>) => {
-      const stage =
-        stored.stage &&
-        ORDERED_STAGES.includes(stored.stage as ApplicationStage)
-          ? (stored.stage as ApplicationStage)
-          : 'all'
-      setActiveStage(stage)
-      // The stage tabs and the stage chip say the same thing two ways and
-      // only one is ever live (see handleStageChange) — a snapshot holding
-      // both is stale, and the tab is what's visible.
       setFilters(
-        !Array.isArray(stored.filters)
-          ? defaultFilters(roleFilter)
-          : stage === 'all'
-            ? stored.filters
-            : stored.filters.filter((f) => f.special !== 'stage')
+        Array.isArray(stored.filters)
+          ? stored.filters
+          : defaultFilters(roleFilter)
       )
       // Both, so a restored term doesn't fire a second query a debounce later.
       setSearch(stored.search ?? '')
@@ -153,7 +135,6 @@ export function ApplicationsClient({
   usePersistedFilters<StoredFilters>(
     [FILTERS_STORAGE_KEY, activeCycle, roleFilter].filter(Boolean).join(':'),
     {
-      stage: activeStage,
       search: debouncedSearch,
       filters,
     },
@@ -191,15 +172,14 @@ export function ApplicationsClient({
       cycle_id: activeCycle,
       ...filterParams,
       ...(debouncedSearch && { search: debouncedSearch }),
-      ...(activeStage !== 'all' && { stage: activeStage }),
       limit: PAGE_SIZE,
     }
-  }, [activeCycle, activeStage, debouncedSearch, filterParams, defaultRoles])
+  }, [activeCycle, debouncedSearch, filterParams, defaultRoles])
 
   const {
     applications,
     applicationIdPages,
-    stageCounts,
+    total,
     isFetching: fetchingApplications,
     fetchNextPage,
     hasNextPage,
@@ -295,13 +275,6 @@ export function ApplicationsClient({
   // Search, availability and stage are all in the query, so these rows are the page as the database returned it.
   const filtered = rows
 
-  // The stage tabs and the stage filter chip say the same thing two ways, so
-  // only one is ever live — picking either clears the other.
-  function handleStageChange(stage: ApplicationStage | 'all') {
-    setActiveStage(stage)
-    setFilters((prev) => prev.filter((f) => f.special !== 'stage'))
-  }
-
   const handleFilterChange: FilterChangeHandler = (filter, action) => {
     if (!filter) return
     if (action === 'remove') {
@@ -310,7 +283,6 @@ export function ApplicationsClient({
       )
       return
     }
-    if (filter.special === 'stage') setActiveStage('all')
     // Editing keeps the chip where it is; adding appends.
     setFilters((prev) =>
       action === 'update'
@@ -347,12 +319,9 @@ export function ApplicationsClient({
 
       <div className="flex min-h-0 flex-1 flex-col">
         <TableView
-          showStages={!inApplications}
           fullPageHref={fullPageHref}
           applicants={filtered}
-          stageCounts={stageCounts}
-          activeStage={activeStage}
-          onStageChange={handleStageChange}
+          matchCount={filters.length > 0 || debouncedSearch ? total : undefined}
           columns={columns}
           questionsByCycleRole={questionsByCycleRole}
           answersByApplicationId={answersByApplicationId}

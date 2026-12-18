@@ -20,24 +20,6 @@ export const ORDERED_STAGES: ApplicationStage[] = [
   'withdrawn',
 ]
 
-export const FILTER_STAGES: {
-  label: string
-  value: ApplicationStage | 'all'
-}[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Submitted', value: 'submitted' },
-  { label: 'Lead Review', value: 'lead_review' },
-  { label: 'Chief Review', value: 'chief_review' },
-  { label: 'Interview', value: 'interview' },
-  { label: 'Interview Scheduled', value: 'interview_scheduled' },
-  { label: 'Interview Conducted', value: 'interview_conducted' },
-  { label: 'Interview Review', value: 'interview_review' },
-  { label: 'Selection', value: 'selection' },
-  { label: 'Accepted', value: 'accepted' },
-  { label: 'Rejected', value: 'rejected' },
-  { label: 'Withdrawn', value: 'withdrawn' },
-]
-
 // Reviewers never see 'draft' applications (filtered out server-side) — these
 // entries exist only so the Record stays exhaustive against ApplicationStage.
 export const stageBadge: Record<ApplicationStage, string> = {
