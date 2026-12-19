@@ -7,6 +7,7 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
+import type { ApplicationSummaryReturnerKind } from './applicationSummaryReturnerKind';
 import type { ApplicationSummaryStage } from './applicationSummaryStage';
 import type { ApplicationSummaryTagIds } from './applicationSummaryTagIds';
 
@@ -20,6 +21,8 @@ export interface ApplicationSummary {
   resume_url?: string;
   /** Been in Generate: flagged by hand or accepted in an earlier cycle */
   returner: boolean;
+  /** Hand-set kind, else generate for anyone accepted in an earlier cycle */
+  returner_kind: ApplicationSummaryReturnerKind;
   role_id: string;
   /** Accepted for a role of the same name in an earlier cycle of this branch */
   role_returner: boolean;
