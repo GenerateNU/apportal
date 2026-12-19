@@ -511,7 +511,10 @@ function Everyone({
                       <span className="text-ink flex w-48 shrink-0 items-center gap-1.5 text-sm font-medium">
                         <span className="truncate">{r.name}</span>
                         {r.returner && (
-                          <ReturnerBadge sameRole={r.roleReturner} />
+                          <ReturnerBadge
+                            kind={r.returnerKind}
+                            sameRole={r.roleReturner}
+                          />
                         )}
                       </span>
                       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">

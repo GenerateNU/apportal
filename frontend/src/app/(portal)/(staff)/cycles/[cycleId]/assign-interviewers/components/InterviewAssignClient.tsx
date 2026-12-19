@@ -655,7 +655,10 @@ function Board({
                       )}
                       <span className="truncate">{r.name}</span>
                       {r.returner && (
-                        <ReturnerBadge sameRole={r.roleReturner} />
+                        <ReturnerBadge
+                          kind={r.returnerKind}
+                          sameRole={r.roleReturner}
+                        />
                       )}
                       {route && routedOf(r) && (
                         <span className="text-text-subtle truncate text-xs font-normal">

@@ -620,7 +620,10 @@ function AssignBoard({
                       <span className="text-ink flex items-center gap-1.5 text-sm font-medium">
                         <span className="truncate">{r.name}</span>
                         {r.returner && (
-                          <ReturnerBadge sameRole={r.roleReturner} />
+                          <ReturnerBadge
+                            kind={r.returnerKind}
+                            sameRole={r.roleReturner}
+                          />
                         )}
                       </span>
                       {route && routed && (

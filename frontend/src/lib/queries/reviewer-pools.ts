@@ -297,6 +297,7 @@ export type BoardEntry = {
   submittedAt?: string
   returner: boolean
   roleReturner: boolean
+  returnerKind: string | null
   reviewers: {
     assignmentId: string
     leadNuid: string
@@ -329,6 +330,7 @@ export function useReviewBoard(
         submittedAt: r.submitted_at,
         returner: r.returner,
         roleReturner: r.role_returner,
+        returnerKind: r.returner_kind ?? null,
         reviewers: (r.reviewers ?? []).map((x) => ({
           assignmentId: x.assignment_id,
           leadNuid: x.lead_nuid,

@@ -88,7 +88,10 @@ export function ApplicantRow({
             {applicant.fullName}
           </span>
           {applicant.returner && (
-            <ReturnerBadge sameRole={applicant.roleReturner} />
+            <ReturnerBadge
+              kind={applicant.returnerKind}
+              sameRole={applicant.roleReturner}
+            />
           )}
         </div>
       </td>
