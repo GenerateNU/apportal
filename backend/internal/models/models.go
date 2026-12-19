@@ -21,7 +21,8 @@ type User struct {
 	// Returner marks someone who has worked on a Generate project before.
 	// Set by a chief/admin, and deliberately on the person rather than an
 	// application so it carries across cycles.
-	Returner bool `json:"returner" gorm:"not null;default:false"`
+	Returner     bool          `json:"returner" gorm:"not null;default:false"`
+	ReturnerKind *ReturnerKind `json:"returner_kind,omitempty" gorm:"type:returner_kind"`
 }
 
 // CycleStaff makes a user a lead or chief on one cycle.
@@ -149,15 +150,16 @@ type CycleRoleSummary struct {
 }
 
 type Applicant struct {
-	NUID           string    `json:"nuid"`
-	Email          string    `json:"email"`
-	FullName       string    `json:"full_name"`
-	GithubUsername *string   `json:"github_username,omitempty"`
-	GraduationYear *int      `json:"graduation_year,omitempty"`
-	Major          *string   `json:"major,omitempty"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
-	Returner       bool      `json:"returner"`
+	NUID           string        `json:"nuid"`
+	Email          string        `json:"email"`
+	FullName       string        `json:"full_name"`
+	GithubUsername *string       `json:"github_username,omitempty"`
+	GraduationYear *int          `json:"graduation_year,omitempty"`
+	Major          *string       `json:"major,omitempty"`
+	CreatedAt      time.Time     `json:"created_at"`
+	UpdatedAt      time.Time     `json:"updated_at"`
+	Returner       bool          `json:"returner"`
+	ReturnerKind   *ReturnerKind `json:"returner_kind,omitempty"`
 }
 
 // Applicants were merged into the users table.
@@ -180,11 +182,12 @@ type Application struct {
 	TagIDs   []string   `json:"tag_ids" gorm:"serializer:pgarray;type:uuid[];not null;default:'{}';index:idx_applications_tag_ids,type:gin;check:applications_tag_ids_max,cardinality(tag_ids) <= 3"`
 	ClosesAt *time.Time `json:"closes_at,omitempty" gorm:"-"`
 	// Read-only: lists select them, GET fills them for staff. Never stored.
-	Returner     bool  `json:"returner" gorm:"->;-:migration" doc:"Been in Generate: flagged by hand or accepted in an earlier cycle"`
-	RoleReturner bool  `json:"role_returner" gorm:"->;-:migration" doc:"Accepted for a role of the same name in an earlier cycle of this branch"`
-	Cycle        Cycle `json:"-" gorm:"foreignKey:CycleID;references:ID"`
-	User         User  `json:"-" gorm:"foreignKey:UserNUID;references:NUID"`
-	Role         Role  `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:RESTRICT"`
+	Returner     bool          `json:"returner" gorm:"->;-:migration" doc:"Been in Generate: flagged by hand or accepted in an earlier cycle"`
+	RoleReturner bool          `json:"role_returner" gorm:"->;-:migration" doc:"Accepted for a role of the same name in an earlier cycle of this branch"`
+	ReturnerKind *ReturnerKind `json:"returner_kind" gorm:"->;-:migration" nullable:"true" doc:"Hand-set kind, else generate for anyone accepted in an earlier cycle"`
+	Cycle        Cycle         `json:"-" gorm:"foreignKey:CycleID;references:ID"`
+	User         User          `json:"-" gorm:"foreignKey:UserNUID;references:NUID"`
+	Role         Role          `json:"-" gorm:"foreignKey:RoleID;references:ID;constraint:OnDelete:RESTRICT"`
 }
 
 // CycleTag is one entry in a cycle's tag catalog, attachable to applications.

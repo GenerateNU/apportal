@@ -223,6 +223,7 @@ export function ApplicationsClient({
         submittedAt: app.submitted_at,
         returner: app.returner,
         roleReturner: app.role_returner,
+        returnerKind: app.returner_kind,
       })),
     [applications]
   )

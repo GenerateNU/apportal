@@ -9,6 +9,7 @@ A write the workflow flags as an override or destructive answers 409 with an err
  */
 import type { InterviewBoardRowInterviewers } from './interviewBoardRowInterviewers';
 import type { InterviewBoardRowRecordingReviewers } from './interviewBoardRowRecordingReviewers';
+import type { InterviewBoardRowReturnerKind } from './interviewBoardRowReturnerKind';
 import type { InterviewBoardRowSlotIds } from './interviewBoardRowSlotIds';
 import type { InterviewBoardRowStage } from './interviewBoardRowStage';
 
@@ -22,6 +23,7 @@ export interface InterviewBoardRow {
   interviewers: InterviewBoardRowInterviewers;
   recording_reviewers: InterviewBoardRowRecordingReviewers;
   returner: boolean;
+  returner_kind: InterviewBoardRowReturnerKind;
   role_id: string;
   role_returner: boolean;
   scheduled_at?: string;

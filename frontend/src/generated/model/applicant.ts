@@ -19,5 +19,6 @@ export interface Applicant {
   major?: string;
   nuid: string;
   returner: boolean;
+  returner_kind?: string;
   updated_at: string;
 }

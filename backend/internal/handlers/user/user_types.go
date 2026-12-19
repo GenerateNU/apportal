@@ -41,13 +41,13 @@ type MeInput struct{}
 type UpdateUserInput struct {
 	NUID string `path:"nuid"`
 	Body struct {
-		Email          *string           `json:"email,omitempty" format:"email"`
-		FullName       *string           `json:"full_name,omitempty" minLength:"1"`
-		Roles          []models.UserRole `json:"roles,omitempty"`
-		GraduationYear *int              `json:"graduation_year,omitempty"`
-		Major          *string           `json:"major,omitempty"`
-		GithubUsername *string           `json:"github_username,omitempty"`
-		Returner       *bool             `json:"returner,omitempty" doc:"Marks someone who has worked on a Generate project before"`
+		Email          *string              `json:"email,omitempty" format:"email"`
+		FullName       *string              `json:"full_name,omitempty" minLength:"1"`
+		Roles          []models.UserRole    `json:"roles,omitempty"`
+		GraduationYear *int                 `json:"graduation_year,omitempty"`
+		Major          *string              `json:"major,omitempty"`
+		GithubUsername *string              `json:"github_username,omitempty"`
+		ReturnerKind   *models.ReturnerKind `json:"returner_kind,omitempty" doc:"Sets the returner kind; clear it with PUT /applications/{id}/returner"`
 	}
 }
 
@@ -68,5 +68,5 @@ type UserUpdate struct {
 	GraduationYear *int
 	Major          *string
 	GithubUsername *string
-	Returner       *bool
+	ReturnerKind   *models.ReturnerKind
 }

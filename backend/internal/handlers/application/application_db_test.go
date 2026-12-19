@@ -202,8 +202,8 @@ func TestListApplicationsQueryReturner(t *testing.T) {
 	if w := where(ApplicationFilter{}); strings.Contains(w, "returner") || strings.Contains(w, "pa.stage") {
 		t.Fatalf("no filter, no predicate: %s", w)
 	}
-	assertContains(t, where(ApplicationFilter{Returner: ReturnerAny}), `(u.returner OR EXISTS`)
-	assertContains(t, where(ApplicationFilter{Returner: ReturnerNone}), `NOT (u.returner OR EXISTS`)
+	assertContains(t, where(ApplicationFilter{Returner: ReturnerAny}), `(u.returner_kind IS NOT NULL OR EXISTS`)
+	assertContains(t, where(ApplicationFilter{Returner: ReturnerNone}), `NOT (u.returner_kind IS NOT NULL OR EXISTS`)
 	role := where(ApplicationFilter{Returner: ReturnerSameRole})
 	assertContains(t, role, `lower(btrim(pr.name)) = lower(btrim(cr.name))`)
 	if strings.Contains(role, "u.returner") {

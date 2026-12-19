@@ -13,4 +13,5 @@ export type ApplicantApplication = {
   submittedAt?: string
   returner: boolean
   roleReturner?: boolean
+  returnerKind?: string | null
 }

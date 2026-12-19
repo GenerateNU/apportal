@@ -100,7 +100,7 @@ func (u *UserDB) UpdateUser(ctx context.Context, nuid string, in UserUpdate) (mo
 	utils.SetIf(updates, "graduation_year", in.GraduationYear)
 	utils.SetIf(updates, "major", in.Major)
 	utils.SetIf(updates, "github_username", in.GithubUsername)
-	utils.SetIf(updates, "returner", in.Returner)
+	utils.SetIf(updates, "returner_kind", in.ReturnerKind)
 	if in.Roles != nil {
 		// Map updates skip the field serializer, so encode the array here.
 		roles, err := models.ArrayLiteral(reflect.ValueOf(in.Roles))

@@ -91,6 +91,7 @@ type RankedEntry = {
   reasoning?: string
   returner: boolean
   role_returner?: boolean
+  returner_kind?: string | null
 }
 
 export function LeadTeamTab({
@@ -360,6 +361,7 @@ export function LeadTeamTab({
           ids={opened.ids}
           name={openedPerson?.full_name ?? ''}
           returner={!!openedPerson?.returner}
+          returnerKind={openedPerson?.returner_kind}
           pool={pool}
           rating={ratings[opened.id]}
           rank={rankOf(opened.id)}
@@ -459,7 +461,12 @@ function RankRow({
         >
           {entry.full_name}
         </button>
-        {entry.returner && <ReturnerBadge sameRole={entry.role_returner} />}
+        {entry.returner && (
+          <ReturnerBadge
+            kind={entry.returner_kind}
+            sameRole={entry.role_returner}
+          />
+        )}
         {tags.length > 0 && (
           <span className="hidden min-w-0 items-center gap-1 overflow-hidden sm:flex">
             {tags.map((t) => (

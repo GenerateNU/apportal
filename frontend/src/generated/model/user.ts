@@ -20,6 +20,7 @@ export interface User {
   major?: string;
   nuid: string;
   returner: boolean;
+  returner_kind?: string;
   roles: UserRoles;
   updated_at: string;
 }

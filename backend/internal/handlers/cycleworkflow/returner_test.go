@@ -17,7 +17,7 @@ func TestReturnerComesFromHistoryOrTheFlag(t *testing.T) {
 	sameRole, otherRole := "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"
 	f.exec("INSERT INTO applications (id, cycle_id, user_nuid, role_id, stage, submitted_at) VALUES (?, ?, ?, ?, 'submitted', now()), (?, ?, ?, ?, 'submitted', now())",
 		sameRole, f.cycleA, alum, f.roleA, otherRole, f.cycleA, alum, f.roleA2)
-	f.exec("UPDATE users SET returner = true WHERE nuid = (SELECT user_nuid FROM applications WHERE id = ?)", f.apps[1])
+	f.exec("UPDATE users SET returner_kind = 'generate' WHERE nuid = (SELECT user_nuid FROM applications WHERE id = ?)", f.apps[1])
 
 	check := func(filter application.ReturnerFilter, want map[string][2]bool) {
 		t.Helper()
@@ -55,17 +55,27 @@ func TestReturnerComesFromHistoryOrTheFlag(t *testing.T) {
 	check(application.ReturnerNone, map[string][2]bool{f.apps[0]: all[f.apps[0]]})
 
 	appDB := application.NewApplicationDB(f.db)
-	for _, on := range []bool{true, false} {
-		got, err := appDB.SetReturner(context.Background(), f.apps[0], on)
-		f.must(err)
-		if got.Returner != on {
-			t.Errorf("chief sets the flag to %v, got %v", on, got.Returner)
+	kindOf := func(a models.Application) string {
+		if a.ReturnerKind == nil {
+			return ""
 		}
+		return string(*a.ReturnerKind)
 	}
-	off, err := appDB.SetReturner(context.Background(), otherRole, false)
+	data := models.ReturnerData
+	got, err := appDB.SetReturner(context.Background(), f.apps[0], &data)
 	f.must(err)
-	if !off.Returner {
-		t.Error("history still counts with the hand-set flag off")
+	if !got.Returner || kindOf(got) != "data" {
+		t.Errorf("chief picks data: returner=%v kind=%q", got.Returner, kindOf(got))
+	}
+	got, err = appDB.SetReturner(context.Background(), f.apps[0], nil)
+	f.must(err)
+	if got.Returner || kindOf(got) != "" {
+		t.Errorf("chief clears it: returner=%v kind=%q", got.Returner, kindOf(got))
+	}
+	off, err := appDB.SetReturner(context.Background(), otherRole, nil)
+	f.must(err)
+	if !off.Returner || kindOf(off) != "" {
+		t.Errorf("history still counts with no hand-set kind: returner=%v kind=%q", off.Returner, kindOf(off))
 	}
 
 	f.exec("UPDATE cycles SET created_at = now() + interval '1 year' WHERE id = ?", f.cycleB)
