@@ -167,6 +167,7 @@ function ShortlistOverview({ cycleId }: { cycleId: string }) {
 
 function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   const toCycle = useCycleHref()
+  const router = useRouter()
   const toast = useToast()
   const { data: ranking, isLoading } = useReviewRanking(cycleId, roleId)
   const { data: applications = [] } = useApplications({
@@ -468,7 +469,15 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                 return (
                   <Fragment key={e.application_id}>
                     <tr
-                      onClick={() => setOpen(e.application_id)}
+                      onClick={() =>
+                        advanceable
+                          ? router.push(
+                              toCycle(
+                                `/cycle/shortlist/${roleId}/${e.application_id}`
+                              )
+                            )
+                          : setOpen(e.application_id)
+                      }
                       className={cn(
                         'cursor-pointer border-b border-gray-100 transition-colors hover:bg-gray-50',
                         !e.included && advanceable && 'text-text-muted'

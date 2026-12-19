@@ -45,7 +45,14 @@ import { ChiefVoteSummary, useCycleChiefNuids } from '../components/ChiefVotes'
 
 const ADVANCE_DELAY_MS = 450
 
-export function VoteQueueClient({ roleId }: { roleId: string }) {
+// With applicationId it opens that applicant on its own page instead of walking the queue.
+export function VoteQueueClient({
+  roleId,
+  applicationId,
+}: {
+  roleId: string
+  applicationId?: string
+}) {
   const scope = useCycleScope()
   const toCycle = useCycleHref()
   const name = scope.roles.roleLabel(roleId)
@@ -60,6 +67,7 @@ export function VoteQueueClient({ roleId }: { roleId: string }) {
           key={`${scope.cycleId}:${roleId}`}
           cycleId={scope.cycleId}
           roleId={roleId}
+          applicationId={applicationId}
           name={name}
           shortlistHref={shortlistHref}
         />
@@ -71,11 +79,13 @@ export function VoteQueueClient({ roleId }: { roleId: string }) {
 function Queue({
   cycleId,
   roleId,
+  applicationId,
   name,
   shortlistHref,
 }: {
   cycleId: string
   roleId: string
+  applicationId?: string
   name: string
   shortlistHref: string
 }) {
@@ -111,7 +121,7 @@ function Queue({
     reviews[id]?.find((r) => r.reviewer_nuid === me?.nuid)?.vote
   const votedCount = ids.filter((id) => myVote(id)).length
 
-  const requested = params.get('app')
+  const requested = applicationId ?? params.get('app')
   const firstUnvoted = ids.find((id) => !myVote(id))
   const currentId =
     (requested && ids.includes(requested) ? requested : null) ??
@@ -121,6 +131,11 @@ function Queue({
 
   function go(id: string | undefined) {
     if (!id) return
+    if (applicationId) {
+      router.replace(`${shortlistHref}/${id}`, { scroll: false })
+      window.scrollTo({ top: 0 })
+      return
+    }
     const next = new URLSearchParams(params)
     next.set('app', id)
     router.replace(`${pathname}?${next.toString()}`, { scroll: false })
@@ -145,6 +160,7 @@ function Queue({
           if (advanceTimer.current) clearTimeout(advanceTimer.current)
           advanceTimer.current = setTimeout(() => {
             setJustVoted(null)
+            if (applicationId) return
             const rest = ids.filter((id) => id !== votingOn && !myVote(id))
             if (rest.length > 0) {
               const after = ids
@@ -199,7 +215,11 @@ function Queue({
         items={[
           { label: 'Shortlist', href: toCycle('/cycle/shortlist') },
           { label: name, href: shortlistHref },
-          { label: 'Chief votes' },
+          {
+            label: applicationId
+              ? (byId.get(applicationId)?.full_name ?? 'Applicant')
+              : 'Chief votes',
+          },
         ]}
       />
       {actions && (
@@ -216,6 +236,23 @@ function Queue({
         <EmptyState
           title="No one is waiting on a chief decision"
           description="Applicants show up here while they're in review."
+        />
+      </>
+    )
+  }
+
+  if (applicationId && !ids.includes(applicationId)) {
+    return (
+      <>
+        {header()}
+        <EmptyState
+          title="This applicant isn't up for a chief vote"
+          description="They've moved on or are no longer in review."
+          action={
+            <Button variant="outline" asChild>
+              <Link href={shortlistHref}>Back to Shortlist</Link>
+            </Button>
+          }
         />
       </>
     )
@@ -260,7 +297,7 @@ function Queue({
           )}
         </>
       )}
-      {allDone && (
+      {allDone && !applicationId && (
         <div className="flex flex-wrap items-center justify-between gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <span>
             You&apos;ve voted on all {ids.length}.
@@ -386,22 +423,49 @@ function OtherChiefs({
   myNuid?: string
   revealed: boolean
 }) {
-  const { data: comments = [] } = useChiefReviewComments(
-    revealed ? applicationId : ''
-  )
+  const { data: comments = [] } = useChiefReviewComments(applicationId)
   const add = useAddChiefReviewComment(applicationId)
   const edit = useEditChiefReviewComment(applicationId)
   const others = reviews.filter((r) => r.reviewer_nuid !== myNuid && r.vote)
+  // Like votes, other chiefs' comments stay hidden until you've voted.
+  const shown = revealed
+    ? comments
+    : comments.filter((c) => c.author_nuid === myNuid)
+  const hidden = comments.length - shown.length
+
+  const discussion = (
+    <section className="flex flex-col gap-2">
+      <PanelHeading>Chief comments</PanelHeading>
+      <p className="text-text-subtle text-xs">
+        Only chiefs see these, and only here.
+        {!revealed &&
+          hidden > 0 &&
+          ` ${hidden} from other chiefs ${hidden === 1 ? 'shows' : 'show'} once you vote.`}
+      </p>
+      <CommentThread
+        comments={shown}
+        currentUserNuid={myNuid}
+        onAdd={(body) => add.mutate(body)}
+        onEdit={(commentId, body) => edit.mutate({ commentId, body })}
+        isAdding={add.isPending}
+        isEditing={edit.isPending}
+        placeholder="Leave a comment for the other chiefs…"
+      />
+    </section>
+  )
 
   if (!revealed) {
     return (
-      <section className="flex flex-col gap-2">
-        <PanelHeading>Other chiefs</PanelHeading>
-        <p className="text-text-muted flex items-center gap-2 border border-dashed border-gray-300 px-3 py-3 text-sm">
-          <EyeOff size={14} className="shrink-0" />
-          Hidden until you vote, so your call is your own.
-        </p>
-      </section>
+      <>
+        <section className="flex flex-col gap-2">
+          <PanelHeading>Other chiefs</PanelHeading>
+          <p className="text-text-muted flex items-center gap-2 border border-dashed border-gray-300 px-3 py-3 text-sm">
+            <EyeOff size={14} className="shrink-0" />
+            Hidden until you vote, so your call is your own.
+          </p>
+        </section>
+        {discussion}
+      </>
     )
   }
 
@@ -442,18 +506,7 @@ function OtherChiefs({
           </ul>
         )}
       </section>
-      <section className="flex flex-col gap-2">
-        <PanelHeading>Discussion</PanelHeading>
-        <CommentThread
-          comments={comments}
-          currentUserNuid={myNuid}
-          onAdd={(body) => add.mutate(body)}
-          onEdit={(commentId, body) => edit.mutate({ commentId, body })}
-          isAdding={add.isPending}
-          isEditing={edit.isPending}
-          placeholder="Share why, for the chiefs' discussion…"
-        />
-      </section>
+      {discussion}
     </>
   )
 }
