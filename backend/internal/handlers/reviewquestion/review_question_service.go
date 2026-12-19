@@ -144,6 +144,9 @@ func (s *reviewQuestionService) delete(ctx context.Context, in *DeleteReviewQues
 		return nil, err
 	}
 	if err := s.reviewQuestionDB.DeleteReviewQuestion(ctx, in.ID); err != nil {
+		if utils.ForeignKeyViolation(err) {
+			return nil, huma.Error409Conflict("reviewers have already answered this question, so it can't be deleted; edit it instead")
+		}
 		return nil, utils.StoreErr(err)
 	}
 	return nil, nil
