@@ -181,6 +181,6 @@ const (
 type SetReturnerInput struct {
 	ID   string `path:"id" doc:"Application ID"`
 	Body struct {
-		Returner bool `json:"returner"`
+		ReturnerKind *models.ReturnerKind `json:"returner_kind" nullable:"true" doc:"generate, software, data, games, hardware or orgstrat; null clears it"`
 	}
 }
