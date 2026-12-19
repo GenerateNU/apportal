@@ -32,6 +32,7 @@ import type {
   ScoreFilter,
 } from '@/lib/candidate-views/config'
 import { queryKeys } from './keys'
+import { ReturnerKind } from '@/lib/returner'
 
 // true: been in Generate; 'role': accepted to this role before; false: first-timers.
 export type ReturnerParam = boolean | 'role'
@@ -304,8 +305,8 @@ export function useWithdrawApplication(cycleId: string) {
 export function useSetReturner(applicationId: string, applicantNuid: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (returner: boolean) =>
-      setApplicantReturner(applicationId, { returner }),
+    mutationFn: (kind: ReturnerKind | null) =>
+      setApplicantReturner(applicationId, { returner_kind: kind }),
     onSuccess: (data) => {
       queryClient.setQueryData(
         queryKeys.applications.detail(applicationId),
@@ -316,6 +317,7 @@ export function useSetReturner(applicationId: string, applicantNuid: string) {
         queryKeys.applications.lists(),
         queryKeys.reviewBoard.all,
         queryKeys.interviewBoard.all,
+        queryKeys.preferenceLists.all,
       ])
         void queryClient.invalidateQueries({ queryKey: key })
     },

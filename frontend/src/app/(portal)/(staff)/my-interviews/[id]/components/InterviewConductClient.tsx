@@ -323,7 +323,11 @@ export function InterviewConductClient({
                 </Facts>
               )}
               {application?.returner && (
-                <ReturnerBadge sameRole={application.role_returner} showLabel />
+                <ReturnerBadge
+                  kind={application.returner_kind}
+                  sameRole={application.role_returner}
+                  showLabel
+                />
               )}
             </span>
           }

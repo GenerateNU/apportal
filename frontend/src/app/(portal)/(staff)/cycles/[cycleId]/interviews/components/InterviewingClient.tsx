@@ -661,7 +661,12 @@ function RoleDetail({
               >
                 <span className="text-ink flex w-44 shrink-0 items-center gap-1.5 text-sm font-medium">
                   <span className="truncate">{r.name}</span>
-                  {r.returner && <ReturnerBadge sameRole={r.roleReturner} />}
+                  {r.returner && (
+                    <ReturnerBadge
+                      kind={r.returnerKind}
+                      sameRole={r.roleReturner}
+                    />
+                  )}
                 </span>
                 {r.interviewers.length ? (
                   <TruncatedText

@@ -48,12 +48,12 @@ import { ResponseField } from './ResponseField'
 import { ReviewTeam } from './ReviewTeam'
 import { RejectButton } from './RejectButton'
 import { WithdrawButton } from './WithdrawButton'
-import { ReturnerToggle } from './ReturnerToggle'
 import { SkipReviewButton } from './SkipReviewButton'
 import { InterviewFormAnswers } from '@/app/(portal)/(staff)/my-interviews/[id]/components/InterviewFormAnswers'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { Fact } from '@/components/ui/facts'
 import { formatDeadline } from '@/lib/deadline'
+import { ReturnerPicker } from './ReturnerPicker'
 
 const SECTION_CLASS = 'flex flex-col gap-3 p-5'
 
@@ -252,14 +252,17 @@ export function ApplicantOverview({
                 </Badge>
               )}
               {application?.returner && (
-                <ReturnerBadge sameRole={application.role_returner} showLabel />
+                <ReturnerBadge
+                  kind={application.returner_kind}
+                  sameRole={application.role_returner}
+                  showLabel
+                />
               )}
-              {isChief && application && applicant && (
-                <ReturnerToggle
+              {isChief && application && (
+                <ReturnerPicker
                   applicationId={applicationId}
                   applicantNuid={applicantNuid}
-                  flagged={applicant.returner}
-                  derived={application.returner}
+                  kind={application.returner_kind}
                 />
               )}
               <CandidateTags
