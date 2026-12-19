@@ -4,7 +4,7 @@ import "strings"
 
 // ReturnerSQL is true when app's applicant was accepted in an earlier cycle, or user is flagged by hand.
 func ReturnerSQL(app, user string) string {
-	return "(" + user + ".returner OR " + pastAccepted(app, false) + ")"
+	return "(" + user + ".returner_kind IS NOT NULL OR " + pastAccepted(app, false) + ")"
 }
 
 // RoleReturnerSQL is true when app's applicant was accepted for a same-named role in an earlier cycle of the branch.

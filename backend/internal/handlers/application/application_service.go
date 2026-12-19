@@ -528,10 +528,13 @@ func (s *applicationService) setReturner(ctx context.Context, in *SetReturnerInp
 	if err := utils.RequireUUIDs("application id", in.ID); err != nil {
 		return nil, err
 	}
+	if k := in.Body.ReturnerKind; k != nil && !k.Valid() {
+		return nil, huma.Error422UnprocessableEntity("invalid returner_kind: " + string(*k))
+	}
 	if err := s.access.CanApplication(ctx, access.ChangeStage, in.ID); err != nil {
 		return nil, err
 	}
-	app, err := s.applicationDB.SetReturner(ctx, in.ID, in.Body.Returner)
+	app, err := s.applicationDB.SetReturner(ctx, in.ID, in.Body.ReturnerKind)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}

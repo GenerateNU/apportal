@@ -230,6 +230,8 @@ components:
           type: string
         returner:
           type: boolean
+        returner_kind:
+          type: string
         updated_at:
           format: date-time
           type: string
@@ -264,6 +266,11 @@ components:
         returner:
           description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
           type: boolean
+        returner_kind:
+          description: Hand-set kind, else generate for anyone accepted in an earlier cycle
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -308,6 +315,7 @@ components:
         - tag_ids
         - returner
         - role_returner
+        - returner_kind
       type: object
     ApplicationCommentDetail:
       additionalProperties: false
@@ -428,6 +436,11 @@ components:
         returner:
           description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
           type: boolean
+        returner_kind:
+          description: Hand-set kind, else generate for anyone accepted in an earlier cycle
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -474,6 +487,7 @@ components:
         - tag_ids
         - returner
         - role_returner
+        - returner_kind
       type: object
     ApplicationTagsOutputBody:
       additionalProperties: false
@@ -868,6 +882,10 @@ components:
           type: string
         returner:
           type: boolean
+        returner_kind:
+          type:
+            - string
+            - "null"
         reviewers:
           items:
             $ref: "#/components/schemas/BoardReviewer"
@@ -905,6 +923,7 @@ components:
         - stage
         - returner
         - role_returner
+        - returner_kind
         - reviewers
       type: object
     Branch:
@@ -2750,6 +2769,10 @@ components:
             - "null"
         returner:
           type: boolean
+        returner_kind:
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -2791,6 +2814,7 @@ components:
         - stage
         - returner
         - role_returner
+        - returner_kind
         - started
         - done
         - interviewers
@@ -4117,6 +4141,10 @@ components:
           type: string
         returner:
           type: boolean
+        returner_kind:
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -4132,6 +4160,7 @@ components:
         - role_id
         - returner
         - role_returner
+        - returner_kind
         - id
         - preference_list_id
         - application_id
@@ -4233,6 +4262,10 @@ components:
           type: string
         returner:
           type: boolean
+        returner_kind:
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -4247,6 +4280,7 @@ components:
         - role_id
         - returner
         - role_returner
+        - returner_kind
         - id
         - preference_list_id
         - owner_nuid
@@ -5396,10 +5430,13 @@ components:
           format: uri
           readOnly: true
           type: string
-        returner:
-          type: boolean
+        returner_kind:
+          description: generate, software, data, games, hardware or orgstrat; null clears it
+          type:
+            - string
+            - "null"
       required:
-        - returner
+        - returner_kind
       type: object
     SetStaffInputBody:
       additionalProperties: false
@@ -6264,9 +6301,9 @@ components:
           type: integer
         major:
           type: string
-        returner:
-          description: Marks someone who has worked on a Generate project before
-          type: boolean
+        returner_kind:
+          description: Sets the returner kind; clear it with PUT /applications/{id}/returner
+          type: string
         roles:
           items:
             enum:
@@ -6547,6 +6584,8 @@ components:
           type: string
         returner:
           type: boolean
+        returner_kind:
+          type: string
         roles:
           items:
             enum:
@@ -9090,7 +9129,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Internal Server Error
-      summary: Mark an applicant as having been in Generate
+      summary: Mark an applicant as having been in Generate in a certain capacity
       tags:
         - Applications
   /applications/{id}/review-cutoff-override:

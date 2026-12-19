@@ -81,18 +81,20 @@ BEGIN
   INSERT INTO users (nuid, email, full_name, roles, graduation_year, major, github_username) VALUES
     (chief1, 'seed.chief1@northeastern.edu', 'Morgan Chief', '{applicant}', 2027, 'Computer Science', 'seed-morgan'),
     (chief2, 'seed.chief2@northeastern.edu', 'Riley Chief', '{applicant}', 2027, 'Design', 'seed-riley');
-  INSERT INTO users (nuid, email, full_name, roles, graduation_year, major, github_username, returner)
+  INSERT INTO users (nuid, email, full_name, roles, graduation_year, major, github_username, returner_kind)
   SELECT leads[i], 'seed.lead' || i || '@northeastern.edu', firsts[i + 10] || ' ' || lasts[i + 4] || ' (Lead)',
-         '{applicant}', 2027 + i % 2, majors[1 + i % 6], 'seed-lead-' || i, true
+       '{applicant}', 2027 + i % 2, majors[1 + i % 6], 'seed-lead-' || i,
+         ('{generate,software,data,games,hardware,orgstrat}'::returner_kind[])[i]
   FROM generate_series(1, 6) i;
-  INSERT INTO users (nuid, email, full_name, roles, graduation_year, major, returner)
-  SELECT '90000002' || i, 'seed.member' || i || '@northeastern.edu', firsts[i + 2] || ' ' || lasts[i + 12],
-         '{applicant}', 2028, majors[i], true
+INSERT INTO users (nuid, email, full_name, roles, graduation_year, major, returner_kind)
+SELECT '90000002' || i, 'seed.member' || i || '@northeastern.edu', firsts[i + 2] || ' ' || lasts[i + 12],
+       '{applicant}', 2028, majors[i], 'generate'::returner_kind
   FROM generate_series(1, 2) i;
-  INSERT INTO users (nuid, email, full_name, roles, graduation_year, major, github_username, returner)
+  INSERT INTO users (nuid, email, full_name, roles, graduation_year, major, github_username, returner_kind)
   SELECT '9000010' || lpad(i::text, 2, '0'), 'seed.applicant' || i || '@northeastern.edu',
          firsts[1 + (i - 1) % 20] || ' ' || lasts[1 + (i * 7) % 20],
-         '{applicant}', 2027 + i % 3, majors[1 + i % 6], 'seed-applicant-' || i, i % 9 = 0
+      '{applicant}', 2027 + i % 3, majors[1 + i % 6], 'seed-applicant-' || i,
+      CASE WHEN i % 9 = 0 THEN ('{generate,software,data,games,hardware,orgstrat}'::returner_kind[])[1 + (i / 9) % 6] END
   FROM generate_series(1, 40) i;
 
   -- Leads and chiefs are per cycle. Chief 1 runs Software, chief 2 Design.
