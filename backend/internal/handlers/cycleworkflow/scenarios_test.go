@@ -267,6 +267,15 @@ func TestScenarioSetupLocksOnceReleased(t *testing.T) {
 	testutil.WantStatus(t, svc.RequireSetupVisible(f.as(f.leadA), f.cycleA, workflow.SetupInterviewScript), http.StatusNotFound)
 }
 
+func TestScenarioReviewQuestionsEditableOnceReleased(t *testing.T) {
+	f := newFixture(t)
+	svc := workflow.NewService(f.db)
+	f.exec("INSERT INTO opening_steps (cycle_id, role_id, step, released_at) VALUES (?, ?, 'reviews', now())", f.cycleA, f.roleA)
+	f.must(svc.RequireSetupEditable(f.as(f.chiefA), f.cycleA, f.roleA, workflow.SetupReviewRubric))
+	f.must(svc.RequireSetupEditable(f.as(f.chiefA), f.cycleA, "", workflow.SetupReviewRubric))
+	needsConfirm(t, svc.RequireSetupEditable(f.as(f.chiefA), f.cycleA, f.roleA, workflow.SetupReviewTeam))
+}
+
 func TestScenarioPreferenceListDeadline(t *testing.T) {
 	f := newFixture(t)
 	svc := workflow.NewService(f.db)

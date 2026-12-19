@@ -75,7 +75,6 @@ export type PositionState = {
   name: string
   applicants: number
   closesAt: Date | null
-  closed: boolean
   hasRubric: boolean
   assigned: number
   reviewed: number
@@ -117,7 +116,6 @@ export function usePositions() {
       applicants:
         summaries.find((s) => s.role_id === roleId)?.submission_count ?? 0,
       closesAt,
-      closed: openingIn(workflow, 'applications', roleId)?.state === 'closed',
       hasRubric: reviewQuestions.some(
         (q) =>
           q.question_type === 'score' && (!q.role_id || q.role_id === roleId)
@@ -411,13 +409,9 @@ function AssignBoard({
   const most = Math.max(1, ...loads.map((l) => l.now + l.plus))
 
   const rows = board.filter((r) => r.roleId === position.roleId)
-  // While applications are still open, late applicants need reviewers after release too.
+  // Stays on after release: it only fills applicants still short of reviewers.
   const blockedAuto =
-    released(position) && position.closed
-      ? 'Reviews are already out for this opening'
-      : shortIn(position.roleId) === 0
-        ? 'Everyone has enough reviewers'
-        : null
+    shortIn(position.roleId) === 0 ? 'Everyone has enough reviewers' : null
   const route = routing?.routes.find((x) => x.roleId === position.roleId)
   const routedOf = (r: BoardEntry) => routing?.byApp[r.applicationId]
   const inRoute = rows.filter((r) =>
@@ -867,19 +861,39 @@ function ReleaseControls({
   const step = releaseAction(p)
   const due = p.reviewClosesAt
   const [confirm, setConfirm] = useState(false)
+  const [confirmUndo, setConfirmUndo] = useState(false)
 
-  async function release() {
+  async function release(released: boolean) {
     try {
-      await update.mutateAsync({
-        roleId: p.roleId,
-        step: 'reviews',
-        released: true,
-      })
+      await update.mutateAsync({ roleId: p.roleId, step: 'reviews', released })
       setConfirm(false)
+      setConfirmUndo(false)
     } catch (err) {
       toast(apiErrorDetail(err), { variant: 'error' })
     }
   }
+
+  const unrelease = (
+    <>
+      <button
+        type="button"
+        disabled={update.isPending}
+        onClick={() => setConfirmUndo(true)}
+        className="text-text-muted hover:text-ink text-sm underline decoration-dotted underline-offset-4"
+      >
+        Unrelease
+      </button>
+      <ConfirmDialog
+        open={confirmUndo}
+        onOpenChange={setConfirmUndo}
+        title={`Unrelease reviews for ${p.name}?`}
+        description="Reviewers lose access until you release again. Assignments and submitted reviews are kept."
+        confirmLabel="Unrelease"
+        pending={update.isPending}
+        onConfirm={() => release(false)}
+      />
+    </>
+  )
 
   if (step === 'write-form')
     return (
@@ -902,6 +916,7 @@ function ReleaseControls({
             label={`closes ${due ? formatDeadline(due) : ''}`}
           />
         )}
+        {unrelease}
       </span>
     )
   if (step === 'closed')
@@ -912,6 +927,7 @@ function ReleaseControls({
         {withDeadline && (
           <ReviewDeadline cycleId={cycleId} position={p} label="Extend" />
         )}
+        {unrelease}
       </span>
     )
   const blocked = p.blocked
@@ -946,7 +962,7 @@ function ReleaseControls({
         description="Reviewers can start scoring. After this, removing a reviewer asks you to confirm and drops their unfinished review. Reviews close on their own at the due date."
         confirmLabel="Release"
         pending={update.isPending}
-        onConfirm={release}
+        onConfirm={() => release(true)}
       />
     </span>
   )

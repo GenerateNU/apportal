@@ -206,7 +206,8 @@ func (s *Service) AssignmentPermissions(ctx context.Context, cycleID string, w W
 }
 
 // RequireSetupEditable lets chiefs edit a step's setup freely until it is released for an opening (any opening when roleID
-// is empty); after that people may have seen it, so an edit is an override. A step the cycle doesn't run has no setup.
+// is empty); after that people may have seen it, so an edit is an override (review questions excepted). A step the cycle
+// doesn't run has no setup.
 func (s *Service) RequireSetupEditable(ctx context.Context, cycleID, roleID string, w Work) error {
 	return s.RequireSetupsEditable(ctx, cycleID, SetupTarget{RoleID: roleID, Work: w})
 }
@@ -255,7 +256,8 @@ func (f *CycleState) setupOps(c Caller, w Work, roleID string) ([]Operation, err
 	ops := make([]Operation, 0, len(roles))
 	for _, r := range roles {
 		op := c.operation(OpEditSetup, step, r)
-		if f.Released(r, step) {
+		// Review questions stay editable after release; answers block a delete and lock a scored scale.
+		if f.Released(r, step) && w != SetupReviewRubric {
 			op.Level, op.Reason = LevelOverride, fmt.Sprintf("%s is already released for %s, so people may have seen this", Label(step), f.RoleName(r))
 		}
 		ops = append(ops, op)
