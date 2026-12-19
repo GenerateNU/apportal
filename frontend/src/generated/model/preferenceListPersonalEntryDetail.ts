@@ -7,6 +7,7 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
+import type { PreferenceListPersonalEntryDetailReturnerKind } from './preferenceListPersonalEntryDetailReturnerKind';
 
 export interface PreferenceListPersonalEntryDetail {
   application_id: string;
@@ -20,6 +21,7 @@ export interface PreferenceListPersonalEntryDetail {
   rank: number;
   reasoning?: string;
   returner: boolean;
+  returner_kind: PreferenceListPersonalEntryDetailReturnerKind;
   role_id: string;
   role_returner: boolean;
   updated_at: string;

@@ -18,7 +18,7 @@ export interface UpdateUserInputBody {
   github_username?: string;
   graduation_year?: number;
   major?: string;
-  /** Marks someone who has worked on a Generate project before */
-  returner?: boolean;
+  /** Sets the returner kind; clear it with PUT /applications/{id}/returner */
+  returner_kind?: string;
   roles?: UpdateUserInputBodyRoles;
 }
