@@ -104,6 +104,7 @@ export type OpeningRoute = {
 }
 export type RoutedApplication = {
   options: string[]
+  interviewOption?: string
   reviewers: string[]
   interviewers: string[]
   recordingReviewers: string[]
@@ -123,6 +124,7 @@ export function useRouting(cycleId: string) {
       for (const a of r.applications ?? [])
         byApp[a.application_id] = {
           options: a.options ?? [],
+          interviewOption: a.interview_option || undefined,
           reviewers: a.reviewers ?? [],
           interviewers: a.interviewers ?? [],
           recordingReviewers: a.recording_reviewers ?? [],
@@ -303,6 +305,7 @@ export type BoardEntry = {
     name: string
     submitted: boolean
     started: boolean
+    routeOption?: string
   }[]
 }
 
@@ -335,6 +338,7 @@ export function useReviewBoard(
           name: x.full_name,
           submitted: x.submitted,
           started: x.started,
+          routeOption: x.route_option || undefined,
         })),
       })),
     enabled: !!cycleId,

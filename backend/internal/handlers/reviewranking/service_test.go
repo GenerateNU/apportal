@@ -94,14 +94,21 @@ func (f *fakeStore) ListScores(context.Context, string, string) ([]ScoreRow, err
 func (f *fakeStore) ListOverrides(context.Context, string, string) (map[string]bool, error) {
 	return f.overrides, nil
 }
-func (f *fakeStore) GetCutoff(context.Context, string, string) (*models.ReviewCutoff, error) {
-	return f.cutoff, nil
+func (f *fakeStore) ListCutoffs(context.Context, string, string) (map[string]*models.ReviewCutoff, error) {
+	return map[string]*models.ReviewCutoff{"": f.cutoff}, nil
+}
+func (f *fakeStore) Routing(context.Context, string, string) (Routing, error) {
+	return Routing{}, nil
+}
+func (f *fakeStore) SetInterviewRoutes(context.Context, map[string]string, string) error {
+	f.writes = append(f.writes, "interview-routes")
+	return nil
 }
 func (f *fakeStore) UpsertCutoff(_ context.Context, c models.ReviewCutoff) (models.ReviewCutoff, error) {
 	f.writes = append(f.writes, "upsert-cutoff")
 	return c, nil
 }
-func (f *fakeStore) DeleteCutoff(context.Context, string, string) error {
+func (f *fakeStore) DeleteCutoff(context.Context, string, string, string) error {
 	f.writes = append(f.writes, "delete-cutoff")
 	return nil
 }
@@ -204,7 +211,7 @@ var routes = map[string]call{
 		return err
 	},
 	"delete cutoff": func(ctx context.Context, s *rankingService) error {
-		_, err := s.deleteCutoff(ctx, &OpeningInput{ID: cycleID, RoleID: roleID})
+		_, err := s.deleteCutoff(ctx, &CutoffInput{ID: cycleID, RoleID: roleID})
 		return err
 	},
 	"put override": func(ctx context.Context, s *rankingService) error {

@@ -13,6 +13,7 @@ type LeadAssignment struct {
 	LeadNUID      string      `json:"lead_nuid" gorm:"not null;index:idx_lead_assignments_lead;uniqueIndex:tl_assignments_application_id_tl_nuid_key,priority:2"`
 	AssignedBy    string      `json:"assigned_by" gorm:"not null"`
 	AssignedAt    time.Time   `json:"assigned_at" gorm:"not null;default:now()"`
+	RouteOption   *string     `json:"route_option,omitempty" doc:"The routed option (e.g. a discipline) this review scores the applicant for" gorm:"type:text"`
 	Application   Application `json:"-" gorm:"foreignKey:ApplicationID;references:ID;constraint:OnDelete:CASCADE"`
 	Lead          User        `json:"-" gorm:"foreignKey:LeadNUID;references:NUID"`
 	Assigner      User        `json:"-" gorm:"foreignKey:AssignedBy;references:NUID"`
@@ -316,6 +317,7 @@ type ReviewConflict struct {
 type ReviewCutoff struct {
 	CycleID   string     `json:"cycle_id" gorm:"primaryKey;type:uuid"`
 	RoleID    string     `json:"role_id" gorm:"primaryKey;type:uuid"`
+	Option    string     `json:"option" doc:"The routed option this cutoff ranks; empty for the opening's unsplit ranking" gorm:"primaryKey;type:text;not null;default:''"`
 	Mode      CutoffMode `json:"mode" gorm:"type:text;not null;check:review_cutoffs_mode_check,mode IN ('min_score','top_n')"`
 	Value     float64    `json:"value" doc:"Minimum normalized score for min_score; how many to take for top_n" gorm:"type:double precision;not null"`
 	UpdatedBy string     `json:"updated_by" gorm:"not null"`
@@ -335,8 +337,20 @@ type ReviewCutoffOverride struct {
 	Setter        User        `json:"-" gorm:"foreignKey:SetBy;references:NUID"`
 }
 
+// InterviewRoute narrows an applicant's interview routing to one of their routed options.
+type InterviewRoute struct {
+	ApplicationID string      `json:"application_id" gorm:"primaryKey;type:uuid"`
+	Option        string      `json:"option" gorm:"type:text;not null"`
+	SetBy         string      `json:"set_by" gorm:"not null"`
+	UpdatedAt     time.Time   `json:"updated_at" gorm:"not null;default:now()"`
+	Application   Application `json:"-" gorm:"foreignKey:ApplicationID;references:ID;constraint:OnDelete:CASCADE"`
+	Setter        User        `json:"-" gorm:"foreignKey:SetBy;references:NUID"`
+}
+
 type ReviewRanking struct {
-	Cutoff    *ReviewCutoff        `json:"cutoff"`
+	Cutoff    *ReviewCutoff        `json:"cutoff" doc:"The unsplit ranking's cutoff; when split, the cutoff for applicants with no routed option"`
+	Options   []string             `json:"options,omitempty" doc:"The routed options scores are split by; empty when the opening isn't routed"`
+	Cutoffs   []ReviewCutoff       `json:"cutoffs" doc:"Every saved cutoff, one per option"`
 	ReviewsIn bool                 `json:"reviews_in" doc:"Every assigned review is submitted or the review due date has passed; until then only applicants with every review in can advance, and the rest stay in review"`
 	Entries   []ReviewRankingEntry `json:"entries"`
 }
@@ -352,4 +366,15 @@ type ReviewRankingEntry struct {
 	Override        *bool            `json:"override,omitempty" doc:"A manual include (true) or exclude (false)"`
 	Included        bool             `json:"included" doc:"The override if set, otherwise above_cutoff"`
 	ReviewsComplete bool             `json:"reviews_complete" doc:"Every review it needs is in, or reviews are over for the opening; only these can advance"`
+	OptionScores    []OptionScore    `json:"option_scores,omitempty" doc:"When split: a score per routed option the applicant picked, from that option's reviews; option \"\" for applicants with none"`
+	InterviewOption string           `json:"interview_option,omitempty" doc:"The option their interview is for, once chosen"`
+}
+
+type OptionScore struct {
+	Option          string   `json:"option"`
+	ReviewCount     int      `json:"review_count"`
+	NormalizedScore *float64 `json:"normalized_score,omitempty"`
+	ScaledAverage   *float64 `json:"scaled_average,omitempty"`
+	Rank            *int     `json:"rank,omitempty" doc:"1-based within this option"`
+	AboveCutoff     bool     `json:"above_cutoff" doc:"Passes this option's cutoff"`
 }

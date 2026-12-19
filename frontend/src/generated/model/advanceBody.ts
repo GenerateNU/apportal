@@ -8,6 +8,7 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 import type { AdvanceBodyApplicationIds } from './advanceBodyApplicationIds';
+import type { AdvanceBodyInterviewOptions } from './advanceBodyInterviewOptions';
 
 export interface AdvanceBody {
   /** A URL to the JSON Schema for this object. */
@@ -17,4 +18,6 @@ export interface AdvanceBody {
    * @maxItems 200
    */
   application_ids?: AdvanceBodyApplicationIds;
+  /** Application ID to the routed option their interview is for. Unset: the one option they passed, if only one */
+  interview_options?: AdvanceBodyInterviewOptions;
 }

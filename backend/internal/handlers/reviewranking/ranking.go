@@ -2,6 +2,7 @@ package reviewranking
 
 import (
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/GenerateNU/apportal/backend/internal/models"
@@ -115,6 +116,12 @@ func Rank(apps []AppRow, scores []ScoreRow, cutoff *models.ReviewCutoff, overrid
 		entries[i] = e
 	}
 
+	sortEntries(entries)
+	mark(entries, cutoff, overrides)
+	return entries
+}
+
+func sortEntries(entries []models.ReviewRankingEntry) {
 	sort.SliceStable(entries, func(i, j int) bool {
 		a, b := entries[i], entries[j]
 		if (a.NormalizedScore == nil) != (b.NormalizedScore == nil) {
@@ -131,7 +138,9 @@ func Rank(apps []AppRow, scores []ScoreRow, cutoff *models.ReviewCutoff, overrid
 		}
 		return a.ApplicationID < b.ApplicationID
 	})
+}
 
+func mark(entries []models.ReviewRankingEntry, cutoff *models.ReviewCutoff, overrides map[string]bool) {
 	bar := cutoffScore(cutoff, entries)
 	for i := range entries {
 		e := &entries[i]
@@ -139,6 +148,67 @@ func Rank(apps []AppRow, scores []ScoreRow, cutoff *models.ReviewCutoff, overrid
 			e.Rank = ptr(i + 1)
 			e.AboveCutoff = bar != nil && *e.NormalizedScore >= *bar
 		}
+		e.Included = e.AboveCutoff
+		if inc, ok := overrides[e.ApplicationID]; ok {
+			e.Override = ptr(inc)
+			e.Included = inc
+		}
+	}
+}
+
+// RankSplit ranks each routed option on its own reviews against its own cutoff, plus a lane ("") for applicants
+// with no option. An applicant's overall score is their best option's; they pass if any option passes.
+func RankSplit(apps []AppRow, scores []ScoreRow, cutoffs map[string]*models.ReviewCutoff, overrides map[string]bool, r Routing) []models.ReviewRankingEntry {
+	entries := make([]models.ReviewRankingEntry, len(apps))
+	at := make(map[string]int, len(apps))
+	for i, a := range apps {
+		entries[i] = models.ReviewRankingEntry{ApplicationID: a.ID, Stage: a.Stage, InterviewOption: r.Interview[a.ID]}
+		at[a.ID] = i
+	}
+	for _, opt := range append(slices.Clone(r.Options), "") {
+		in := func(id string) bool {
+			if opt == "" {
+				return len(r.Picked[id]) == 0
+			}
+			return slices.Contains(r.Picked[id], opt)
+		}
+		var lane []AppRow
+		for _, a := range apps {
+			if in(a.ID) {
+				lane = append(lane, a)
+			}
+		}
+		if len(lane) == 0 {
+			continue
+		}
+		var laneScores []ScoreRow
+		for _, sc := range scores {
+			if in(sc.ApplicationID) && (opt == "" || sc.Option == opt) {
+				laneScores = append(laneScores, sc)
+			}
+		}
+		for _, le := range Rank(lane, laneScores, cutoffs[opt], nil) {
+			e := &entries[at[le.ApplicationID]]
+			e.OptionScores = append(e.OptionScores, models.OptionScore{Option: opt, ReviewCount: le.ReviewCount,
+				NormalizedScore: le.NormalizedScore, ScaledAverage: le.ScaledAverage, Rank: le.Rank, AboveCutoff: le.AboveCutoff})
+		}
+	}
+	for i := range entries {
+		e := &entries[i]
+		for _, o := range e.OptionScores {
+			e.ReviewCount += o.ReviewCount
+			if o.NormalizedScore != nil && (e.NormalizedScore == nil || *o.NormalizedScore > *e.NormalizedScore) {
+				e.NormalizedScore, e.ScaledAverage = o.NormalizedScore, o.ScaledAverage
+			}
+		}
+	}
+	sortEntries(entries)
+	for i := range entries {
+		e := &entries[i]
+		if e.NormalizedScore != nil {
+			e.Rank = ptr(i + 1)
+		}
+		e.AboveCutoff = slices.ContainsFunc(e.OptionScores, func(o models.OptionScore) bool { return o.AboveCutoff })
 		e.Included = e.AboveCutoff
 		if inc, ok := overrides[e.ApplicationID]; ok {
 			e.Override = ptr(inc)

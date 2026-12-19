@@ -15,6 +15,7 @@ type BoardReviewer struct {
 	FullName     string `json:"full_name"`
 	Started      bool   `json:"started" doc:"Has a review, submitted or not"`
 	Submitted    bool   `json:"submitted"`
+	RouteOption  string `json:"route_option,omitempty" doc:"The routed option this review scores the applicant for"`
 }
 
 type BoardRow struct {
@@ -95,7 +96,7 @@ func buildBoard(apps []models.ApplicationSummary, reviewers []assignedReviewer) 
 	byApp := map[string][]BoardReviewer{}
 	for _, r := range reviewers {
 		byApp[r.ApplicationID] = append(byApp[r.ApplicationID], BoardReviewer{
-			AssignmentID: r.ID, LeadNUID: r.LeadNUID, FullName: r.FullName, Started: r.Started, Submitted: r.Submitted,
+			AssignmentID: r.ID, LeadNUID: r.LeadNUID, FullName: r.FullName, Started: r.Started, Submitted: r.Submitted, RouteOption: r.RouteOption,
 		})
 	}
 	out := make([]BoardRow, len(apps))

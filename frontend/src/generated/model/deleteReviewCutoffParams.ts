@@ -13,4 +13,8 @@ export type DeleteReviewCutoffParams = {
  * Applicant role
  */
 role_id: string;
+/**
+ * The routed option's cutoff; empty for the unsplit one
+ */
+option?: string;
 };

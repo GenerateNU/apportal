@@ -12,4 +12,6 @@ export interface CreateLeadAssignmentInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   lead_nuid: string;
+  /** For a routed applicant, the option this review is for; defaults to the reviewer's least-covered one */
+  route_option?: string;
 }

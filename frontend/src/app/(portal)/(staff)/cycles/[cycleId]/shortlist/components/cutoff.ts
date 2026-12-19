@@ -15,15 +15,45 @@ export function cutoffScore(
   )
 }
 
-export function previewEntries(
+// elsewhere: passes another routed option's cutoff, which keeps them in whatever this one says.
+export type RankRow = ReviewRankingEntry & { elsewhere: boolean }
+
+// The entries one routed option ranks, carrying that option's score; null is the unsplit ranking.
+export function laneView(
   entries: ReviewRankingEntry[],
-  draft: CutoffDraft
-) {
-  const bar = cutoffScore(entries, draft)
-  return entries.map((e) => {
+  lane: string | null
+): RankRow[] {
+  if (lane === null) return entries.map((e) => ({ ...e, elsewhere: false }))
+  const rows: RankRow[] = []
+  for (const e of entries) {
+    const own = e.option_scores?.find((o) => o.option === lane)
+    if (!own) continue
+    rows.push({
+      ...e,
+      review_count: own.review_count,
+      normalized_score: own.normalized_score,
+      scaled_average: own.scaled_average,
+      rank: own.rank,
+      above_cutoff: own.above_cutoff,
+      elsewhere: !!e.option_scores?.some(
+        (o) => o.option !== lane && o.above_cutoff
+      ),
+    })
+  }
+  return rows.sort(
+    (a, b) =>
+      (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
+      a.application_id.localeCompare(b.application_id)
+  )
+}
+
+export function previewEntries(rows: RankRow[], draft: CutoffDraft) {
+  const bar = cutoffScore(rows, draft)
+  return rows.map((e) => {
     const above =
       bar != null && e.normalized_score != null && e.normalized_score >= bar
-    return { ...e, above_cutoff: above, included: e.override ?? above }
+    const passes = above || e.elsewhere
+    return { ...e, above_cutoff: above, passes, included: e.override ?? passes }
   })
 }
 

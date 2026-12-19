@@ -40,6 +40,7 @@ type assignedReviewer struct {
 	FullName      string
 	Submitted     bool
 	Started       bool
+	RouteOption   string
 }
 
 type ReviewDB struct {
@@ -96,7 +97,7 @@ func (r *ReviewDB) ReviewersFor(ctx context.Context, applicationIDs []string) ([
 func reviewersQuery(db *gorm.DB, cycleID string, stages []models.ApplicationStage) *gorm.DB {
 	return db.Table("lead_assignments la").
 		Select(`la.id, la.application_id, la.lead_nuid, COALESCE(u.full_name, la.lead_nuid) AS full_name,
-			wr.submitted_at IS NOT NULL AS submitted, wr.id IS NOT NULL AS started`).
+			wr.submitted_at IS NOT NULL AS submitted, wr.id IS NOT NULL AS started, COALESCE(la.route_option, '') AS route_option`).
 		Joins("JOIN applications a ON a.id = la.application_id").
 		Joins("LEFT JOIN users u ON u.nuid = la.lead_nuid").
 		Joins("LEFT JOIN written_reviews wr ON wr.application_id = la.application_id AND wr.reviewer_nuid = la.lead_nuid").
@@ -118,7 +119,8 @@ func reviewersQuery(db *gorm.DB, cycleID string, stages []models.ApplicationStag
 func (r *ReviewDB) SaveAssignments(ctx context.Context, pairs []assign.Pair, assignedBy string) (int, error) {
 	rows := make([]leadassignment.LeadAssignmentPair, len(pairs))
 	for i, p := range pairs {
-		rows[i] = leadassignment.LeadAssignmentPair{ApplicationID: p.ApplicationID, LeadNUID: p.LeadNUID}
+		app, option := splitUnit(p.ApplicationID)
+		rows[i] = leadassignment.LeadAssignmentPair{ApplicationID: app, LeadNUID: p.LeadNUID, RouteOption: option}
 	}
 	return leadassignment.NewLeadAssignmentDB(r.db).CreateLeadAssignments(ctx, rows, assignedBy)
 }

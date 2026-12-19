@@ -2,12 +2,14 @@ package reviewranking
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/GenerateNU/apportal/backend/internal/models"
+	"github.com/GenerateNU/apportal/backend/internal/staffing"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
 )
 
@@ -41,8 +43,9 @@ func (r *RankingDB) ListScores(ctx context.Context, cycleID, roleID string) ([]S
 
 func scoresQuery(db *gorm.DB, cycleID, roleID string) *gorm.DB {
 	return db.Table("written_review_answers wra").
-		Select("wr.application_id, wr.reviewer_nuid, wra.review_question_id, wra.score, rq.score_min, rq.score_max, rq.ranked").
+		Select("wr.application_id, wr.reviewer_nuid, wra.review_question_id, wra.score, rq.score_min, rq.score_max, rq.ranked, COALESCE(la.route_option, '') AS option").
 		Joins("JOIN written_reviews wr ON wr.id = wra.review_id").
+		Joins("LEFT JOIN lead_assignments la ON la.application_id = wr.application_id AND la.lead_nuid = wr.reviewer_nuid").
 		Joins("JOIN applications a ON a.id = wr.application_id").
 		Joins("JOIN review_questions rq ON rq.id = wra.review_question_id").
 		Where("a.cycle_id = ? AND a.role_id = ? AND wr.submitted_at IS NOT NULL AND wra.score IS NOT NULL AND rq.question_type = ? AND rq.ranked",
@@ -67,23 +70,83 @@ func (r *RankingDB) ListOverrides(ctx context.Context, cycleID, roleID string) (
 	return out, nil
 }
 
-func (r *RankingDB) GetCutoff(ctx context.Context, cycleID, roleID string) (*models.ReviewCutoff, error) {
-	var c models.ReviewCutoff
-	err := r.db.WithContext(ctx).Where("cycle_id = ? AND role_id = ?", cycleID, roleID).Take(&c).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
+func (r *RankingDB) ListCutoffs(ctx context.Context, cycleID, roleID string) (map[string]*models.ReviewCutoff, error) {
+	var rows []models.ReviewCutoff
+	if err := r.db.WithContext(ctx).Where("cycle_id = ? AND role_id = ?", cycleID, roleID).Order("option").Find(&rows).Error; err != nil {
 		return nil, err
 	}
-	return &c, nil
+	out := make(map[string]*models.ReviewCutoff, len(rows))
+	for i := range rows {
+		out[rows[i].Option] = &rows[i]
+	}
+	return out, nil
+}
+
+// Routing lists the opening's mapped options in the question's order, and who picked which.
+func (r *RankingDB) Routing(ctx context.Context, cycleID, roleID string) (Routing, error) {
+	db := r.db.WithContext(ctx)
+	out := Routing{Picked: map[string][]string{}, Interview: map[string]string{}}
+	var q models.Question
+	err := db.Table("questions q").Select("q.options").
+		Joins("JOIN opening_routes o ON o.question_id = q.id").Where("o.role_id = ?", roleID).Take(&q).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return out, nil
+	}
+	if err != nil {
+		return out, err
+	}
+	o, err := staffing.LoadOpenings(db, cycleID)
+	if err != nil {
+		return out, err
+	}
+	var choices []string
+	_ = json.Unmarshal(q.Options, &choices)
+	for _, c := range choices {
+		if len(o.Routes[roleID][c]) > 0 {
+			out.Options = append(out.Options, c)
+		}
+	}
+	for id, p := range o.Routed {
+		if p.RoleID != roleID {
+			continue
+		}
+		if len(p.Options) > 0 {
+			out.Picked[id] = p.Options
+		}
+		if p.Interview != "" {
+			out.Interview[id] = p.Interview
+		}
+	}
+	return out, nil
+}
+
+// SetInterviewRoutes records each application's interview option; an empty option clears it.
+func (r *RankingDB) SetInterviewRoutes(ctx context.Context, routes map[string]string, setBy string) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for id, option := range routes {
+			if option == "" {
+				if err := tx.Where("application_id = ?", id).Delete(&models.InterviewRoute{}).Error; err != nil {
+					return err
+				}
+				continue
+			}
+			row := models.InterviewRoute{ApplicationID: id, Option: option, SetBy: setBy}
+			if err := tx.Select("application_id", "option", "set_by").Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "application_id"}},
+				DoUpdates: clause.Assignments(map[string]any{"option": option, "set_by": setBy, "updated_at": gorm.Expr("now()")}),
+			}).Create(&row).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (r *RankingDB) UpsertCutoff(ctx context.Context, c models.ReviewCutoff) (models.ReviewCutoff, error) {
-	err := r.db.WithContext(ctx).Select("cycle_id", "role_id", "mode", "value", "updated_by").
+	err := r.db.WithContext(ctx).Select("cycle_id", "role_id", "option", "mode", "value", "updated_by").
 		Clauses(
 			clause.OnConflict{
-				Columns:   []clause.Column{{Name: "cycle_id"}, {Name: "role_id"}},
+				Columns:   []clause.Column{{Name: "cycle_id"}, {Name: "role_id"}, {Name: "option"}},
 				DoUpdates: clause.AssignmentColumns([]string{"mode", "value", "updated_by"}),
 			},
 			clause.Returning{},
@@ -92,8 +155,8 @@ func (r *RankingDB) UpsertCutoff(ctx context.Context, c models.ReviewCutoff) (mo
 	return c, utils.DBErr(err)
 }
 
-func (r *RankingDB) DeleteCutoff(ctx context.Context, cycleID, roleID string) error {
-	return r.db.WithContext(ctx).Where("cycle_id = ? AND role_id = ?", cycleID, roleID).Delete(&models.ReviewCutoff{}).Error
+func (r *RankingDB) DeleteCutoff(ctx context.Context, cycleID, roleID, option string) error {
+	return r.db.WithContext(ctx).Where("cycle_id = ? AND role_id = ? AND option = ?", cycleID, roleID, option).Delete(&models.ReviewCutoff{}).Error
 }
 
 // ApplicationOpening is the cycle and role an application belongs to.

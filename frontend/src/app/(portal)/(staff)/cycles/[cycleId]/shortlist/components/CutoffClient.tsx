@@ -43,7 +43,13 @@ import {
 import { useReviewBoard } from '@/lib/queries/reviewer-pools'
 import { useCycleScope } from '@/hooks/useCycleScope'
 import { ApplicationDetail } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ApplicationDetail'
-import { ADVANCEABLE_STAGES, type CutoffDraft, previewEntries } from './cutoff'
+import {
+  ADVANCEABLE_STAGES,
+  type CutoffDraft,
+  laneView,
+  previewEntries,
+} from './cutoff'
+import type { ReviewRankingEntry } from '@/generated/model/reviewRankingEntry'
 import { useCycleHref } from '@/hooks/useCycleHref'
 import { useStoredFlag } from '@/hooks/useStoredFlag'
 import { useChiefReviewsByApplicationIds } from '@/lib/queries/chief-reviews'
@@ -187,10 +193,34 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   const clearOverrides = useClearOverrides(cycleId, roleId)
   const advance = useAdvanceShortlist(cycleId, roleId)
 
-  const saved: CutoffDraft = ranking?.cutoff
-    ? { mode: ranking.cutoff.mode as CutoffMode, value: ranking.cutoff.value }
+  // Routed openings rank each option on its own, with its own cutoff.
+  const options = ranking?.options ?? []
+  const split = options.length > 0
+  const lanes = split
+    ? [
+        ...options,
+        ...((ranking?.entries ?? []).some((e) =>
+          e.option_scores?.some((o) => o.option === '')
+        )
+          ? ['']
+          : []),
+      ]
+    : []
+  const [lanePick, setLanePick] = useState<string | null>(null)
+  const lane = split
+    ? lanePick !== null && lanes.includes(lanePick)
+      ? lanePick
+      : options[0]
+    : null
+  const laneKey = lane ?? ''
+  const savedCutoff = split
+    ? ranking?.cutoffs?.find((c) => (c.option ?? '') === laneKey)
+    : ranking?.cutoff
+  const saved: CutoffDraft = savedCutoff
+    ? { mode: savedCutoff.mode as CutoffMode, value: savedCutoff.value }
     : { mode: 'none', value: 0 }
   const [draft, setDraft] = useState<CutoffDraft | null>(null)
+  const [interviewFor, setInterviewFor] = useState<Record<string, string>>({})
   const current = draft ?? saved
   const dirty =
     !!draft && (draft.mode !== saved.mode || draft.value !== saved.value)
@@ -202,15 +232,35 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     const t = setTimeout(
       () =>
         saveCutoff(
-          current.mode === 'none'
-            ? null
-            : { mode: current.mode, value: current.value },
+          {
+            option: laneKey,
+            cutoff:
+              current.mode === 'none'
+                ? null
+                : { mode: current.mode, value: current.value },
+          },
           { onError: (err) => toast(apiErrorDetail(err), { variant: 'error' }) }
         ),
       500
     )
     return () => clearTimeout(t)
-  }, [dirty, current.mode, current.value, saveCutoff, toast])
+  }, [dirty, current.mode, current.value, laneKey, saveCutoff, toast])
+
+  function pickLane(next: string) {
+    if (dirty && !Number.isNaN(current.value))
+      saveCutoff(
+        {
+          option: laneKey,
+          cutoff:
+            current.mode === 'none'
+              ? null
+              : { mode: current.mode, value: current.value },
+        },
+        { onError: (err) => toast(apiErrorDetail(err), { variant: 'error' }) }
+      )
+    setDraft(null)
+    setLanePick(next)
+  }
 
   const required = perApplicant(steps, 'reviews', 'reviewer')
   const order = steps.filter((s) => s.enabled).map((s) => s.step)
@@ -223,32 +273,57 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     [applications]
   )
   const entries = useMemo(
-    () => previewEntries(ranking?.entries ?? [], current),
-    [ranking, current]
+    () => previewEntries(laneView(ranking?.entries ?? [], lane), current),
+    [ranking, lane, current]
   )
+  // Picks span every option, with this one's cutoff previewed.
+  const overall = useMemo(() => {
+    const here = new Map(entries.map((e) => [e.application_id, e.included]))
+    return (ranking?.entries ?? []).map((e) => ({
+      ...e,
+      included: here.get(e.application_id) ?? e.included,
+    }))
+  }, [ranking, entries])
   const scored = questions.some((q) => q.question_type === 'score' && q.ranked)
 
   const chiefNuids = useCycleChiefNuids(cycleId)
   const [showVotes, setShowVotes] = useStoredFlag('shortlist-chief-votes', true)
   const entryIds = useMemo(
-    () => entries.map((e) => e.application_id),
-    [entries]
+    () => overall.map((e) => e.application_id),
+    [overall]
   )
   const { data: chiefReviews } = useChiefReviewsByApplicationIds(
     showVotes ? entryIds : []
   )
   const rows = entries
 
-  const inReview = entries.filter((e) => ADVANCEABLE_STAGES.has(e.stage))
+  const inReview = overall.filter((e) => ADVANCEABLE_STAGES.has(e.stage))
   const picked = inReview.filter((e) => e.included)
+  const laneInReview = entries.filter((e) => ADVANCEABLE_STAGES.has(e.stage))
+  const lanePicked = laneInReview.filter((e) => e.included)
   // Mid-review only the picked with every review in move on; the rest wait in review.
   const rolling = !ranking?.reviews_in
   const toAdvance = picked.filter((e) => e.reviews_complete)
   const waiting = picked.length - toAdvance.length
   const handPicked = inReview.filter((e) => e.override !== undefined).length
   const isOut = (stage: string) => stage === 'rejected' || stage === 'withdrawn'
-  const rejected = entries.filter((e) => isOut(e.stage)).length
-  const movedOn = entries.length - inReview.length - rejected
+  const rejected = overall.filter((e) => isOut(e.stage)).length
+  const movedOn = overall.length - inReview.length - rejected
+
+  // Who passed (or, picked by hand, applied for) more than one option chooses which to interview for.
+  const candidates = (e: ReviewRankingEntry) => {
+    const own = (e.option_scores ?? []).filter((o) => o.option !== '')
+    const passed = own.filter((o) => o.above_cutoff)
+    return (passed.length ? passed : own).sort(
+      (a, b) =>
+        (b.normalized_score ?? -Infinity) - (a.normalized_score ?? -Infinity)
+    )
+  }
+  const ambiguous = split
+    ? toAdvance.filter((e) => candidates(e).length > 1)
+    : []
+  const choiceFor = (e: ReviewRankingEntry) =>
+    interviewFor[e.application_id] ?? candidates(e)[0]?.option ?? ''
   const ranked = entries.filter((e) => e.rank != null).length
   const aboveCount = entries.filter((e) => e.above_cutoff).length
   const lastAbove = entries.reduce(
@@ -273,7 +348,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     try {
       await setOverride.mutateAsync({
         applicationId: e.application_id,
-        included: next === e.above_cutoff ? null : next,
+        included: next === e.passes ? null : next,
       })
     } catch (err) {
       toast(apiErrorDetail(err), { variant: 'error' })
@@ -282,7 +357,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
 
   async function selectAllOrNone() {
     setDraft(
-      picked.length
+      lanePicked.length
         ? { mode: 'none', value: 0 }
         : { mode: 'top_n', value: ranked }
     )
@@ -306,6 +381,9 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
       const moved = (
         await advance.mutateAsync({
           applicationIds: toAdvance.map((e) => e.application_id),
+          interviewOptions: Object.fromEntries(
+            ambiguous.map((e) => [e.application_id, choiceFor(e)])
+          ),
         })
       )?.moved
       setConfirmAdvance(false)
@@ -348,7 +426,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     )
   }
 
-  if (entries.length === 0) {
+  if (overall.length === 0) {
     return (
       <>
         <EmptyState
@@ -376,8 +454,39 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
       ) : null}
 
       <Card padding="none">
+        {split && (
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-gray-100 px-4 py-2">
+            {lanes.map((l) => (
+              <button
+                key={l || 'none'}
+                type="button"
+                onClick={() => pickLane(l)}
+                className={cn(
+                  'border px-2.5 py-1 text-sm transition-colors',
+                  l === lane
+                    ? 'border-ink bg-ink text-white'
+                    : 'text-text-muted hover:border-ink border-gray-200 bg-white'
+                )}
+              >
+                {l || 'No discipline'}
+                <span className="ml-1.5 text-xs tabular-nums opacity-70">
+                  {
+                    (ranking?.entries ?? []).filter((e) =>
+                      e.option_scores?.some((o) => o.option === l)
+                    ).length
+                  }
+                </span>
+              </button>
+            ))}
+            <span className="text-text-subtle ml-auto text-xs">
+              Each is ranked on its own reviews, with its own cutoff.
+            </span>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3">
-          <span className="text-ink text-sm">Advance</span>
+          <span className="text-ink text-sm">
+            Advance{split ? ` from ${laneKey || 'no discipline'}` : ''}
+          </span>
           <Select
             value={current.mode}
             onValueChange={(v) => setMode(v as CutoffDraft['mode'])}
@@ -439,16 +548,18 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                 <th className="w-10 px-3 py-2">
                   <Checkbox
                     checked={
-                      picked.length === 0
+                      lanePicked.length === 0
                         ? false
-                        : picked.length === inReview.length
+                        : lanePicked.length === laneInReview.length
                           ? true
                           : 'indeterminate'
                     }
-                    disabled={clearOverrides.isPending || inReview.length === 0}
+                    disabled={
+                      clearOverrides.isPending || laneInReview.length === 0
+                    }
                     onCheckedChange={selectAllOrNone}
                     aria-label={
-                      picked.length ? 'Select no one' : 'Select everyone'
+                      lanePicked.length ? 'Select no one' : 'Select everyone'
                     }
                   />
                 </th>
@@ -506,6 +617,24 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                       >
                         <span className="flex items-center gap-2">
                           {app?.full_name ?? 'Applicant'}
+                          {split &&
+                            (e.option_scores ?? [])
+                              .filter((o) => o.option !== laneKey && o.option)
+                              .map((o) => (
+                                <span
+                                  key={o.option}
+                                  title={`${o.option}: ${o.normalized_score?.toFixed(2) ?? 'no score yet'}`}
+                                  className={cn(
+                                    'border px-1.5 text-[10px] font-normal',
+                                    o.above_cutoff
+                                      ? 'border-emerald-300 text-emerald-700'
+                                      : 'text-text-subtle border-gray-200'
+                                  )}
+                                >
+                                  {o.option}
+                                  {o.above_cutoff ? ' ✓' : ''}
+                                </span>
+                              ))}
                           {incomplete && advanceable && (
                             <span className="text-xs font-normal text-amber-600">
                               {required - e.review_count} review
@@ -645,7 +774,49 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
         }
         pending={advance.isPending}
         onConfirm={advanceAll}
-      />
+      >
+        {ambiguous.length > 0 && (
+          <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+            <p className="text-text-muted text-sm">
+              These passed more than one discipline. Pick which one each
+              interviews for:
+            </p>
+            {ambiguous.map((e) => (
+              <div
+                key={e.application_id}
+                className="flex items-center justify-between gap-3 text-sm"
+              >
+                <span className="text-ink truncate">
+                  {byId.get(e.application_id)?.full_name ?? 'Applicant'}
+                </span>
+                <Select
+                  value={choiceFor(e)}
+                  onValueChange={(v) =>
+                    setInterviewFor((m) => ({ ...m, [e.application_id]: v }))
+                  }
+                >
+                  <SelectTrigger
+                    className="h-8 w-48"
+                    aria-label="Interview discipline"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {candidates(e).map((o) => (
+                      <SelectItem key={o.option} value={o.option}>
+                        {o.option}
+                        {o.normalized_score != null
+                          ? ` · ${o.normalized_score.toFixed(2)}`
+                          : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
+          </div>
+        )}
+      </ConfirmDialog>
 
       {opened && (
         <ApplicationDetail

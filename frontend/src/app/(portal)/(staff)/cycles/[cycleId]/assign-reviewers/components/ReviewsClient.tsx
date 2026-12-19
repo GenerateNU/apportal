@@ -361,15 +361,32 @@ function AssignBoard({
     ])
   }
   const added = plan?.new?.length ?? 0
-  const missing = (r: BoardEntry) =>
-    !current(r)
-      ? 0
-      : Math.max(
+  // Routed applicants need the full count from each option they picked.
+  const missing = (r: BoardEntry) => {
+    if (!current(r)) return 0
+    const options = routing?.byApp[r.applicationId]?.options ?? []
+    if (options.length === 0)
+      return Math.max(
+        0,
+        coverage -
+          r.reviewers.length -
+          (proposed.get(r.applicationId)?.length ?? 0)
+      )
+    const planned = (plan?.new ?? []).filter(
+      (p) => p.application_id === r.applicationId
+    )
+    return options.reduce(
+      (n, o) =>
+        n +
+        Math.max(
           0,
           coverage -
-            r.reviewers.length -
-            (proposed.get(r.applicationId)?.length ?? 0)
-        )
+            r.reviewers.filter((x) => x.routeOption === o).length -
+            planned.filter((p) => p.route_option === o).length
+        ),
+      0
+    )
+  }
   const shortIn = (id: string) =>
     board.filter((r) => r.roleId === id && missing(r) > 0).length
   const notes = (plan?.positions ?? []).flatMap((r) => {
@@ -637,6 +654,11 @@ function AssignBoard({
                             />
                           )}
                           <TruncatedName name={x.name} />
+                          {route && x.routeOption && (
+                            <span className="text-text-subtle">
+                              · {x.routeOption}
+                            </span>
+                          )}
                           {!x.submitted && current(r) && (
                             <button
                               type="button"

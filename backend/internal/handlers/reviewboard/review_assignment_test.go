@@ -411,7 +411,7 @@ func TestBuildOpeningsKeepsOnlyPoolWork(t *testing.T) {
 	reviewers := []assignedReviewer{{ApplicationID: "a2", LeadNUID: "l1"}, {ApplicationID: "gone", LeadNUID: "l1"}}
 	blocked := staffing.Blocked{}
 	blocked.Add("a1", "l2")
-	got := buildOpenings([]string{roleA, roleB}, map[string][]string{roleA: {"l1", "l2"}}, nil, 3, pool, reviewers, blocked)
+	got := buildOpenings([]string{roleA, roleB}, map[string][]string{roleA: {"l1", "l2"}}, routing{}, 3, pool, reviewers, blocked)
 	if !slices.Equal(got[0].appIDs, []string{"a1"}) || !got[0].blocked["a1"]["l2"] || got[0].coverage != 2 {
 		t.Errorf("opening A: %+v", got[0])
 	}
@@ -420,33 +420,73 @@ func TestBuildOpeningsKeepsOnlyPoolWork(t *testing.T) {
 	}
 }
 
-func TestBuildOpeningsSplitsRoutedApplicants(t *testing.T) {
+func routed(options map[string][]string, pools map[string][]string) routing {
+	return routing{options: options, pool: func(_, option string) []string { return pools[option] }}
+}
+
+func TestEachRoutedOptionGetsItsOwnReviewers(t *testing.T) {
 	pool := []models.ApplicationSummary{
 		app("a1", "u1", roleA, models.StageSubmitted), app("a2", "u2", roleA, models.StageSubmitted),
 		app("a3", "u3", roleA, models.StageSubmitted), app("a4", "u4", roleA, models.StageSubmitted),
 	}
-	routed := map[string][]string{"a2": {"l1"}, "a3": {"l1"}, "a4": {"l2", "l3"}}
-	got := buildOpenings([]string{roleA}, map[string][]string{roleA: {"l1", "l2", "l3"}}, routed, 2, pool, nil, staffing.Blocked{})
-	if len(got) != 3 {
-		t.Fatalf("want the opening plus two routed pools, got %d", len(got))
-	}
-	if !slices.Equal(got[0].appIDs, []string{"a1"}) || !slices.Equal(got[1].appIDs, []string{"a2", "a3"}) || !slices.Equal(got[2].appIDs, []string{"a4"}) {
-		t.Errorf("apps: %v %v %v", got[0].appIDs, got[1].appIDs, got[2].appIDs)
-	}
-	if got[1].coverage != 1 || got[2].coverage != 2 {
-		t.Errorf("coverage clamps to each pool: %d %d", got[1].coverage, got[2].coverage)
+	rt := routed(map[string][]string{"a2": {"EE"}, "a3": {"EE", "FW"}, "a4": {"FW"}},
+		map[string][]string{"EE": {"l1", "l2"}, "FW": {"l3", "l4"}})
+	got := buildOpenings([]string{roleA}, map[string][]string{roleA: {"l1", "l2", "l3", "l4", "l5"}}, rt, 2, pool, nil, staffing.Blocked{})
+	if len(got) != 3 || !slices.Equal(got[0].appIDs, []string{"a1"}) {
+		t.Fatalf("want the opening plus EE and FW, got %+v", got)
 	}
 
-	plan, pairs, err := planOpenings("c1", got, []string{roleA})
+	plan, _, err := planOpenings("c1", got, []string{roleA})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range pairs {
-		if pool, ok := routed[p.ApplicationID]; ok && !slices.Contains(pool, p.LeadNUID) {
-			t.Errorf("%s went to %s, outside its pool %v", p.ApplicationID, p.LeadNUID, pool)
+	per := map[string]map[string][]string{}
+	for _, p := range plan.New {
+		if per[p.ApplicationID] == nil {
+			per[p.ApplicationID] = map[string][]string{}
+		}
+		per[p.ApplicationID][p.RouteOption] = append(per[p.ApplicationID][p.RouteOption], p.LeadNUID)
+	}
+	if len(per["a3"]["EE"]) != 2 || len(per["a3"]["FW"]) != 2 || len(per["a1"][""]) != 2 {
+		t.Errorf("each option gets the full count: %v", per)
+	}
+	for _, lead := range per["a3"]["FW"] {
+		if lead != "l3" && lead != "l4" {
+			t.Errorf("FW review went to %s, outside FW's pool", lead)
 		}
 	}
-	if len(plan.Positions) != 1 || plan.Positions[0].Applicants != 4 || plan.Positions[0].Reviewers != 3 || plan.Positions[0].Added != 6 {
-		t.Errorf("merged result: %+v", plan.Positions)
+	if pos := plan.Positions[0]; pos.Applicants != 4 || pos.Added != 10 {
+		t.Errorf("merged result counts applicants once: %+v", pos)
+	}
+}
+
+func TestReviewerTakesOneOptionPerApplicant(t *testing.T) {
+	pool := []models.ApplicationSummary{app("a1", "u1", roleA, models.StageSubmitted)}
+	rt := routed(map[string][]string{"a1": {"EE", "FW"}}, map[string][]string{"EE": {"l1"}, "FW": {"l1", "l2"}})
+	got := buildOpenings([]string{roleA}, map[string][]string{roleA: {"l1", "l2"}}, rt, 1, pool, nil, staffing.Blocked{})
+	plan, _, err := planOpenings("c1", got, []string{roleA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]string{}
+	for _, p := range plan.New {
+		by[p.RouteOption] = p.LeadNUID
+	}
+	if by["EE"] != "l1" || by["FW"] != "l2" {
+		t.Errorf("l1 can only review a1 once: %v", by)
+	}
+}
+
+func TestExistingReviewsStayWithTheirOption(t *testing.T) {
+	pool := []models.ApplicationSummary{app("a1", "u1", roleA, models.StageSubmitted)}
+	rt := routed(map[string][]string{"a1": {"EE", "FW"}}, map[string][]string{"EE": {"l1"}, "FW": {"l1", "l2"}})
+	reviewers := []assignedReviewer{{ApplicationID: "a1", LeadNUID: "l1", RouteOption: "FW"}}
+	got := buildOpenings([]string{roleA}, map[string][]string{roleA: {"l1", "l2"}}, rt, 1, pool, reviewers, staffing.Blocked{})
+	plan, _, err := planOpenings("c1", got, []string{roleA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.New) != 0 || plan.Positions[0].Short != 1 {
+		t.Errorf("FW is covered by l1, and EE has no one else: %+v %+v", plan.New, plan.Positions)
 	}
 }

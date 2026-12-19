@@ -16,6 +16,14 @@ type ScoreRow struct {
 	ScoreMin         int
 	ScoreMax         int
 	Ranked           bool
+	Option           string
+}
+
+// Routing is an opening's routed options, in question order, and each applicant's picks.
+type Routing struct {
+	Options   []string
+	Picked    map[string][]string
+	Interview map[string]string
 }
 
 type OpeningInput struct {
@@ -27,9 +35,16 @@ type RankingOutput struct {
 	Body models.ReviewRanking
 }
 
+type CutoffInput struct {
+	ID     string `path:"id" doc:"Cycle ID"`
+	RoleID string `query:"role_id" required:"true" doc:"Applicant role"`
+	Option string `query:"option" doc:"The routed option's cutoff; empty for the unsplit one"`
+}
+
 type PutCutoffInput struct {
 	ID     string `path:"id" doc:"Cycle ID"`
 	RoleID string `query:"role_id" required:"true" doc:"Applicant role"`
+	Option string `query:"option" doc:"The routed option's cutoff; empty for the unsplit one"`
 	Body   struct {
 		Mode  models.CutoffMode `json:"mode"`
 		Value float64           `json:"value" doc:"top_n: a whole number >= 0; min_score: any finite normalized score"`
@@ -58,7 +73,28 @@ type AdvanceInput struct {
 }
 
 type AdvanceBody struct {
-	ApplicationIDs []string `json:"application_ids,omitempty" maxItems:"200" doc:"Defaults to everyone on the shortlist; each must be on it"`
+	ApplicationIDs   []string          `json:"application_ids,omitempty" maxItems:"200" doc:"Defaults to everyone on the shortlist; each must be on it"`
+	InterviewOptions map[string]string `json:"interview_options,omitempty" doc:"Application ID to the routed option their interview is for. Unset: the one option they passed, if only one"`
+}
+
+type SetInterviewRouteInput struct {
+	ID   string `path:"id" doc:"Application ID"`
+	Body struct {
+		Option string `json:"option" doc:"One of the applicant's routed options; empty clears it"`
+	}
+}
+
+type InterviewRouteOutput struct {
+	Body struct {
+		Option string `json:"option"`
+	}
+}
+
+func (in *AdvanceInput) interviewOptions() map[string]string {
+	if in.Body == nil {
+		return nil
+	}
+	return in.Body.InterviewOptions
 }
 
 func (in *AdvanceInput) applicationIDs() []string {

@@ -16,6 +16,7 @@ type KindRules struct {
 	Eligible map[string][]string
 	Routed   map[string][]string
 	Blocked  map[string]error
+	Openings Openings
 }
 
 func (p KindRules) RequireLimit(kind models.StepKind) error {
@@ -39,7 +40,7 @@ func (s *Service) ForKind(ctx context.Context, cycleID string, kind models.StepK
 	if err != nil {
 		return KindRules{}, err
 	}
-	out := KindRules{Limit: p.Limits[kind], Eligible: map[string][]string{}, Routed: o.RoutedPools(kind), Blocked: map[string]error{}}
+	out := KindRules{Limit: p.Limits[kind], Eligible: map[string][]string{}, Routed: o.RoutedPools(kind), Blocked: map[string]error{}, Openings: o}
 	for role, blocked := range p.Adds[kind] {
 		out.Eligible[role] = o.Eligible(role, kind)
 		out.Blocked[role] = blocked

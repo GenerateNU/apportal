@@ -12,6 +12,8 @@ export interface BoardReviewer {
   assignment_id: string;
   full_name: string;
   lead_nuid: string;
+  /** The routed option this review scores the applicant for */
+  route_option?: string;
   /** Has a review, submitted or not */
   started: boolean;
   submitted: boolean;

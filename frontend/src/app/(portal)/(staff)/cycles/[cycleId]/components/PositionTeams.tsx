@@ -532,9 +532,9 @@ function RouteEditor({
             </div>
           ))}
           <p className="text-text-subtle text-xs">
-            Applicants are reviewed and interviewed only by staff in the groups
-            their answer maps to. Several picked: any of those groups. None
-            mapped: the whole team.
+            Each option an applicant picks gets its own reviewers from its
+            groups and its own score on the Shortlist. Interviews use the one
+            option chosen when they advance. None mapped: the whole team.
           </p>
         </div>
       )}

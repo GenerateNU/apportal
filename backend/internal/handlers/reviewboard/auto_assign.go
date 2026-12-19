@@ -36,7 +36,7 @@ type AutoAssignResult struct {
 	Reviewers  int      `json:"reviewers" doc:"Staff who can review this opening"`
 	Coverage   int      `json:"coverage" doc:"Reviewers each applicant gets"`
 	Added      int      `json:"added" doc:"New assignments this run makes"`
-	Short      int      `json:"short" doc:"Applicants still below coverage afterwards"`
+	Short      int      `json:"short" doc:"Applicants (counted once per routed option) still below coverage afterwards"`
 	Warnings   []string `json:"warnings"`
 }
 
@@ -50,6 +50,7 @@ type LeadLoad struct {
 type PlannedPair struct {
 	ApplicationID string `json:"application_id"`
 	LeadNUID      string `json:"lead_nuid"`
+	RouteOption   string `json:"route_option,omitempty" doc:"The routed option this review is for"`
 }
 
 type AutoAssignPlan struct {
@@ -158,8 +159,11 @@ func (s *reviewService) planAuto(ctx context.Context, store reviewStore, cycleID
 	if err := pool.RequireLimit(models.KindReviewer); err != nil {
 		return AutoAssignPlan{}, nil, staffing.HTTPError(err)
 	}
-	if !routed {
-		pool.Routed = nil
+	var rt routing
+	if routed {
+		rt = routing{options: pool.Openings.ReviewOptions(), pool: func(roleID, option string) []string {
+			return pool.Openings.EligibleForOption(roleID, option, models.KindReviewer)
+		}}
 	}
 	perApplicant, eligible := pool.Limit, pool.Eligible
 	staff, err := store.Staff(ctx, cycleID)
@@ -183,7 +187,7 @@ func (s *reviewService) planAuto(ctx context.Context, store reviewStore, cycleID
 		return AutoAssignPlan{}, nil, utils.StoreErr(err)
 	}
 
-	openings := buildOpenings(roleIDs, eligible, pool.Routed, perApplicant, apps, reviewers, blocked)
+	openings := buildOpenings(roleIDs, eligible, rt, perApplicant, apps, reviewers, blocked)
 	for i := range openings {
 		openings[i].frozen = frozen[openings[i].roleID]
 		openings[i].teamOf = teamOf
@@ -209,16 +213,41 @@ type opening struct {
 	teamOf    map[string]string
 }
 
-// buildOpenings gives each opening's routed applicants their own sub-opening per distinct pool, after the
-// openings themselves in roleIDs order.
-func buildOpenings(roleIDs []string, eligible, routed map[string][]string, perApplicant int, pool []models.ApplicationSummary,
+// routing gives routed applicants one unit per option, each staffed from that option's pool.
+type routing struct {
+	options map[string][]string
+	pool    func(roleID, option string) []string
+}
+
+const unitSep = "\x1f"
+
+func unitID(applicationID, option string) string {
+	if option == "" {
+		return applicationID
+	}
+	return applicationID + unitSep + option
+}
+
+func splitUnit(id string) (applicationID, option string) {
+	app, option, _ := strings.Cut(id, unitSep)
+	return app, option
+}
+
+type unit struct {
+	id, option string
+	o          *opening
+}
+
+// buildOpenings returns the openings in roleIDs order, then a sub-opening per routed option. A reviewer
+// reviews an applicant once, so their assignment blocks them from the applicant's other options.
+func buildOpenings(roleIDs []string, eligible map[string][]string, rt routing, perApplicant int, pool []models.ApplicationSummary,
 	reviewers []assignedReviewer, blocked staffing.Blocked) []opening {
 	all := make([]*opening, 0, len(roleIDs))
-	add := func(roleID, route string, people []string) *opening {
-		o := &opening{roleID: roleID, route: route, reviewers: people, blocked: staffing.Blocked{}}
+	add := func(roleID, option string, people []string) *opening {
+		o := &opening{roleID: roleID, route: option, reviewers: people, blocked: staffing.Blocked{}}
 		o.coverage, o.warnings = clampCoverage(perApplicant, len(people))
-		if route != "" && len(people) == 0 {
-			o.warnings = []string{"Some applicants' routing answer points at staff groups with no one who can review this opening."}
+		if option != "" && len(people) == 0 {
+			o.warnings = []string{"No one on this opening's team is in the staff groups for " + option + "."}
 		}
 		all = append(all, o)
 		return o
@@ -227,30 +256,44 @@ func buildOpenings(roleIDs []string, eligible, routed map[string][]string, perAp
 	for _, id := range roleIDs {
 		byRole[id] = add(id, "", eligible[id])
 	}
-	byRoute := map[string]*opening{}
-	appOpening := make(map[string]*opening, len(pool))
+	byOption := map[string]*opening{}
+	unitsOf := make(map[string][]unit, len(pool))
 	for _, a := range pool {
-		o := byRole[a.RoleID]
-		if o == nil {
+		base := byRole[a.RoleID]
+		if base == nil {
 			continue
 		}
-		if people, ok := routed[a.ID]; ok {
-			route := "routed:" + strings.Join(people, ",")
-			key := a.RoleID + "|" + route
-			if byRoute[key] == nil {
-				byRoute[key] = add(a.RoleID, route, people)
+		units := []unit{{id: a.ID, o: base}}
+		if opts := rt.options[a.ID]; len(opts) > 0 {
+			units = units[:0]
+			for _, opt := range opts {
+				key := a.RoleID + unitSep + opt
+				if byOption[key] == nil {
+					byOption[key] = add(a.RoleID, opt, rt.pool(a.RoleID, opt))
+				}
+				units = append(units, unit{id: unitID(a.ID, opt), option: opt, o: byOption[key]})
 			}
-			o = byRoute[key]
 		}
-		appOpening[a.ID] = o
-		o.appIDs = append(o.appIDs, a.ID)
-		for n := range blocked[a.ID] {
-			o.blocked.Add(a.ID, n)
+		unitsOf[a.ID] = units
+		for _, u := range units {
+			u.o.appIDs = append(u.o.appIDs, u.id)
+			for n := range blocked[a.ID] {
+				u.o.blocked.Add(u.id, n)
+			}
 		}
 	}
 	for _, r := range reviewers {
-		if o := appOpening[r.ApplicationID]; o != nil {
-			o.prior = append(o.prior, assign.Pair{ApplicationID: r.ApplicationID, LeadNUID: r.LeadNUID})
+		units := unitsOf[r.ApplicationID]
+		home := slices.IndexFunc(units, func(u unit) bool { return u.option == r.RouteOption })
+		if home < 0 {
+			home = slices.IndexFunc(units, func(u unit) bool { return slices.Contains(u.o.reviewers, r.LeadNUID) })
+		}
+		for i, u := range units {
+			if i == home {
+				u.o.prior = append(u.o.prior, assign.Pair{ApplicationID: u.id, LeadNUID: r.LeadNUID})
+			} else {
+				u.o.blocked.Add(u.id, r.LeadNUID)
+			}
 		}
 	}
 	out := make([]opening, len(all))
@@ -285,15 +328,29 @@ func planOpenings(cycleID string, openings []opening, requested []string) (AutoA
 	added := map[string]int{}
 	byRole := map[string]int{}
 	people := map[string]map[string]bool{}
+	taken := map[string][]string{}
+	applicants := map[string]map[string]bool{}
 	for _, o := range order {
+		for _, id := range o.appIDs {
+			app, _ := splitUnit(id)
+			for _, n := range taken[app] {
+				o.blocked.Add(id, n)
+			}
+			if applicants[o.roleID] == nil {
+				applicants[o.roleID] = map[string]bool{}
+			}
+			applicants[o.roleID][app] = true
+		}
 		res, newPairs, err := planOpening(cycleID, o, loads)
 		if err != nil {
 			return AutoAssignPlan{}, nil, err
 		}
 		for _, p := range newPairs {
+			app, option := splitUnit(p.ApplicationID)
+			taken[app] = append(taken[app], p.LeadNUID)
 			loads[p.LeadNUID]++
 			added[p.LeadNUID]++
-			plan.New = append(plan.New, PlannedPair{ApplicationID: p.ApplicationID, LeadNUID: p.LeadNUID})
+			plan.New = append(plan.New, PlannedPair{ApplicationID: app, LeadNUID: p.LeadNUID, RouteOption: option})
 		}
 		pairs = append(pairs, newPairs...)
 		if people[o.roleID] == nil {
@@ -311,6 +368,7 @@ func planOpenings(cycleID string, openings []opening, requested []string) (AutoA
 	}
 	for i := range plan.Positions {
 		plan.Positions[i].Reviewers = len(people[plan.Positions[i].RoleID])
+		plan.Positions[i].Applicants = len(applicants[plan.Positions[i].RoleID])
 	}
 	slices.SortStableFunc(plan.Positions, func(a, b AutoAssignResult) int {
 		return slices.Index(requested, a.RoleID) - slices.Index(requested, b.RoleID)

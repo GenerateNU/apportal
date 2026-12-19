@@ -14,6 +14,8 @@ import type { RoutedApplicationReviewers } from './routedApplicationReviewers';
 
 export interface RoutedApplication {
   application_id: string;
+  /** The one option they interview for, once chosen; interviewers come only from its groups */
+  interview_option?: string;
   interviewers: RoutedApplicationInterviewers;
   /** The routed options this applicant picked */
   options: RoutedApplicationOptions;

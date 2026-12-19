@@ -14,6 +14,8 @@ export interface ReviewCutoff {
   readonly $schema?: string;
   cycle_id: string;
   mode: ReviewCutoffMode;
+  /** The routed option this cutoff ranks; empty for the opening's unsplit ranking */
+  option: string;
   role_id: string;
   updated_at: string;
   updated_by: string;
