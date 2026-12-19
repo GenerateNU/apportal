@@ -46,7 +46,7 @@ func main() {
 		&models.PreferenceListPersonalEntry{}, &models.PreferenceListComment{},
 		&models.Draft{}, &models.DraftTeam{}, &models.DraftPick{},
 		&models.CycleTag{}, &models.DecisionTemplate{}, &models.DecisionDraft{}, &models.ReviewRelease{},
-		&models.StaffGroup{}, &models.StaffGroupMember{}, &models.OpeningTeam{}, &models.OpeningRoute{}, &models.OpeningRouteGroup{},
+		&models.StaffGroup{}, &models.StaffGroupMember{}, &models.OpeningTeam{}, &models.OpeningRoute{}, &models.OpeningRouteGroup{}, &models.InterviewRoute{},
 		&models.MeetingSlot{}, &models.StaffSlot{}, &models.ApplicationSlot{},
 		&models.ReviewConflict{},
 		&models.ReviewCutoff{}, &models.ReviewCutoffOverride{}, &models.WorkflowOverride{},

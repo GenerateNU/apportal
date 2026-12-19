@@ -34,12 +34,14 @@ import type {
   DeleteReviewCutoffParams,
   ErrorModel,
   GetReviewRankingParams,
+  InterviewRouteOutputBody,
   PutCutoffInputBody,
   PutOverrideInputBody,
   PutReviewCutoffParams,
   ReviewCutoff,
   ReviewCutoffOverride,
   ReviewRanking,
+  SetInterviewRouteInputBody,
   SkipReviewInputBody
 } from '.././model';
 
@@ -78,6 +80,71 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * Chiefs and admins. Interviewers then come only from that option's staff groups. Empty clears it.
+ * @summary Choose which routed option an applicant interviews for
+ */
+export const setInterviewRoute = (
+    id: string,
+    setInterviewRouteInputBody: NonReadonly<SetInterviewRouteInputBody>,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<InterviewRouteOutputBody>(
+      {url: `/applications/${id}/interview-route`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setInterviewRouteInputBody
+    },
+      options);
+    }
+  
+
+
+export const getSetInterviewRouteMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setInterviewRoute>>, TError,{id: string;data: NonReadonly<SetInterviewRouteInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setInterviewRoute>>, TError,{id: string;data: NonReadonly<SetInterviewRouteInputBody>}, TContext> => {
+
+const mutationKey = ['setInterviewRoute'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setInterviewRoute>>, {id: string;data: NonReadonly<SetInterviewRouteInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setInterviewRoute(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetInterviewRouteMutationResult = NonNullable<Awaited<ReturnType<typeof setInterviewRoute>>>
+    export type SetInterviewRouteMutationBody = NonReadonly<SetInterviewRouteInputBody>
+    export type SetInterviewRouteMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Choose which routed option an applicant interviews for
+ */
+export const useSetInterviewRoute = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setInterviewRoute>>, TError,{id: string;data: NonReadonly<SetInterviewRouteInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setInterviewRoute>>,
+        TError,
+        {id: string;data: NonReadonly<SetInterviewRouteInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getSetInterviewRouteMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Chiefs and admins. Refused with 409 until the opening's reviews are in.
  * @summary Return an application to whatever the cutoff decides
  */

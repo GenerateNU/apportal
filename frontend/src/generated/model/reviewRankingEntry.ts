@@ -7,6 +7,7 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
+import type { ReviewRankingEntryOptionScores } from './reviewRankingEntryOptionScores';
 import type { ReviewRankingEntryStage } from './reviewRankingEntryStage';
 
 export interface ReviewRankingEntry {
@@ -14,8 +15,12 @@ export interface ReviewRankingEntry {
   application_id: string;
   /** The override if set, otherwise above_cutoff */
   included: boolean;
+  /** The option their interview is for, once chosen */
+  interview_option?: string;
   /** Mean of per-reviewer z-scores; 0 is an average review */
   normalized_score?: number;
+  /** When split: a score per routed option the applicant picked, from that option's reviews; option "" for applicants with none */
+  option_scores?: ReviewRankingEntryOptionScores;
   /** A manual include (true) or exclude (false) */
   override?: boolean;
   /** 1-based; omitted until the application has a score */

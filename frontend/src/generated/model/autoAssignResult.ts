@@ -19,7 +19,7 @@ export interface AutoAssignResult {
   /** Staff who can review this opening */
   reviewers: number;
   role_id: string;
-  /** Applicants still below coverage afterwards */
+  /** Applicants (counted once per routed option) still below coverage afterwards */
   short: number;
   warnings: AutoAssignResultWarnings;
 }

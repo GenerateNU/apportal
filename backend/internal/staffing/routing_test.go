@@ -1,6 +1,7 @@
 package staffing
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -91,5 +92,29 @@ func TestRoutingNarrowsEachApplicantsPool(t *testing.T) {
 	}
 	if _, ok := o.Routed[apps["firmware"]]; ok {
 		t.Error("an option with no groups shouldn't route")
+	}
+
+	exec("INSERT INTO interview_routes (application_id, option, set_by) VALUES (?, 'Mechanical', ?)", apps["both"], e1)
+	if o, err = LoadOpenings(db, cycle); err != nil {
+		t.Fatal(err)
+	}
+	if got := sorted(o.EligibleFor(role, apps["both"], models.KindInterviewer)...); !slices.Equal(got, []string{m1}) {
+		t.Errorf("interviews follow the chosen option: got %v", got)
+	}
+	if got := sorted(o.EligibleFor(role, apps["both"], models.KindReviewer)...); !slices.Equal(got, sorted(e1, m1)) {
+		t.Errorf("reviews still follow every picked option: got %v", got)
+	}
+
+	for _, tc := range []struct{ lead, asked, want string }{{m1, "", "Mechanical"}, {e1, "", "Electrical"}, {e1, "Mechanical", "Mechanical"}} {
+		got, err := RouteOptionFor(db, apps["both"], tc.lead, tc.asked)
+		if err != nil || got != tc.want {
+			t.Errorf("RouteOptionFor(%s, %q) = %q, %v; want %q", tc.lead, tc.asked, got, err, tc.want)
+		}
+	}
+	if _, err := RouteOptionFor(db, apps["both"], e1, "Firmware"); !errors.Is(err, ErrUnknownOption) {
+		t.Errorf("an option they didn't pick is refused, got %v", err)
+	}
+	if got, err := RouteOptionFor(db, apps["blank"], e1, ""); err != nil || got != "" {
+		t.Errorf("unrouted applicants get no option, got %q %v", got, err)
 	}
 }

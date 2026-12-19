@@ -11,4 +11,6 @@ A write the workflow flags as an override or destructive answers 409 with an err
 export interface PlannedPair {
   application_id: string;
   lead_nuid: string;
+  /** The routed option this review is for */
+  route_option?: string;
 }

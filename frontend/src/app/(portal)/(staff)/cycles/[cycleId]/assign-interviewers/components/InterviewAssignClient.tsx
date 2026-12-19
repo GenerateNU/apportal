@@ -1,6 +1,14 @@
 'use client'
 
 import { ReturnerBadge } from '@/components/ReturnerBadge'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { useSetInterviewRoute } from '@/lib/queries/review-ranking'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Pencil, Plus, Sparkles, Users, X } from 'lucide-react'
@@ -347,8 +355,14 @@ function Board({
   const rows = board.filter((r) => r.roleId === roleId)
   const route = routing?.routes.find((x) => x.roleId === roleId)
   const routedOf = (r: InterviewEntry) => routing?.byApp[r.applicationId]
+  // Once an interview option is chosen, it alone decides who interviews them.
+  const interviewRouted = (r: InterviewEntry) => {
+    const x = routedOf(r)
+    return x?.interviewOption ? { ...x, options: [x.interviewOption] } : x
+  }
+  const setInterviewRoute = useSetInterviewRoute()
   const inRoute = rows.filter((r) =>
-    routeMatches(discipline, route, routedOf(r))
+    routeMatches(discipline, route, interviewRouted(r))
   )
   const shown = onlyShort ? inRoute.filter(short) : inRoute
   const ivShort = rows.filter((r) => !r.done && ivNeed(r) > 0).length
@@ -570,7 +584,7 @@ function Board({
               <RouteFilter
                 route={route}
                 rows={rows.map((r) => ({
-                  routed: routedOf(r),
+                  routed: interviewRouted(r),
                   short: short(r),
                 }))}
                 value={discipline}
@@ -658,9 +672,19 @@ function Board({
                         <ReturnerBadge sameRole={r.roleReturner} />
                       )}
                       {route && routedOf(r) && (
-                        <span className="text-text-subtle truncate text-xs font-normal">
-                          {routedOf(r)!.options.join(', ')}
-                        </span>
+                        <InterviewOptionPicker
+                          options={routedOf(r)!.options}
+                          value={routedOf(r)!.interviewOption}
+                          disabled={!canAdd || r.done}
+                          onChange={(option) =>
+                            run(
+                              setInterviewRoute.mutateAsync({
+                                applicationId: r.applicationId,
+                                option,
+                              })
+                            )
+                          }
+                        />
                       )}
                       {matching && !r.done && noSharedDay(r) && (
                         <span className="shrink-0 text-[10px] font-normal text-amber-600">
@@ -1399,5 +1423,49 @@ function ColumnHead({
       {missing > 0 && <span className="text-amber-600">{missing} missing</span>}
       {due}
     </span>
+  )
+}
+
+const ANY_OPTION = '\u0000any'
+
+function InterviewOptionPicker({
+  options,
+  value,
+  disabled,
+  onChange,
+}: {
+  options: string[]
+  value?: string
+  disabled: boolean
+  onChange: (option: string) => void
+}) {
+  if (options.length === 1 && !value)
+    return (
+      <span className="text-text-subtle truncate text-xs font-normal">
+        {options[0]}
+      </span>
+    )
+  return (
+    <Select
+      value={value ?? ANY_OPTION}
+      onValueChange={(v) => onChange(v === ANY_OPTION ? '' : v)}
+      disabled={disabled}
+    >
+      <SelectTrigger
+        className="h-6 w-auto max-w-32 gap-1 px-1.5 text-xs font-normal"
+        aria-label="Interview for"
+        title="Which discipline they interview for"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ANY_OPTION}>Any of {options.join(', ')}</SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o} value={o}>
+            {o}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }

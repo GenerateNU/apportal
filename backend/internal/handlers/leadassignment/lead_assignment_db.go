@@ -22,13 +22,23 @@ type Check func(tx *gorm.DB) error
 
 type RemoveCheck func(tx *gorm.DB, applicationID string) error
 
-func (l *LeadAssignmentDB) Assign(ctx context.Context, applicationID, leadNUID, assignedBy string, check Check) (models.LeadAssignment, error) {
+// RouteOption picks the routed option the new review is for; empty means none.
+type RouteOption func(tx *gorm.DB) (string, error)
+
+func (l *LeadAssignmentDB) Assign(ctx context.Context, applicationID, leadNUID, assignedBy string, check Check, route RouteOption) (models.LeadAssignment, error) {
 	assignment := models.LeadAssignment{ApplicationID: applicationID, LeadNUID: leadNUID, AssignedBy: assignedBy}
 	err := l.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := check(tx); err != nil {
 			return err
 		}
-		return utils.Insert(tx, &assignment, "application_id", "lead_nuid", "assigned_by")
+		option, err := route(tx)
+		if err != nil {
+			return err
+		}
+		if option != "" {
+			assignment.RouteOption = &option
+		}
+		return utils.Insert(tx, &assignment, "application_id", "lead_nuid", "assigned_by", "route_option")
 	})
 	return assignment, err
 }
@@ -49,8 +59,11 @@ func (l *LeadAssignmentDB) CreateLeadAssignments(ctx context.Context, pairs []Le
 	rows := make([]models.LeadAssignment, len(pairs))
 	for i, p := range pairs {
 		rows[i] = models.LeadAssignment{ApplicationID: p.ApplicationID, LeadNUID: p.LeadNUID, AssignedBy: assignedBy}
+		if p.RouteOption != "" {
+			rows[i].RouteOption = &p.RouteOption
+		}
 	}
-	res := l.db.WithContext(ctx).Select("application_id", "lead_nuid", "assigned_by").
+	res := l.db.WithContext(ctx).Select("application_id", "lead_nuid", "assigned_by", "route_option").
 		Clauses(clause.OnConflict{DoNothing: true}).Create(&rows)
 	return int(res.RowsAffected), res.Error
 }

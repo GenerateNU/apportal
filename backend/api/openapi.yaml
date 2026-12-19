@@ -65,6 +65,11 @@ components:
           type:
             - array
             - "null"
+        interview_options:
+          additionalProperties:
+            type: string
+          description: "Application ID to the routed option their interview is for. Unset: the one option they passed, if only one"
+          type: object
       type: object
     AdvanceInputBody:
       additionalProperties: false
@@ -697,7 +702,7 @@ components:
         role_id:
           type: string
         short:
-          description: Applicants still below coverage afterwards
+          description: Applicants (counted once per routed option) still below coverage afterwards
           format: int64
           type: integer
         warnings:
@@ -796,6 +801,9 @@ components:
         full_name:
           type: string
         lead_nuid:
+          type: string
+        route_option:
+          description: The routed option this review scores the applicant for
           type: string
         started:
           description: Has a review, submitted or not
@@ -1544,6 +1552,9 @@ components:
           readOnly: true
           type: string
         lead_nuid:
+          type: string
+        route_option:
+          description: For a routed applicant, the option this review is for; defaults to the reviewer's least-covered one
           type: string
       required:
         - lead_nuid
@@ -3037,6 +3048,21 @@ components:
         - step
         - step_label
       type: object
+    InterviewRouteOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/InterviewRouteOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        option:
+          type: string
+      required:
+        - option
+      type: object
     InterviewScript:
       additionalProperties: false
       properties:
@@ -3186,6 +3212,9 @@ components:
         id:
           type: string
         lead_nuid:
+          type: string
+        route_option:
+          description: The routed option (e.g. a discipline) this review scores the applicant for
           type: string
       required:
         - id
@@ -3548,6 +3577,32 @@ components:
         - applicant_count
         - deadlines
       type: object
+    OptionScore:
+      additionalProperties: false
+      properties:
+        above_cutoff:
+          description: Passes this option's cutoff
+          type: boolean
+        normalized_score:
+          format: double
+          type: number
+        option:
+          type: string
+        rank:
+          description: 1-based within this option
+          format: int64
+          type: integer
+        review_count:
+          format: int64
+          type: integer
+        scaled_average:
+          format: double
+          type: number
+      required:
+        - option
+        - review_count
+        - above_cutoff
+      type: object
     Overview:
       additionalProperties: false
       properties:
@@ -3746,6 +3801,9 @@ components:
         application_id:
           type: string
         lead_nuid:
+          type: string
+        route_option:
+          description: The routed option this review is for
           type: string
       required:
         - application_id
@@ -4510,6 +4568,9 @@ components:
             - min_score
             - top_n
           type: string
+        option:
+          description: The routed option this cutoff ranks; empty for the opening's unsplit ranking
+          type: string
         role_id:
           type: string
         updated_at:
@@ -4524,6 +4585,7 @@ components:
       required:
         - cycle_id
         - role_id
+        - option
         - mode
         - value
         - updated_by
@@ -4696,9 +4758,24 @@ components:
           type: string
         cutoff:
           $ref: "#/components/schemas/ReviewCutoff"
+          description: The unsplit ranking's cutoff; when split, the cutoff for applicants with no routed option
+        cutoffs:
+          description: Every saved cutoff, one per option
+          items:
+            $ref: "#/components/schemas/ReviewCutoff"
+          type:
+            - array
+            - "null"
         entries:
           items:
             $ref: "#/components/schemas/ReviewRankingEntry"
+          type:
+            - array
+            - "null"
+        options:
+          description: The routed options scores are split by; empty when the opening isn't routed
+          items:
+            type: string
           type:
             - array
             - "null"
@@ -4707,6 +4784,7 @@ components:
           type: boolean
       required:
         - cutoff
+        - cutoffs
         - reviews_in
         - entries
       type: object
@@ -4720,10 +4798,20 @@ components:
         included:
           description: The override if set, otherwise above_cutoff
           type: boolean
+        interview_option:
+          description: The option their interview is for, once chosen
+          type: string
         normalized_score:
           description: Mean of per-reviewer z-scores; 0 is an average review
           format: double
           type: number
+        option_scores:
+          description: "When split: a score per routed option the applicant picked, from that option's reviews; option \"\" for applicants with none"
+          items:
+            $ref: "#/components/schemas/OptionScore"
+          type:
+            - array
+            - "null"
         override:
           description: A manual include (true) or exclude (false)
           type: boolean
@@ -4857,6 +4945,9 @@ components:
       additionalProperties: false
       properties:
         application_id:
+          type: string
+        interview_option:
+          description: The one option they interview for, once chosen; interviewers come only from its groups
           type: string
         interviewers:
           items:
@@ -5069,6 +5160,22 @@ components:
             - "null"
       required:
         - preference_list_ids
+      type: object
+    SetInterviewRouteInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/SetInterviewRouteInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        option:
+          description: One of the applicant's routed options; empty clears it
+          type: string
+      required:
+        - option
       type: object
     SetOpeningRouteInputBody:
       additionalProperties: false
@@ -8108,6 +8215,70 @@ paths:
       summary: Add a recording reviewer to an application
       tags:
         - Interview assignments
+  /applications/{id}/interview-route:
+    put:
+      description: Chiefs and admins. Interviewers then come only from that option's staff groups. Empty clears it.
+      operationId: set-interview-route
+      parameters:
+        - description: Application ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Application ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetInterviewRouteInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterviewRouteOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Choose which routed option an applicant interviews for
+      tags:
+        - Review ranking
   /applications/{id}/interviewers:
     post:
       description: Chief only. They must be on the opening's interview team, have no conflict with the applicant, not review their recording, and the applicant must have room under the cycle's interviewer count. Creates the interview if it doesn't exist yet.
@@ -13607,6 +13778,13 @@ paths:
           schema:
             description: Applicant role
             type: string
+        - description: The routed option's cutoff; empty for the unsplit one
+          explode: false
+          in: query
+          name: option
+          schema:
+            description: The routed option's cutoff; empty for the unsplit one
+            type: string
       responses:
         "204":
           description: No Content
@@ -13667,6 +13845,13 @@ paths:
           required: true
           schema:
             description: Applicant role
+            type: string
+        - description: The routed option's cutoff; empty for the unsplit one
+          explode: false
+          in: query
+          name: option
+          schema:
+            description: The routed option's cutoff; empty for the unsplit one
             type: string
       requestBody:
         content:

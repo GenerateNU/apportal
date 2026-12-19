@@ -16,4 +16,6 @@ export interface LeadAssignment {
   assigned_by: string;
   id: string;
   lead_nuid: string;
+  /** The routed option (e.g. a discipline) this review scores the applicant for */
+  route_option?: string;
 }

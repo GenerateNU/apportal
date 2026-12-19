@@ -5,6 +5,7 @@ import { scoreOutOf } from '@/lib/scores'
 import { useIsChief, useStaffAccess } from '@/lib/queries/cycle-staff'
 import { managesCycle, peerReviewsHidden } from '@/lib/blind-review'
 import { useMemo } from 'react'
+import { useLeadAssignments } from '@/lib/queries/lead-assignments'
 import { useRoleLookup } from '@/lib/queries/roles'
 import { useRouter } from 'next/navigation'
 import {
@@ -64,6 +65,7 @@ export function ReviewClient({
   const { data: reviews = [], isLoading: reviewsLoading } =
     useWrittenReviews(applicationId)
   const { data: application } = useApplication(applicationId)
+  const { data: assignments = [] } = useLeadAssignments(applicationId)
 
   const { data: assignedApplications = [], isFetched: queueFetched } =
     useApplications(
@@ -91,6 +93,9 @@ export function ReviewClient({
   const isChief = useIsChief()
 
   const own = reviews.find((r) => r.reviewer_nuid === currentUser?.nuid)
+  const reviewingFor = assignments.find(
+    (a) => a.lead_nuid === currentUser?.nuid
+  )?.route_option
   const others = reviews.filter((r) => r.reviewer_nuid !== currentUser?.nuid)
   const access = useStaffAccess()
   const peersHidden =
@@ -153,6 +158,11 @@ export function ReviewClient({
               <Badge className={`w-fit shrink-0 ${roleChipClass(role)}`}>
                 {roleLabel(role)}
               </Badge>
+              {reviewingFor && (
+                <Badge className="w-fit shrink-0 border-gray-300 bg-white">
+                  Reviewing for {reviewingFor}
+                </Badge>
+              )}
               <CandidateTags
                 compact
                 applicationId={applicationId}

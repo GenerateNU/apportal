@@ -17,7 +17,8 @@ type LeadAssignmentsOutput struct {
 type CreateLeadAssignmentInput struct {
 	ID   string `path:"id" doc:"Application ID"`
 	Body struct {
-		LeadNUID string `json:"lead_nuid"`
+		LeadNUID    string `json:"lead_nuid"`
+		RouteOption string `json:"route_option,omitempty" doc:"For a routed applicant, the option this review is for; defaults to the reviewer's least-covered one"`
 	}
 }
 
@@ -36,6 +37,7 @@ type DeleteAllLeadAssignmentsOutput struct {
 type LeadAssignmentPair struct {
 	ApplicationID string
 	LeadNUID      string
+	RouteOption   string
 }
 
 // ReviewerProgressRow is one lead's assignment with its review's submission

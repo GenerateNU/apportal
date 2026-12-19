@@ -3,6 +3,7 @@ package leadassignment
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
@@ -33,7 +34,12 @@ func (s *leadAssignmentService) create(ctx context.Context, in *CreateLeadAssign
 	}
 	row, err := s.db.Assign(ctx, in.ID, nuid, utils.CurrentActor(ctx).NUID, func(tx *gorm.DB) error {
 		return s.guard.CheckAdd(ctx, tx, in.ID, nuid, models.KindReviewer)
+	}, func(tx *gorm.DB) (string, error) {
+		return staffing.RouteOptionFor(tx, in.ID, nuid, strings.TrimSpace(in.Body.RouteOption))
 	})
+	if errors.Is(err, staffing.ErrUnknownOption) {
+		return nil, huma.Error422UnprocessableEntity(err.Error())
+	}
 	if errors.Is(err, utils.ErrConflict) {
 		return nil, huma.Error409Conflict("this reviewer is already assigned to this applicant")
 	}

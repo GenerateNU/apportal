@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -26,9 +27,11 @@ type rankingStore interface {
 	ListApplications(ctx context.Context, cycleID, roleID string) ([]AppRow, error)
 	ListScores(ctx context.Context, cycleID, roleID string) ([]ScoreRow, error)
 	ListOverrides(ctx context.Context, cycleID, roleID string) (map[string]bool, error)
-	GetCutoff(ctx context.Context, cycleID, roleID string) (*models.ReviewCutoff, error)
+	ListCutoffs(ctx context.Context, cycleID, roleID string) (map[string]*models.ReviewCutoff, error)
 	UpsertCutoff(ctx context.Context, c models.ReviewCutoff) (models.ReviewCutoff, error)
-	DeleteCutoff(ctx context.Context, cycleID, roleID string) error
+	DeleteCutoff(ctx context.Context, cycleID, roleID, option string) error
+	Routing(ctx context.Context, cycleID, roleID string) (Routing, error)
+	SetInterviewRoutes(ctx context.Context, routes map[string]string, setBy string) error
 	ApplicationOpening(ctx context.Context, applicationID string) (cycleID, roleID string, err error)
 	UpsertOverride(ctx context.Context, o models.ReviewCutoffOverride) (models.ReviewCutoffOverride, error)
 	DeleteOverride(ctx context.Context, applicationID string) error
@@ -150,11 +153,40 @@ func rankWith(ctx context.Context, store rankingStore, cycleID, roleID string) (
 	if err != nil {
 		return models.ReviewRanking{}, utils.StoreErr(err)
 	}
-	cutoff, err := store.GetCutoff(ctx, cycleID, roleID)
+	cutoffs, err := store.ListCutoffs(ctx, cycleID, roleID)
 	if err != nil {
 		return models.ReviewRanking{}, utils.StoreErr(err)
 	}
-	return models.ReviewRanking{Cutoff: cutoff, Entries: Rank(apps, scores, cutoff, overrides)}, nil
+	routing, err := store.Routing(ctx, cycleID, roleID)
+	if err != nil {
+		return models.ReviewRanking{}, utils.StoreErr(err)
+	}
+	out := models.ReviewRanking{Cutoff: cutoffs[""], Options: routing.Options, Cutoffs: []models.ReviewCutoff{}}
+	for _, opt := range append([]string{""}, routing.Options...) {
+		if c := cutoffs[opt]; c != nil {
+			out.Cutoffs = append(out.Cutoffs, *c)
+		}
+	}
+	if len(routing.Options) == 0 {
+		out.Entries = Rank(apps, scores, cutoffs[""], overrides)
+	} else {
+		out.Entries = RankSplit(apps, scores, cutoffs, overrides, routing)
+	}
+	return out, nil
+}
+
+func (s *rankingService) requireOption(ctx context.Context, cycleID, roleID, option string) error {
+	if option == "" {
+		return nil
+	}
+	r, err := s.store.Routing(ctx, cycleID, roleID)
+	if err != nil {
+		return utils.StoreErr(err)
+	}
+	if !slices.Contains(r.Options, option) {
+		return huma.Error422UnprocessableEntity("option isn't one of this opening's routed options")
+	}
+	return nil
 }
 
 func (s *rankingService) get(ctx context.Context, in *OpeningInput) (*RankingOutput, error) {
@@ -188,12 +220,16 @@ func (s *rankingService) putCutoff(ctx context.Context, in *PutCutoffInput) (*Cu
 	if _, err := s.manageOpening(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
+	if err := s.requireOption(ctx, in.ID, in.RoleID, in.Option); err != nil {
+		return nil, err
+	}
 	if err := s.requireReviewsReleased(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
 	c, err := s.store.UpsertCutoff(ctx, models.ReviewCutoff{
 		CycleID:   in.ID,
 		RoleID:    in.RoleID,
+		Option:    in.Option,
 		Mode:      in.Body.Mode,
 		Value:     in.Body.Value,
 		UpdatedBy: utils.CurrentActor(ctx).NUID,
@@ -204,14 +240,14 @@ func (s *rankingService) putCutoff(ctx context.Context, in *PutCutoffInput) (*Cu
 	return &CutoffOutput{Body: c}, nil
 }
 
-func (s *rankingService) deleteCutoff(ctx context.Context, in *OpeningInput) (*struct{}, error) {
+func (s *rankingService) deleteCutoff(ctx context.Context, in *CutoffInput) (*struct{}, error) {
 	if _, err := s.manageOpening(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
 	if err := s.requireReviewsReleased(ctx, in.ID, in.RoleID); err != nil {
 		return nil, err
 	}
-	if err := s.store.DeleteCutoff(ctx, in.ID, in.RoleID); err != nil {
+	if err := s.store.DeleteCutoff(ctx, in.ID, in.RoleID, in.Option); err != nil {
 		return nil, utils.StoreErr(err)
 	}
 	return nil, nil
@@ -291,6 +327,15 @@ func (s *rankingService) advance(ctx context.Context, in *AdvanceInput) (*Advanc
 	if err != nil {
 		return nil, err
 	}
+	routing, err := s.store.Routing(ctx, in.ID, in.RoleID)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	for id, opt := range in.interviewOptions() {
+		if opt != "" && !slices.Contains(routing.Picked[id], opt) {
+			return nil, huma.Error422UnprocessableEntity("interview option " + opt + " isn't one application " + id + " picked")
+		}
+	}
 	// Mid-review, only applicants with every review in move on; the rest wait for theirs.
 	if !r.ReviewsIn {
 		ids = slices.DeleteFunc(ids, func(id string) bool { return !reviewsComplete(r.Entries, id) })
@@ -315,8 +360,65 @@ func (s *rankingService) advance(ctx context.Context, in *AdvanceInput) (*Advanc
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
+	if routes := interviewRoutes(r.Entries, moved, routing, in.interviewOptions()); len(routes) > 0 {
+		if err := s.store.SetInterviewRoutes(ctx, routes, utils.CurrentActor(ctx).NUID); err != nil {
+			return nil, utils.StoreErr(err)
+		}
+	}
 	out := &AdvanceOutput{}
 	out.Body.Moved = append([]string{}, moved...)
+	return out, nil
+}
+
+// interviewRoutes is the option each moved applicant interviews for: the one asked for, else the only option they
+// passed, else their only option.
+func interviewRoutes(entries []models.ReviewRankingEntry, moved []string, r Routing, asked map[string]string) map[string]string {
+	out := map[string]string{}
+	for _, e := range entries {
+		if !slices.Contains(moved, e.ApplicationID) || len(r.Picked[e.ApplicationID]) == 0 {
+			continue
+		}
+		if opt := asked[e.ApplicationID]; opt != "" {
+			out[e.ApplicationID] = opt
+			continue
+		}
+		var passed []string
+		for _, o := range e.OptionScores {
+			if o.AboveCutoff && o.Option != "" {
+				passed = append(passed, o.Option)
+			}
+		}
+		switch picked := r.Picked[e.ApplicationID]; {
+		case len(passed) == 1:
+			out[e.ApplicationID] = passed[0]
+		case len(picked) == 1:
+			out[e.ApplicationID] = picked[0]
+		}
+	}
+	return out
+}
+
+// setInterviewRoute picks or clears the option an applicant interviews for.
+func (s *rankingService) setInterviewRoute(ctx context.Context, in *SetInterviewRouteInput) (*InterviewRouteOutput, error) {
+	cycleID, roleID, err := s.manageApplication(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	option := strings.TrimSpace(in.Body.Option)
+	if option != "" {
+		r, err := s.store.Routing(ctx, cycleID, roleID)
+		if err != nil {
+			return nil, utils.StoreErr(err)
+		}
+		if !slices.Contains(r.Picked[in.ID], option) {
+			return nil, huma.Error422UnprocessableEntity("option isn't one this applicant picked")
+		}
+	}
+	if err := s.store.SetInterviewRoutes(ctx, map[string]string{in.ID: option}, utils.CurrentActor(ctx).NUID); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	out := &InterviewRouteOutput{}
+	out.Body.Option = option
 	return out, nil
 }
 

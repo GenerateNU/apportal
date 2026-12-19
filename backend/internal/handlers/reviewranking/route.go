@@ -112,4 +112,14 @@ func register(api huma.API, s *rankingService) {
 		Tags:   tags,
 		Errors: writeErrors,
 	}, s.skipReview)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "set-interview-route",
+		Method:      http.MethodPut,
+		Path:        "/applications/{id}/interview-route",
+		Summary:     "Choose which routed option an applicant interviews for",
+		Description: "Chiefs and admins. Interviewers then come only from that option's staff groups. Empty clears it.",
+		Tags:        tags,
+		Errors:      writeErrors,
+	}, s.setInterviewRoute)
 }

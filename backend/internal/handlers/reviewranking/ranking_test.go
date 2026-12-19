@@ -294,3 +294,61 @@ func TestRankEmpty(t *testing.T) {
 		t.Fatalf("no applications: %v", got)
 	}
 }
+
+func optScore(e models.ReviewRankingEntry, option string) *models.OptionScore {
+	for i := range e.OptionScores {
+		if e.OptionScores[i].Option == option {
+			return &e.OptionScores[i]
+		}
+	}
+	return nil
+}
+
+func TestRankSplitScoresEachOptionOnItsOwnReviews(t *testing.T) {
+	opt := func(s ScoreRow, o string) ScoreRow { s.Option = o; return s }
+	scores := []ScoreRow{
+		opt(sc("a", "ee1", "q", 9, 1, 10), "EE"), opt(sc("b", "ee1", "q", 3, 1, 10), "EE"),
+		opt(sc("a", "fw1", "q", 1, 1, 10), "FW"), opt(sc("c", "fw1", "q", 8, 1, 10), "FW"),
+		sc("d", "x", "q", 5, 1, 10), sc("e", "x", "q", 6, 1, 10),
+	}
+	r := Routing{Options: []string{"EE", "FW"}, Picked: map[string][]string{"a": {"EE", "FW"}, "b": {"EE"}, "c": {"FW"}}}
+	cutoffs := map[string]*models.ReviewCutoff{
+		"EE": {Mode: models.CutoffTopN, Value: 1},
+		"FW": {Mode: models.CutoffTopN, Value: 1},
+	}
+	got := byID(RankSplit(apps("a", "b", "c", "d", "e"), scores, cutoffs, nil, r))
+
+	a := got["a"]
+	if ee, fw := optScore(a, "EE"), optScore(a, "FW"); ee == nil || fw == nil || *ee.NormalizedScore <= *fw.NormalizedScore {
+		t.Fatalf("a's bad FW review shouldn't touch their EE score: %+v", a.OptionScores)
+	}
+	if !optScore(a, "EE").AboveCutoff || optScore(a, "FW").AboveCutoff || !a.Included {
+		t.Errorf("a tops EE, misses FW, and is in: %+v", a)
+	}
+	if !optScore(got["c"], "FW").AboveCutoff || got["b"].Included {
+		t.Errorf("c tops FW; b misses EE: %+v %+v", got["c"], got["b"])
+	}
+	if optScore(got["d"], "") == nil || got["d"].Included {
+		t.Errorf("d has no option, ranks in the unmapped lane, with no cutoff there: %+v", got["d"])
+	}
+}
+
+func TestInterviewRoutesPickThePassingOption(t *testing.T) {
+	entries := []models.ReviewRankingEntry{
+		{ApplicationID: "one", OptionScores: []models.OptionScore{{Option: "EE", AboveCutoff: true}, {Option: "FW"}}},
+		{ApplicationID: "both", OptionScores: []models.OptionScore{{Option: "EE", AboveCutoff: true}, {Option: "FW", AboveCutoff: true}}},
+		{ApplicationID: "asked", OptionScores: []models.OptionScore{{Option: "EE", AboveCutoff: true}, {Option: "FW", AboveCutoff: true}}},
+		{ApplicationID: "single", OptionScores: []models.OptionScore{{Option: "ID"}}},
+	}
+	r := Routing{Picked: map[string][]string{"one": {"EE", "FW"}, "both": {"EE", "FW"}, "asked": {"EE", "FW"}, "single": {"ID"}}}
+	got := interviewRoutes(entries, []string{"one", "both", "asked", "single"}, r, map[string]string{"asked": "FW"})
+	want := map[string]string{"one": "EE", "asked": "FW", "single": "ID"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: got %q, want %q", k, got[k], v)
+		}
+	}
+}

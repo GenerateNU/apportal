@@ -8,13 +8,20 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 import type { ReviewCutoff } from './reviewCutoff';
+import type { ReviewRankingCutoffs } from './reviewRankingCutoffs';
 import type { ReviewRankingEntries } from './reviewRankingEntries';
+import type { ReviewRankingOptions } from './reviewRankingOptions';
 
 export interface ReviewRanking {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
+  /** The unsplit ranking's cutoff; when split, the cutoff for applicants with no routed option */
   cutoff: ReviewCutoff;
+  /** Every saved cutoff, one per option */
+  cutoffs: ReviewRankingCutoffs;
   entries: ReviewRankingEntries;
+  /** The routed options scores are split by; empty when the opening isn't routed */
+  options?: ReviewRankingOptions;
   /** Every assigned review is submitted or the review due date has passed; until then only applicants with every review in can advance, and the rest stay in review */
   reviews_in: boolean;
 }

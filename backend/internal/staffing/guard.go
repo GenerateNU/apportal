@@ -37,8 +37,13 @@ func (s Snapshot) Authorize(tx *gorm.DB, roleID string, kind models.StepKind, re
 	return s.record(tx, roleID, kind, remove)
 }
 
+// Rules counts reviewers per routed option, so an applicant routed to three options takes three times as many.
 func (s Snapshot) Rules(a Applicant, kind models.StepKind) Rules {
-	return Rules{Blocked: s.Adds.Of(kind, a.RoleID), Limit: s.Limits[kind],
+	limit := s.Limits[kind]
+	if r, ok := s.Openings.Routed[a.ApplicationID]; ok && kind == models.KindReviewer && len(r.Options) > 1 {
+		limit *= len(r.Options)
+	}
+	return Rules{Blocked: s.Adds.Of(kind, a.RoleID), Limit: limit,
 		Eligible: s.Openings.EligibleFor(a.RoleID, a.ApplicationID, kind)}
 }
 
