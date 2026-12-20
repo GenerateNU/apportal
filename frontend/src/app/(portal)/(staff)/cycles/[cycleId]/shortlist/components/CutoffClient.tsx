@@ -326,6 +326,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   const choiceFor = (e: ReviewRankingEntry) =>
     interviewFor[e.application_id] ?? candidates(e)[0]?.option ?? ''
   const ranked = entries.filter((e) => e.rank != null).length
+  const votedIn = laneInReview.filter((e) => e.above_cutoff).length
   const aboveCount = entries.filter((e) => e.above_cutoff).length
   const lastAbove = entries.reduce(
     (last, e, i) => (e.above_cutoff ? i : last),
@@ -340,7 +341,9 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
           ? current.value
           : mode === 'top_n'
             ? Math.min(ranked, 20)
-            : 0,
+            : mode === 'chief_votes'
+              ? 2
+              : 0,
     })
   }
 
@@ -503,14 +506,23 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
               <SelectItem value="min_score">
                 everyone scoring at least
               </SelectItem>
+              <SelectItem value="chief_votes">
+                everyone with at least
+              </SelectItem>
               <SelectItem value="none">only who I check</SelectItem>
             </SelectContent>
           </Select>
           {current.mode !== 'none' && (
             <Input
               type="number"
-              step={current.mode === 'top_n' ? 1 : 0.1}
-              min={current.mode === 'top_n' ? 0 : undefined}
+              step={current.mode === 'min_score' ? 0.1 : 1}
+              min={
+                current.mode === 'top_n'
+                  ? 0
+                  : current.mode === 'chief_votes'
+                    ? 1
+                    : undefined
+              }
               value={Number.isNaN(current.value) ? '' : current.value}
               onChange={(e) =>
                 setDraft({ ...current, value: e.target.valueAsNumber })
@@ -518,6 +530,15 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
               className="h-9 w-20"
               aria-label="Cutoff value"
             />
+          )}
+          {current.mode === 'chief_votes' && (
+            <span className="text-ink text-sm">
+              chief votes to interview
+              <span className="text-text-muted">
+                {' '}
+                · {votedIn} in review {votedIn === 1 ? 'has' : 'have'} that
+              </span>
+            </span>
           )}
           {current.mode === 'top_n' && aboveCount > current.value && (
             <span className="text-text-muted text-sm">
@@ -698,15 +719,17 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                         )}
                       </td>
                     </tr>
-                    {i === lastAbove && current.mode !== 'none' && (
-                      <tr>
-                        <td colSpan={showVotes ? 7 : 6} className="p-0">
-                          <div className="border-ink text-ink flex items-center gap-3 border-t-2 border-dashed px-3 py-0.5 text-[10px] font-semibold tracking-wider uppercase">
-                            Cutoff
-                          </div>
-                        </td>
-                      </tr>
-                    )}
+                    {i === lastAbove &&
+                      (current.mode === 'top_n' ||
+                        current.mode === 'min_score') && (
+                        <tr>
+                          <td colSpan={showVotes ? 7 : 6} className="p-0">
+                            <div className="border-ink text-ink flex items-center gap-3 border-t-2 border-dashed px-3 py-0.5 text-[10px] font-semibold tracking-wider uppercase">
+                              Cutoff
+                            </div>
+                          </td>
+                        </tr>
+                      )}
                   </Fragment>
                 )
               })}

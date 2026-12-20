@@ -28,6 +28,7 @@ type rankingStore interface {
 	ListScores(ctx context.Context, cycleID, roleID string) ([]ScoreRow, error)
 	ListOverrides(ctx context.Context, cycleID, roleID string) (map[string]bool, error)
 	ListCutoffs(ctx context.Context, cycleID, roleID string) (map[string]*models.ReviewCutoff, error)
+	ChiefVotesFor(ctx context.Context, cycleID, roleID string) (map[string]int, error)
 	UpsertCutoff(ctx context.Context, c models.ReviewCutoff) (models.ReviewCutoff, error)
 	DeleteCutoff(ctx context.Context, cycleID, roleID, option string) error
 	Routing(ctx context.Context, cycleID, roleID string) (Routing, error)
@@ -161,6 +162,10 @@ func rankWith(ctx context.Context, store rankingStore, cycleID, roleID string) (
 	if err != nil {
 		return models.ReviewRanking{}, utils.StoreErr(err)
 	}
+	votesFor, err := store.ChiefVotesFor(ctx, cycleID, roleID)
+	if err != nil {
+		return models.ReviewRanking{}, utils.StoreErr(err)
+	}
 	out := models.ReviewRanking{Cutoff: cutoffs[""], Options: routing.Options, Cutoffs: []models.ReviewCutoff{}}
 	for _, opt := range append([]string{""}, routing.Options...) {
 		if c := cutoffs[opt]; c != nil {
@@ -172,6 +177,7 @@ func rankWith(ctx context.Context, store rankingStore, cycleID, roleID string) (
 	} else {
 		out.Entries = RankSplit(apps, scores, cutoffs, overrides, routing)
 	}
+	applyChiefVotes(out.Entries, cutoffs, votesFor, overrides)
 	return out, nil
 }
 
@@ -202,13 +208,16 @@ func (s *rankingService) get(ctx context.Context, in *OpeningInput) (*RankingOut
 
 func validateCutoff(mode models.CutoffMode, value float64) error {
 	if !mode.Valid() {
-		return huma.Error422UnprocessableEntity("mode must be min_score or top_n")
+		return huma.Error422UnprocessableEntity("mode must be min_score, top_n or chief_votes")
 	}
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return huma.Error422UnprocessableEntity("value must be a finite number")
 	}
 	if mode == models.CutoffTopN && (value < 0 || value != math.Trunc(value) || value > math.MaxInt32) {
 		return huma.Error422UnprocessableEntity("top_n value must be a whole number of at least 0")
+	}
+	if mode == models.CutoffChiefVotes && (value < 1 || value != math.Trunc(value) || value > math.MaxInt32) {
+		return huma.Error422UnprocessableEntity("chief_votes value must be a whole number of at least 1")
 	}
 	return nil
 }

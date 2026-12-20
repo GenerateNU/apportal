@@ -47,7 +47,7 @@ type PutCutoffInput struct {
 	Option string `query:"option" doc:"The routed option's cutoff; empty for the unsplit one"`
 	Body   struct {
 		Mode  models.CutoffMode `json:"mode"`
-		Value float64           `json:"value" doc:"top_n: a whole number >= 0; min_score: any finite normalized score"`
+		Value float64           `json:"value" doc:"top_n: a whole number >= 0; min_score: any finite normalized score; chief_votes: a whole number >= 1"`
 	}
 }
 

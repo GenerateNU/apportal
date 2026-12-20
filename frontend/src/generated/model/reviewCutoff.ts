@@ -19,6 +19,6 @@ export interface ReviewCutoff {
   role_id: string;
   updated_at: string;
   updated_by: string;
-  /** Minimum normalized score for min_score; how many to take for top_n */
+  /** Minimum normalized score for min_score; how many to take for top_n; minimum votes for an interview for chief_votes */
   value: number;
 }

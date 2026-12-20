@@ -13,6 +13,6 @@ export interface PutCutoffInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   mode: PutCutoffInputBodyMode;
-  /** top_n: a whole number >= 0; min_score: any finite normalized score */
+  /** top_n: a whole number >= 0; min_score: any finite normalized score; chief_votes: a whole number >= 1 */
   value: number;
 }

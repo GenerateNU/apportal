@@ -336,7 +336,7 @@ export const useDeleteReviewCutoff = <TError = ErrorModel | ErrorModel | ErrorMo
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Chiefs and admins. min_score keeps applications at or above a normalized score; top_n keeps the N highest ranked plus anyone tied with the Nth. Refused with 409 until the opening's reviews are in.
+ * Chiefs and admins. min_score keeps applications at or above a normalized score; top_n keeps the N highest ranked plus anyone tied with the Nth; chief_votes keeps anyone with at least N chief votes for an interview. Refused with 409 until the opening's reviews are in.
  * @summary Set an opening's review cutoff
  */
 export const putReviewCutoff = (

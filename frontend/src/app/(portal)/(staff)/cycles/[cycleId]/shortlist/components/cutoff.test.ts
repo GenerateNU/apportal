@@ -4,9 +4,11 @@ import { laneView, previewEntries } from './cutoff'
 
 const entry = (
   id: string,
-  scores: { option: string; score: number; above?: boolean }[]
+  scores: { option: string; score: number; above?: boolean }[],
+  votesFor = 0
 ): ReviewRankingEntry => ({
   application_id: id,
+  chief_votes_for: votesFor,
   stage: 'lead_review',
   review_count: scores.length,
   above_cutoff: false,
@@ -44,5 +46,24 @@ describe('laneView', () => {
     })
     expect(rows.find((r) => r.application_id === 'a')?.included).toBe(true)
     expect(rows.find((r) => r.application_id === 'b')?.included).toBe(false)
+  })
+})
+
+describe('chief votes cutoff', () => {
+  it('passes on votes, not score', () => {
+    const rows = previewEntries(
+      laneView(
+        [
+          entry('high', [{ option: '', score: 2 }], 1),
+          entry('low', [{ option: '', score: -2 }], 2),
+        ],
+        null
+      ),
+      { mode: 'chief_votes', value: 2 }
+    )
+    expect(rows.map((r) => [r.application_id, r.included])).toEqual([
+      ['high', false],
+      ['low', true],
+    ])
   })
 })

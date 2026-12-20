@@ -352,3 +352,36 @@ func TestInterviewRoutesPickThePassingOption(t *testing.T) {
 		}
 	}
 }
+
+func TestChiefVotesCutoffGoesByVotes(t *testing.T) {
+	scores := []ScoreRow{sc("a", "r", "q", 9, 1, 10), sc("b", "r", "q", 2, 1, 10)}
+	cutoffs := map[string]*models.ReviewCutoff{"": {Mode: models.CutoffChiefVotes, Value: 2}}
+	votes := map[string]int{"a": 1, "b": 2, "c": 3}
+	entries := Rank(apps("a", "b", "c"), scores, cutoffs[""], nil)
+	applyChiefVotes(entries, cutoffs, votes, map[string]bool{"c": false})
+	got := byID(entries)
+
+	if got["a"].Included || !got["b"].Included {
+		t.Errorf("one vote isn't enough however high the score; two is: %+v %+v", got["a"], got["b"])
+	}
+	if !got["c"].AboveCutoff || got["c"].Included || got["c"].ChiefVotesFor != 3 {
+		t.Errorf("unscored c passes on votes, but the override leaves them out: %+v", got["c"])
+	}
+}
+
+func TestChiefVotesCutoffPerOption(t *testing.T) {
+	opt := func(s ScoreRow, o string) ScoreRow { s.Option = o; return s }
+	scores := []ScoreRow{opt(sc("a", "r", "q", 9, 1, 10), "EE"), opt(sc("a", "f", "q", 2, 1, 10), "FW")}
+	r := Routing{Options: []string{"EE", "FW"}, Picked: map[string][]string{"a": {"EE", "FW"}}}
+	cutoffs := map[string]*models.ReviewCutoff{
+		"EE": {Mode: models.CutoffMinScore, Value: 100},
+		"FW": {Mode: models.CutoffChiefVotes, Value: 1},
+	}
+	entries := RankSplit(apps("a"), scores, cutoffs, nil, r)
+	applyChiefVotes(entries, cutoffs, map[string]int{"a": 1}, nil)
+	a := entries[0]
+
+	if optScore(a, "EE").AboveCutoff || !optScore(a, "FW").AboveCutoff || !a.Included {
+		t.Errorf("FW's vote cutoff passes them even though EE's score cutoff doesn't: %+v", a)
+	}
+}
