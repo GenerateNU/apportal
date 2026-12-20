@@ -25,6 +25,7 @@ type CreateQuestionInput struct {
 		Options      json.RawMessage     `json:"options,omitempty"`
 		PageTitle    *string             `json:"page_title,omitempty" doc:"Set to start a new page at this question. Role-specific questions only."`
 		MaxWords     *int                `json:"max_words,omitempty" minimum:"1" maximum:"5000" doc:"Word limit for a short or long answer"`
+		ShowAsTag    bool                `json:"show_as_tag,omitempty" doc:"Show the answer as a tag next to the applicant's name"`
 	}
 }
 
@@ -45,6 +46,7 @@ type UpdateQuestionInput struct {
 		ClearPageTitle bool                 `json:"clear_page_title,omitempty" doc:"Set true to stop this question from starting a page"`
 		MaxWords       *int                 `json:"max_words,omitempty" minimum:"1" maximum:"5000" doc:"Set a word limit on a short or long answer"`
 		ClearMaxWords  bool                 `json:"clear_max_words,omitempty" doc:"Set true to remove the word limit"`
+		ShowAsTag      *bool                `json:"show_as_tag,omitempty" doc:"Show the answer as a tag next to the applicant's name"`
 	}
 }
 
@@ -62,6 +64,7 @@ type QuestionCreate struct {
 	Options      json.RawMessage
 	PageTitle    *string
 	MaxWords     *int
+	ShowAsTag    bool
 }
 
 type QuestionUpdate struct {
@@ -75,4 +78,5 @@ type QuestionUpdate struct {
 	ClearPageTitle bool
 	MaxWords       *int
 	ClearMaxWords  bool
+	ShowAsTag      *bool
 }

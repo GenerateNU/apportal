@@ -28,9 +28,10 @@ func (q *QuestionDB) CreateQuestion(ctx context.Context, in QuestionCreate) (mod
 		Options:      in.Options,
 		PageTitle:    in.PageTitle,
 		MaxWords:     in.MaxWords,
+		ShowAsTag:    in.ShowAsTag,
 	}
 	err := utils.Insert(q.db.WithContext(ctx), &question, "cycle_id", "role_id", "question_text",
-		"question_type", "is_required", "display_order", "options", "page_title", "max_words")
+		"question_type", "is_required", "display_order", "options", "page_title", "max_words", "show_as_tag")
 	return question, err
 }
 
@@ -58,6 +59,7 @@ func (q *QuestionDB) UpdateQuestion(ctx context.Context, id string, in QuestionU
 	utils.SetIf(updates, "question_type", in.QuestionType)
 	utils.SetIf(updates, "is_required", in.IsRequired)
 	utils.SetIf(updates, "display_order", in.DisplayOrder)
+	utils.SetIf(updates, "show_as_tag", in.ShowAsTag)
 	if len(in.Options) > 0 {
 		updates["options"] = models.JSONValue(in.Options)
 	}

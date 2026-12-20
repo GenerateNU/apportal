@@ -29,4 +29,6 @@ export interface UpdateQuestionInputBody {
   page_title?: string;
   question_text?: string;
   question_type?: UpdateQuestionInputBodyQuestionType;
+  /** Show the answer as a tag next to the applicant's name */
+  show_as_tag?: boolean;
 }

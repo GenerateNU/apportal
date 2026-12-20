@@ -13,6 +13,17 @@ type ListAnswersBulkInput struct {
 	ApplicationIDs string `query:"application_ids" doc:"Comma-separated application IDs"`
 }
 
+type AnswerTag struct {
+	ApplicationID string `json:"application_id"`
+	QuestionID    string `json:"question_id"`
+	Question      string `json:"question"`
+	Value         string `json:"value"`
+}
+
+type AnswerTagsOutput struct {
+	Body []AnswerTag
+}
+
 type AnswersOutput struct {
 	Body []models.WrittenAnswer
 }

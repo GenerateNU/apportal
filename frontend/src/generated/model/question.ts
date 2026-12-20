@@ -24,4 +24,6 @@ export interface Question {
   question_text: string;
   question_type: QuestionQuestionType;
   role_id?: string;
+  /** Show the applicant's answer as a tag next to their name */
+  show_as_tag: boolean;
 }

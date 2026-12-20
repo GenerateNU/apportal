@@ -34,6 +34,7 @@ export type QuestionCardQuestion = {
   score_max?: number
   ranked?: boolean
   max_words?: number | null
+  show_as_tag?: boolean
 }
 
 export type QuestionCardUpdateBody = {
@@ -50,12 +51,14 @@ export type QuestionCardUpdateBody = {
   ranked?: boolean
   max_words?: number
   clear_max_words?: boolean
+  show_as_tag?: boolean
 }
 
 export function QuestionCard({
   question,
   allowDescription = false,
   allowWordLimit = false,
+  allowTag = false,
   rankedLabel,
   rankedHint,
   footer,
@@ -69,6 +72,7 @@ export function QuestionCard({
   // leaves this off.
   allowDescription?: boolean
   allowWordLimit?: boolean
+  allowTag?: boolean
   rankedLabel?: string
   rankedHint?: string
   footer?: React.ReactNode
@@ -438,6 +442,21 @@ export function QuestionCard({
             />
             Required
           </label>
+          {allowTag && (
+            <Tooltip label="Show the answer next to the applicant's name, e.g. pronouns or graduation semester">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={!!question.show_as_tag}
+                  onChange={() =>
+                    onUpdate({ show_as_tag: !question.show_as_tag })
+                  }
+                  className="accent-ink h-3.5 w-3.5"
+                />
+                Show as tag
+              </label>
+            </Tooltip>
+          )}
           {onDuplicate && (
             <Tooltip label="Duplicate">
               <button

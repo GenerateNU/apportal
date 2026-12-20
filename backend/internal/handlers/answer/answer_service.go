@@ -18,20 +18,40 @@ type answerService struct {
 	workflow *workflow.Service
 }
 
-func (s *answerService) listBulk(ctx context.Context, in *ListAnswersBulkInput) (*AnswersOutput, error) {
+// visibleIDs parses a bulk application_ids param down to the ones the caller may review.
+func (s *answerService) visibleIDs(ctx context.Context, raw string) ([]string, error) {
 	if err := access.RequireActor(ctx); err != nil {
 		return nil, err
 	}
-	ids := utils.SplitIDs(in.ApplicationIDs)
+	ids := utils.SplitIDs(raw)
 	if len(ids) == 0 {
-		return &AnswersOutput{Body: []models.WrittenAnswer{}}, nil
+		return nil, nil
 	}
 	if len(ids) > utils.MaxBulkApplications {
 		return nil, huma.Error422UnprocessableEntity("too many application_ids")
 	}
-	ids, err := s.access.VisibleApplicationIDs(ctx, ids, access.Review)
+	return s.access.VisibleApplicationIDs(ctx, ids, access.Review)
+}
+
+func (s *answerService) listTags(ctx context.Context, in *ListAnswersBulkInput) (*AnswerTagsOutput, error) {
+	ids, err := s.visibleIDs(ctx, in.ApplicationIDs)
 	if err != nil {
 		return nil, err
+	}
+	tags, err := s.answers.ListAnswerTags(ctx, ids)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return &AnswerTagsOutput{Body: tags}, nil
+}
+
+func (s *answerService) listBulk(ctx context.Context, in *ListAnswersBulkInput) (*AnswersOutput, error) {
+	ids, err := s.visibleIDs(ctx, in.ApplicationIDs)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return &AnswersOutput{Body: []models.WrittenAnswer{}}, nil
 	}
 	answers, err := s.answers.ListAnswersForApplications(ctx, ids)
 	if err != nil {

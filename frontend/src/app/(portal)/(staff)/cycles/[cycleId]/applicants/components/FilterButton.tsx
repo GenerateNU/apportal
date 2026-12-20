@@ -84,6 +84,7 @@ function specialQuestion(
     options,
     display_order: -1,
     is_required: false,
+    show_as_tag: false,
     cycle_id: '',
     role_id: null,
     created_at: '',

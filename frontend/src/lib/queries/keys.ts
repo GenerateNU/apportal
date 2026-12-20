@@ -161,6 +161,7 @@ export const queryKeys = {
     // id list so a batch stays cached as more are loaded alongside it.
     bulk: (applicationIds: string[]) =>
       [...queryKeys.answers.all, 'bulk', applicationIds] as const,
+    tags: () => [...queryKeys.answers.all, 'tags'] as const,
   },
 
   submissions: {

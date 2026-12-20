@@ -1,5 +1,7 @@
 'use client'
 
+import { AnswerTags } from '@/components/AnswerTags'
+import { useAnswerTags } from '@/lib/queries/answers'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -308,6 +310,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   const { data: me } = useCurrentUser()
   const { data: chiefReviews } = useChiefReviewsByApplicationIds(entryIds)
   const commentCounts = useChiefCommentCounts(entryIds)
+  const answerTags = useAnswerTags(entryIds)
   const rows = entries
 
   const inReview = overall.filter((e) => ADVANCEABLE_STAGES.has(e.stage))
@@ -673,6 +676,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                       >
                         <span className="flex items-center gap-2">
                           {app?.full_name ?? 'Applicant'}
+                          <AnswerTags tags={answerTags[e.application_id]} />
                           {split &&
                             (e.option_scores ?? [])
                               .filter((o) => o.option !== laneKey && o.option)

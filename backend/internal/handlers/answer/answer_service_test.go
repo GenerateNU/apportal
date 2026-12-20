@@ -83,3 +83,32 @@ func TestAnswersListRequiresActor(t *testing.T) {
 	_, err := (&answerService{}).list(context.Background(), &ListAnswersInput{ID: "app-1"})
 	testutil.WantStatus(t, err, http.StatusUnauthorized)
 }
+
+func TestAnswerTagsRequiresActor(t *testing.T) {
+	_, err := (&answerService{}).listTags(context.Background(), &ListAnswersBulkInput{ApplicationIDs: "app-1"})
+	var se huma.StatusError
+	if !errors.As(err, &se) || se.GetStatus() != http.StatusUnauthorized {
+		t.Fatalf("got %v, want 401", err)
+	}
+}
+
+func TestTagValue(t *testing.T) {
+	text := "  she/her "
+	blank := " "
+	cases := []struct {
+		text *string
+		opts string
+		want string
+	}{
+		{&text, "", "she/her"},
+		{&blank, `["Spring 2027"]`, "Spring 2027"},
+		{nil, `["a","b"]`, "a, b"},
+		{nil, `"Fall 2026"`, "Fall 2026"},
+		{nil, "", ""},
+	}
+	for _, c := range cases {
+		if got := tagValue(c.text, json.RawMessage(c.opts)); got != c.want {
+			t.Errorf("tagValue(%v, %s) = %q, want %q", c.text, c.opts, got, c.want)
+		}
+	}
+}

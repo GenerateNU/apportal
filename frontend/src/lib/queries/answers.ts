@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import {
   useMutation,
   useQueries,
@@ -6,11 +7,13 @@ import {
 } from '@tanstack/react-query'
 import {
   listAnswers,
+  listAnswerTags,
   listAnswersBulk,
   upsertAnswers,
 } from '@/generated/answers/answers'
 import type { RequestOptions } from '@/lib/api/orval-mutator'
 import type { WrittenAnswer } from '@/lib/api/types'
+import type { AnswerTag } from '@/generated/model'
 import { queryKeys } from './keys'
 
 export function useAnswers(applicationId: string, opts?: RequestOptions) {
@@ -72,6 +75,35 @@ export function usePutAnswers() {
     }) => upsertAnswers(vars.applicationId, vars.body, vars.opts),
     onSuccess: (data, vars) => {
       queryClient.setQueryData(queryKeys.answers.list(vars.applicationId), data)
+    },
+  })
+}
+
+const TAG_BATCH = 200
+
+// Answers to show_as_tag questions, keyed by application id.
+export function useAnswerTags(applicationIds: string[]) {
+  const batches = useMemo(() => {
+    const ids = [...new Set(applicationIds)].filter(Boolean).sort()
+    const out: string[][] = []
+    for (let i = 0; i < ids.length; i += TAG_BATCH)
+      out.push(ids.slice(i, i + TAG_BATCH))
+    return out
+  }, [applicationIds])
+  return useQueries({
+    queries: batches.map((ids) => ({
+      queryKey: [...queryKeys.answers.tags(), ids],
+      queryFn: async () =>
+        ((await listAnswerTags({ application_ids: ids.join(',') })) ??
+          []) as AnswerTag[],
+      staleTime: 5 * 60_000,
+    })),
+    combine: (results) => {
+      const byId: Record<string, AnswerTag[]> = {}
+      for (const r of results) {
+        for (const t of r.data ?? []) (byId[t.application_id] ??= []).push(t)
+      }
+      return byId
     },
   })
 }

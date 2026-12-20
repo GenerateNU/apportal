@@ -70,6 +70,7 @@ func (s *questionService) create(ctx context.Context, in *CreateQuestionInput) (
 		Options:      in.Body.Options,
 		PageTitle:    in.Body.PageTitle,
 		MaxWords:     in.Body.MaxWords,
+		ShowAsTag:    in.Body.ShowAsTag,
 	})
 	if err != nil {
 		return nil, utils.StoreErr(err)
@@ -134,6 +135,7 @@ func (s *questionService) update(ctx context.Context, in *UpdateQuestionInput) (
 		ClearPageTitle: in.Body.ClearPageTitle,
 		MaxWords:       in.Body.MaxWords,
 		ClearMaxWords:  clearMaxWords,
+		ShowAsTag:      in.Body.ShowAsTag,
 	})
 	if err != nil {
 		return nil, utils.StoreErr(err)

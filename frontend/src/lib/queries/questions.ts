@@ -101,6 +101,7 @@ export function useUpdateQuestion() {
     }) => updateQuestion(vars.id, vars.body, vars.opts),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.questions.lists() })
+      queryClient.invalidateQueries({ queryKey: queryKeys.answers.tags() })
     },
   })
 }

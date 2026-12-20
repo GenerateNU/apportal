@@ -198,6 +198,7 @@ function FormBuilder({
         display_order: order.length,
         options: source.options ?? undefined,
         max_words: source.max_words ?? undefined,
+        show_as_tag: source.show_as_tag,
       },
     })
     const next = [...order]
@@ -466,6 +467,7 @@ function FormBuilder({
                             <QuestionCard
                               question={question}
                               allowWordLimit
+                              allowTag
                               typeOptions={QUESTION_TYPES}
                               onUpdate={(body) =>
                                 save(updateQuestion, {

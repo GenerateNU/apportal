@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { ApplicationNotes } from '@/components/ApplicationNotes'
 import { ReturnerBadge } from '@/components/ReturnerBadge'
+import { AnswerTags } from '@/components/AnswerTags'
 import { ResizableSplit } from '@/components/ui/resizable-split'
 import { PageHeader } from '@/components/ui/page-header'
 import { PAGE_L, PAGE_R, PAGE_TOP, PAGE_X } from '@/components/ui/page-shell'
@@ -29,7 +30,7 @@ import { LockedNotice } from '@/components/ui/locked-notice'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { CandidateTags } from '@/components/CandidateTags'
-import { useAnswers } from '@/lib/queries/answers'
+import { useAnswerTags, useAnswers } from '@/lib/queries/answers'
 import { useApplicant } from '@/lib/queries/applicants'
 import { useApplicationTemplate } from '@/lib/queries/application-templates'
 import { useApplication, useApplications } from '@/lib/queries/applications'
@@ -58,6 +59,7 @@ export function ReviewClient({
   const { data: currentUser } = useCurrentUser()
   const { data: applicant } = useApplicant(applicantNuid)
   const { data: answers = [] } = useAnswers(applicationId)
+  const answerTags = useAnswerTags([applicationId])
   const { data: questions = [] } = useQuestions(cycleId, role)
   const { data: reviewQuestions = [], isLoading: reviewQuestionsLoading } =
     useReviewQuestions(cycleId, role)
@@ -169,6 +171,7 @@ export function ReviewClient({
                 cycleId={cycleId}
                 tagIds={application?.tag_ids}
               />
+              <AnswerTags tags={answerTags[applicationId]} />
               {(applicant?.graduation_year || applicant?.major) && (
                 <Facts className="text-text-muted text-sm">
                   {applicant?.graduation_year && (
