@@ -24,3 +24,12 @@ type UpdateChiefReviewCommentInput struct {
 		Body string `json:"body" minLength:"1"`
 	}
 }
+
+type ChiefReviewCommentCount struct {
+	ApplicationID string `json:"application_id"`
+	Count         int    `json:"count"`
+}
+
+type ChiefReviewCommentCountsOutput struct {
+	Body []ChiefReviewCommentCount
+}

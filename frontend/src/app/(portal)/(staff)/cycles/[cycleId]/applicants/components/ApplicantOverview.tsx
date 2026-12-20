@@ -155,7 +155,8 @@ export function ApplicantOverview({
   applicantNuid: string
   stage?: ApplicationStage
   hideHeader?: boolean
-  section?: OverviewSection
+  // A list renders only those; an empty list renders just the header.
+  section?: OverviewSection | OverviewSection[]
 }) {
   const { roleLabel, roleChipClass } = useRoleLookup()
   const { data: applicant } = useApplicant(applicantNuid)
@@ -209,7 +210,7 @@ export function ApplicantOverview({
     hasInterview: !!interview,
   })
 
-  const show = (s: OverviewSection) => !section || section === s
+  const show = (s: OverviewSection) => !section || [section].flat().includes(s)
   const [playing, setPlaying] = useState(false)
   const embed = interview?.recording_url
     ? recordingEmbed(interview.recording_url)

@@ -8,6 +8,16 @@ import (
 
 func registerChiefReviewComment(api huma.API, s *chiefReviewCommentService) {
 	huma.Register(api, huma.Operation{
+		OperationID: "count-chief-review-comments",
+		Method:      http.MethodGet,
+		Path:        "/chief-review-comment-counts",
+		Summary:     "Count chief comments for several applications",
+		Description: "Chief only. Applications with no comments are left out.",
+		Tags:        []string{"Chief reviews"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity},
+	}, s.counts)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "list-chief-review-comments",
 		Method:      http.MethodGet,
 		Path:        "/applications/{id}/chief-review-comments",

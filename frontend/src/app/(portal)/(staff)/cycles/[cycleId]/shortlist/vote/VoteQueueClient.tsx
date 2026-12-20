@@ -15,7 +15,6 @@ import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadingText } from '@/components/ui/loading-text'
-import { PAGE_SHELL } from '@/components/ui/page-shell'
 import { PanelHeading } from '@/components/ui/panel-heading'
 import { useToast } from '@/components/ui/toast'
 import { useCycleHref } from '@/hooks/useCycleHref'
@@ -38,7 +37,10 @@ import {
 import { useReviewRanking } from '@/lib/queries/review-ranking'
 import { useCurrentUser } from '@/lib/queries/users'
 import { cn } from '@/lib/utils'
-import { ApplicantOverview } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ApplicantOverview'
+import {
+  ApplicantOverview,
+  type OverviewSection,
+} from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ApplicantOverview'
 import { CommentThread } from '@/app/(portal)/(staff)/cycles/[cycleId]/teams/[id]/components/CommentThread'
 import { ADVANCEABLE_STAGES } from '../components/cutoff'
 import { ChiefVoteSummary, useCycleChiefNuids } from '../components/ChiefVotes'
@@ -59,7 +61,7 @@ export function VoteQueueClient({
   const shortlistHref = toCycle(`/cycle/shortlist/${roleId}`)
 
   return (
-    <div className={PAGE_SHELL}>
+    <div className="flex w-full flex-col gap-4 px-5 pt-8 pb-0 sm:px-10 xl:h-dvh xl:px-10 xl:pt-6">
       {!scope.cycleId ? (
         <LoadingText />
       ) : (
@@ -209,8 +211,22 @@ function Queue({
     }
   }, [])
 
+  const nav =
+    ids.length > 1 ? (
+      <>
+        <Button variant="outline" size="sm" onClick={() => step(-1, false)}>
+          <ChevronLeft data-icon="inline-start" size={14} />
+          Previous
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => step(1, false)}>
+          Next
+          <ArrowRight data-icon="inline-end" size={14} />
+        </Button>
+      </>
+    ) : null
+
   const header = (actions?: ReactNode) => (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
       <Breadcrumbs
         items={[
           { label: 'Shortlist', href: toCycle('/cycle/shortlist') },
@@ -262,43 +278,38 @@ function Queue({
     isSplit((reviews[id] ?? []).map((r) => r.vote))
   ).length
   const allDone = votedCount === ids.length
+  const position = `Vote ${index + 1} of ${ids.length}`
 
   const entry = entries[index]
   const app = currentId ? byId.get(currentId) : undefined
   const mine = currentId ? myVote(currentId) : undefined
   const shown = justVoted ?? mine
+  const overview = (section: OverviewSection[], hideHeader = true) =>
+    app && (
+      <ApplicantOverview
+        key={`${app.id}:${section.join()}`}
+        applicationId={app.id}
+        cycleId={cycleId}
+        role={roleId}
+        applicantNuid={app.user_nuid}
+        stage={app.stage}
+        section={section}
+        hideHeader={hideHeader}
+      />
+    )
 
   return (
-    <div className="flex flex-col gap-6">
+    <>
       {header(
         <>
           <span className="font-display text-text-subtle mr-3 text-[11px] tracking-wider uppercase">
-            Vote {index + 1} of {ids.length}
+            {position}
           </span>
-          {ids.length > 1 && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => step(-1, false)}
-              >
-                <ChevronLeft data-icon="inline-start" size={14} />
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => step(1, false)}
-              >
-                Next
-                <ArrowRight data-icon="inline-end" size={14} />
-              </Button>
-            </>
-          )}
+          {nav}
         </>
       )}
       {allDone && !applicationId && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <span>
             You&apos;ve voted on all {ids.length}.
             {splitCount > 0 &&
@@ -310,46 +321,43 @@ function Queue({
         </div>
       )}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <section className="min-w-0">
-          {app && (
-            <ApplicantOverview
-              key={app.id}
-              applicationId={app.id}
-              cycleId={cycleId}
-              role={roleId}
-              applicantNuid={app.user_nuid}
-              stage={app.stage}
-            />
-          )}
+      <div className="shrink-0">{overview([], false)}</div>
+
+      <div className="grid gap-6 xl:min-h-0 xl:flex-1 xl:grid-cols-2">
+        <section className="order-2 min-w-0 xl:order-none xl:overflow-y-auto xl:pr-2">
+          <div className="flex flex-col gap-6">
+            {overview(['interview', 'application'])}
+            {overview(['notes', 'comments'])}
+          </div>
         </section>
 
-        <aside className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:border-l xl:border-gray-200 xl:pl-6">
-          {entry && (
-            <dl className="grid grid-cols-3 border border-gray-200 text-center">
-              <Stat label="Rank" value={entry.rank ?? '—'} />
-              <Stat
-                label="Average"
-                value={
-                  entry.scaled_average != null
-                    ? `${Math.round(entry.scaled_average * 100)}%`
-                    : '—'
-                }
-              />
-              <Stat
-                label="Z-score"
-                value={
-                  entry.normalized_score != null
-                    ? entry.normalized_score.toFixed(2)
-                    : '—'
-                }
-              />
-            </dl>
-          )}
-
-          <section className="flex flex-col gap-2">
-            <PanelHeading>Your vote</PanelHeading>
-            <div className="flex flex-col gap-1.5">
+        <section className="flex min-w-0 flex-col gap-4 xl:min-h-0">
+          <div className="flex shrink-0 flex-col gap-3 border border-gray-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <PanelHeading>Your vote</PanelHeading>
+              {entry && (
+                <dl className="flex gap-4 text-sm">
+                  <Stat label="Rank" value={entry.rank ?? '—'} />
+                  <Stat
+                    label="Average"
+                    value={
+                      entry.scaled_average != null
+                        ? `${Math.round(entry.scaled_average * 100)}%`
+                        : '—'
+                    }
+                  />
+                  <Stat
+                    label="Z-score"
+                    value={
+                      entry.normalized_score != null
+                        ? entry.normalized_score.toFixed(2)
+                        : '—'
+                    }
+                  />
+                </dl>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
               {CHIEF_VOTES.map((v) => {
                 const active = shown === v.value
                 return (
@@ -359,21 +367,19 @@ function Queue({
                     disabled={cast.isPending}
                     onClick={() => vote(v.value)}
                     className={cn(
-                      'flex items-center gap-3 border px-3 py-2 text-left text-sm transition-colors disabled:opacity-60',
+                      'relative flex items-center gap-2 border py-2 pr-5 pl-2.5 text-left text-xs leading-tight transition-colors disabled:opacity-60',
                       active
                         ? cn(v.chip, 'font-semibold')
                         : 'text-ink border-gray-200 bg-white hover:bg-gray-50'
                     )}
                   >
-                    <span className={cn('size-2.5 rounded-full', v.dot)} />
-                    <span className="flex-1">{v.label}</span>
-                    {active ? (
-                      <Check size={14} />
-                    ) : (
-                      <kbd className="text-text-subtle border border-gray-200 px-1.5 text-[11px]">
-                        {v.key}
-                      </kbd>
-                    )}
+                    <span
+                      className={cn('size-2 shrink-0 rounded-full', v.dot)}
+                    />
+                    {v.label}
+                    <span className="text-text-subtle absolute top-1 right-1.5 text-[10px]">
+                      {active ? <Check size={12} /> : v.key}
+                    </span>
                   </button>
                 )
               })}
@@ -381,27 +387,48 @@ function Queue({
             {justVoted && (
               <span className="text-xs text-emerald-700">Saved</span>
             )}
-          </section>
+          </div>
 
-          {currentId && (
-            <OtherChiefs
-              key={currentId}
-              applicationId={currentId}
-              reviews={reviews[currentId] ?? []}
-              chiefNuids={chiefNuids}
-              myNuid={me?.nuid}
-              revealed={!!mine}
-            />
-          )}
-        </aside>
+          <div className="flex min-w-0 flex-col gap-6 xl:overflow-y-auto xl:pr-2">
+            {overview(['reviews'])}
+            {currentId && (
+              <div className="flex flex-col gap-5 border border-gray-200 bg-white p-5">
+                <OtherChiefs
+                  key={currentId}
+                  applicationId={currentId}
+                  reviews={reviews[currentId] ?? []}
+                  chiefNuids={chiefNuids}
+                  myNuid={me?.nuid}
+                  revealed={!!mine}
+                />
+              </div>
+            )}
+          </div>
+        </section>
       </div>
-    </div>
+
+      {ids.length > 1 && (
+        <div className="sticky bottom-0 flex shrink-0 items-center justify-between gap-3 border-t border-gray-200 bg-white py-3">
+          <Button variant="outline" size="sm" onClick={() => step(-1, false)}>
+            <ChevronLeft data-icon="inline-start" size={14} />
+            Previous applicant
+          </Button>
+          <span className="font-display text-text-subtle text-[11px] tracking-wider uppercase">
+            {position} · {ids.length - votedCount} left
+          </span>
+          <Button variant="outline" size="sm" onClick={() => step(1, false)}>
+            Next applicant
+            <ArrowRight data-icon="inline-end" size={14} />
+          </Button>
+        </div>
+      )}
+    </>
   )
 }
 
-function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex flex-col px-2 py-2 not-first:border-l not-first:border-gray-200">
+    <div className="flex items-baseline gap-1.5">
       <dt className="text-text-subtle text-[11px] tracking-wider uppercase">
         {label}
       </dt>

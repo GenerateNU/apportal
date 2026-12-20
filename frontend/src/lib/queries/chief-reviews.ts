@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import {
+  countChiefReviewComments,
   createChiefReviewComment,
   listChiefReviewComments,
   listChiefReviewsBulk,
@@ -19,18 +20,19 @@ import { queryKeys } from './keys'
 
 const BATCH = 200
 
+function toBatches(applicationIds: string[]) {
+  const ids = [...new Set(applicationIds)].sort()
+  const out: string[][] = []
+  for (let i = 0; i < ids.length; i += BATCH) out.push(ids.slice(i, i + BATCH))
+  return out
+}
+
 export type ChiefReview = Omit<ChiefReviewDetail, '$schema'>
 export type ChiefReviewComment = Omit<ChiefReviewCommentDetail, '$schema'>
 
 export function useChiefReviewsByApplicationIds(applicationIds: string[]) {
   const queryClient = useQueryClient()
-  const batches = useMemo(() => {
-    const ids = [...new Set(applicationIds)].sort()
-    const out: string[][] = []
-    for (let i = 0; i < ids.length; i += BATCH)
-      out.push(ids.slice(i, i + BATCH))
-    return out
-  }, [applicationIds])
+  const batches = useMemo(() => toBatches(applicationIds), [applicationIds])
 
   const queries = useQueries({
     queries: batches.map((ids) => ({
@@ -84,6 +86,31 @@ export function useCastChiefVote() {
 
 const commentsKey = (applicationId: string) =>
   [...queryKeys.chiefReviews.all, 'comments', applicationId] as const
+const commentCountsKey = [...queryKeys.chiefReviews.all, 'comment-counts']
+
+// Applications with no comments are absent from the map.
+export function useChiefCommentCounts(applicationIds: string[]) {
+  const batches = useMemo(() => toBatches(applicationIds), [applicationIds])
+  const queries = useQueries({
+    queries: batches.map((ids) => ({
+      queryKey: [...commentCountsKey, ids],
+      queryFn: async () => {
+        const rows =
+          (await countChiefReviewComments({
+            application_ids: ids.join(','),
+          })) ?? []
+        return Object.fromEntries(
+          rows.map((r) => [r.application_id, r.count])
+        ) as Record<string, number>
+      },
+    })),
+  })
+  return useMemo(() => {
+    const merged: Record<string, number> = {}
+    for (const q of queries) Object.assign(merged, q.data ?? {})
+    return merged
+  }, [queries])
+}
 
 export function useChiefReviewComments(applicationId: string) {
   return useQuery({
@@ -100,8 +127,10 @@ export function useAddChiefReviewComment(applicationId: string) {
   return useMutation({
     mutationFn: (body: string) =>
       createChiefReviewComment(applicationId, { body }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: commentsKey(applicationId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: commentsKey(applicationId) })
+      queryClient.invalidateQueries({ queryKey: commentCountsKey })
+    },
   })
 }
 
