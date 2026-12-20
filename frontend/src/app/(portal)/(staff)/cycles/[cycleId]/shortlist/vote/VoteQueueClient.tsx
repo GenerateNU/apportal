@@ -211,22 +211,8 @@ function Queue({
     }
   }, [])
 
-  const nav =
-    ids.length > 1 ? (
-      <>
-        <Button variant="outline" size="sm" onClick={() => step(-1, false)}>
-          <ChevronLeft data-icon="inline-start" size={14} />
-          Previous
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => step(1, false)}>
-          Next
-          <ArrowRight data-icon="inline-end" size={14} />
-        </Button>
-      </>
-    ) : null
-
-  const header = (actions?: ReactNode) => (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+  const header = (
+    <div className="shrink-0">
       <Breadcrumbs
         items={[
           { label: 'Shortlist', href: toCycle('/cycle/shortlist') },
@@ -238,9 +224,6 @@ function Queue({
           },
         ]}
       />
-      {actions && (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
-      )}
     </div>
   )
 
@@ -248,7 +231,7 @@ function Queue({
   if (ids.length === 0) {
     return (
       <>
-        {header()}
+        {header}
         <EmptyState
           title="No one is waiting on a chief decision"
           description="Applicants show up here while they're in review."
@@ -260,7 +243,7 @@ function Queue({
   if (applicationId && !ids.includes(applicationId)) {
     return (
       <>
-        {header()}
+        {header}
         <EmptyState
           title="This applicant isn't up for a chief vote"
           description="They've moved on or are no longer in review."
@@ -300,14 +283,7 @@ function Queue({
 
   return (
     <>
-      {header(
-        <>
-          <span className="font-display text-text-subtle mr-3 text-[11px] tracking-wider uppercase">
-            {position}
-          </span>
-          {nav}
-        </>
-      )}
+      {header}
       {allDone && !applicationId && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           <span>
