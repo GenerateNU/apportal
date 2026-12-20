@@ -71,6 +71,7 @@ type fakeStore struct {
 	scores    []ScoreRow
 	overrides map[string]bool
 	cutoff    *models.ReviewCutoff
+	votesFor  map[string]int
 	writes    []string
 }
 
@@ -96,6 +97,9 @@ func (f *fakeStore) ListOverrides(context.Context, string, string) (map[string]b
 }
 func (f *fakeStore) ListCutoffs(context.Context, string, string) (map[string]*models.ReviewCutoff, error) {
 	return map[string]*models.ReviewCutoff{"": f.cutoff}, nil
+}
+func (f *fakeStore) ChiefVotesFor(context.Context, string, string) (map[string]int, error) {
+	return f.votesFor, nil
 }
 func (f *fakeStore) Routing(context.Context, string, string) (Routing, error) {
 	return Routing{}, nil

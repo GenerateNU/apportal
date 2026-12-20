@@ -15,4 +15,5 @@ export type ReviewCutoffMode = typeof ReviewCutoffMode[keyof typeof ReviewCutoff
 export const ReviewCutoffMode = {
   min_score: 'min_score',
   top_n: 'top_n',
+  chief_votes: 'chief_votes',
 } as const;

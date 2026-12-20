@@ -318,8 +318,8 @@ type ReviewCutoff struct {
 	CycleID   string     `json:"cycle_id" gorm:"primaryKey;type:uuid"`
 	RoleID    string     `json:"role_id" gorm:"primaryKey;type:uuid"`
 	Option    string     `json:"option" doc:"The routed option this cutoff ranks; empty for the opening's unsplit ranking" gorm:"primaryKey;type:text;not null;default:''"`
-	Mode      CutoffMode `json:"mode" gorm:"type:text;not null;check:review_cutoffs_mode_check,mode IN ('min_score','top_n')"`
-	Value     float64    `json:"value" doc:"Minimum normalized score for min_score; how many to take for top_n" gorm:"type:double precision;not null"`
+	Mode      CutoffMode `json:"mode" gorm:"type:text;not null;check:review_cutoffs_mode_check,mode IN ('min_score','top_n','chief_votes')"`
+	Value     float64    `json:"value" doc:"Minimum normalized score for min_score; how many to take for top_n; minimum votes for an interview for chief_votes" gorm:"type:double precision;not null"`
 	UpdatedBy string     `json:"updated_by" gorm:"not null"`
 	UpdatedAt time.Time  `json:"updated_at" gorm:"not null;default:now()"`
 	Cycle     Cycle      `json:"-" gorm:"foreignKey:CycleID;references:ID;constraint:OnDelete:CASCADE"`
@@ -368,6 +368,7 @@ type ReviewRankingEntry struct {
 	ReviewsComplete bool             `json:"reviews_complete" doc:"Every review it needs is in, or reviews are over for the opening; only these can advance"`
 	OptionScores    []OptionScore    `json:"option_scores,omitempty" doc:"When split: a score per routed option the applicant picked, from that option's reviews; option \"\" for applicants with none"`
 	InterviewOption string           `json:"interview_option,omitempty" doc:"The option their interview is for, once chosen"`
+	ChiefVotesFor   int              `json:"chief_votes_for" doc:"Chief votes for an interview or a strong interview"`
 }
 
 type OptionScore struct {

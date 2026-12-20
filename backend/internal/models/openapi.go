@@ -78,5 +78,5 @@ func (DecisionStatus) Schema(huma.Registry) *huma.Schema {
 }
 
 func (CutoffMode) Schema(huma.Registry) *huma.Schema {
-	return enumSchema(string(CutoffMinScore), string(CutoffTopN))
+	return enumSchema(string(CutoffMinScore), string(CutoffTopN), string(CutoffChiefVotes))
 }

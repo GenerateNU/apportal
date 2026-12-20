@@ -51,7 +51,9 @@ export function previewEntries(rows: RankRow[], draft: CutoffDraft) {
   const bar = cutoffScore(rows, draft)
   return rows.map((e) => {
     const above =
-      bar != null && e.normalized_score != null && e.normalized_score >= bar
+      draft.mode === 'chief_votes'
+        ? e.chief_votes_for >= draft.value
+        : bar != null && e.normalized_score != null && e.normalized_score >= bar
     const passes = above || e.elsewhere
     return { ...e, above_cutoff: above, passes, included: e.override ?? passes }
   })

@@ -218,6 +218,39 @@ func RankSplit(apps []AppRow, scores []ScoreRow, cutoffs map[string]*models.Revi
 	return entries
 }
 
+// applyChiefVotes decides chief_votes cutoffs, which go by votes rather than score, after ranking.
+func applyChiefVotes(entries []models.ReviewRankingEntry, cutoffs map[string]*models.ReviewCutoff, votesFor map[string]int, overrides map[string]bool) {
+	passes := func(opt, id string) (bool, bool) {
+		c := cutoffs[opt]
+		if c == nil || c.Mode != models.CutoffChiefVotes {
+			return false, false
+		}
+		return votesFor[id] >= int(c.Value), true
+	}
+	for i := range entries {
+		e := &entries[i]
+		e.ChiefVotesFor = votesFor[e.ApplicationID]
+		if len(e.OptionScores) == 0 {
+			if ok, applies := passes("", e.ApplicationID); applies {
+				e.AboveCutoff = ok
+			}
+		} else {
+			e.AboveCutoff = false
+			for j := range e.OptionScores {
+				o := &e.OptionScores[j]
+				if ok, applies := passes(o.Option, e.ApplicationID); applies {
+					o.AboveCutoff = ok
+				}
+				e.AboveCutoff = e.AboveCutoff || o.AboveCutoff
+			}
+		}
+		e.Included = e.AboveCutoff
+		if inc, ok := overrides[e.ApplicationID]; ok {
+			e.Included = inc
+		}
+	}
+}
+
 // cutoffScore is the lowest score that passes; top N keeps anyone tied with the Nth.
 func cutoffScore(c *models.ReviewCutoff, ranked []models.ReviewRankingEntry) *float64 {
 	if c == nil {

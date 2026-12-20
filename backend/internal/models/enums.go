@@ -197,8 +197,10 @@ type CutoffMode string
 const (
 	CutoffMinScore CutoffMode = "min_score"
 	CutoffTopN     CutoffMode = "top_n"
+	// CutoffChiefVotes passes anyone with at least Value chief votes for an interview.
+	CutoffChiefVotes CutoffMode = "chief_votes"
 )
 
 func (m CutoffMode) Valid() bool {
-	return m == CutoffMinScore || m == CutoffTopN
+	return m == CutoffMinScore || m == CutoffTopN || m == CutoffChiefVotes
 }

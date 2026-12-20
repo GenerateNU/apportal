@@ -13,6 +13,8 @@ import type { ReviewRankingEntryStage } from './reviewRankingEntryStage';
 export interface ReviewRankingEntry {
   above_cutoff: boolean;
   application_id: string;
+  /** Chief votes for an interview or a strong interview */
+  chief_votes_for: number;
   /** The override if set, otherwise above_cutoff */
   included: boolean;
   /** The option their interview is for, once chosen */

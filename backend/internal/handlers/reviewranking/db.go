@@ -70,6 +70,27 @@ func (r *RankingDB) ListOverrides(ctx context.Context, cycleID, roleID string) (
 	return out, nil
 }
 
+func (r *RankingDB) ChiefVotesFor(ctx context.Context, cycleID, roleID string) (map[string]int, error) {
+	var rows []struct {
+		ApplicationID string
+		N             int
+	}
+	err := r.db.WithContext(ctx).Table("chief_reviews cr").
+		Select("cr.application_id, COUNT(*) AS n").
+		Joins("JOIN applications a ON a.id = cr.application_id").
+		Where("a.cycle_id = ? AND a.role_id = ? AND cr.vote IN ?", cycleID, roleID,
+			[]models.ChiefVote{models.VoteStrongInterview, models.VoteInterview}).
+		Group("cr.application_id").Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(rows))
+	for _, row := range rows {
+		out[row.ApplicationID] = row.N
+	}
+	return out, nil
+}
+
 func (r *RankingDB) ListCutoffs(ctx context.Context, cycleID, roleID string) (map[string]*models.ReviewCutoff, error) {
 	var rows []models.ReviewCutoff
 	if err := r.db.WithContext(ctx).Where("cycle_id = ? AND role_id = ?", cycleID, roleID).Order("option").Find(&rows).Error; err != nil {

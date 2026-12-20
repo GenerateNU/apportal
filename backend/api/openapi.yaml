@@ -4307,9 +4307,10 @@ components:
           enum:
             - min_score
             - top_n
+            - chief_votes
           type: string
         value:
-          description: "top_n: a whole number >= 0; min_score: any finite normalized score"
+          description: "top_n: a whole number >= 0; min_score: any finite normalized score; chief_votes: a whole number >= 1"
           format: double
           type: number
       required:
@@ -4579,6 +4580,7 @@ components:
           enum:
             - min_score
             - top_n
+            - chief_votes
           type: string
         option:
           description: The routed option this cutoff ranks; empty for the opening's unsplit ranking
@@ -4591,7 +4593,7 @@ components:
         updated_by:
           type: string
         value:
-          description: Minimum normalized score for min_score; how many to take for top_n
+          description: Minimum normalized score for min_score; how many to take for top_n; minimum votes for an interview for chief_votes
           format: double
           type: number
       required:
@@ -4807,6 +4809,10 @@ components:
           type: boolean
         application_id:
           type: string
+        chief_votes_for:
+          description: Chief votes for an interview or a strong interview
+          format: int64
+          type: integer
         included:
           description: The override if set, otherwise above_cutoff
           type: boolean
@@ -4864,6 +4870,7 @@ components:
         - above_cutoff
         - included
         - reviews_complete
+        - chief_votes_for
       type: object
     ReviewerProgress:
       additionalProperties: false
@@ -13890,7 +13897,7 @@ paths:
       tags:
         - Review ranking
     put:
-      description: Chiefs and admins. min_score keeps applications at or above a normalized score; top_n keeps the N highest ranked plus anyone tied with the Nth. Refused with 409 until the opening's reviews are in.
+      description: Chiefs and admins. min_score keeps applications at or above a normalized score; top_n keeps the N highest ranked plus anyone tied with the Nth; chief_votes keeps anyone with at least N chief votes for an interview. Refused with 409 until the opening's reviews are in.
       operationId: put-review-cutoff
       parameters:
         - description: Cycle ID

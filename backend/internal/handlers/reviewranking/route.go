@@ -43,7 +43,7 @@ func register(api huma.API, s *rankingService) {
 		Path:        "/cycles/{id}/review-cutoff",
 		Summary:     "Set an opening's review cutoff",
 		Description: "Chiefs and admins. min_score keeps applications at or above a normalized score; " +
-			"top_n keeps the N highest ranked plus anyone tied with the Nth." + locked,
+			"top_n keeps the N highest ranked plus anyone tied with the Nth; chief_votes keeps anyone with at least N chief votes for an interview." + locked,
 		Tags:   tags,
 		Errors: writeErrors,
 	}, s.putCutoff)

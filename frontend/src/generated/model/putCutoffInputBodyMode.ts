@@ -15,4 +15,5 @@ export type PutCutoffInputBodyMode = typeof PutCutoffInputBodyMode[keyof typeof 
 export const PutCutoffInputBodyMode = {
   min_score: 'min_score',
   top_n: 'top_n',
+  chief_votes: 'chief_votes',
 } as const;
