@@ -333,7 +333,17 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     -1
   )
 
-  function setMode(mode: CutoffDraft['mode']) {
+  // Picking a rule drops hand-picks, so the checks show exactly who it selects.
+  async function setMode(mode: CutoffDraft['mode']) {
+    if (mode !== 'none' && mode !== current.mode && handPicked > 0) {
+      try {
+        await clearOverrides.mutateAsync()
+        toast(`Cleared ${handPicked} hand-picked`)
+      } catch (err) {
+        toast(apiErrorDetail(err), { variant: 'error' })
+        return
+      }
+    }
     setDraft({
       mode,
       value:
