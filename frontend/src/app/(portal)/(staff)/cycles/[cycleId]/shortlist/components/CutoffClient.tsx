@@ -2,7 +2,13 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Check, RotateCcw, TriangleAlert } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  MessageSquare,
+  RotateCcw,
+  TriangleAlert,
+} from 'lucide-react'
 import { PAGE_SHELL } from '@/components/ui/page-shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -52,7 +58,13 @@ import {
 import type { ReviewRankingEntry } from '@/generated/model/reviewRankingEntry'
 import { useCycleHref } from '@/hooks/useCycleHref'
 import { useStoredFlag } from '@/hooks/useStoredFlag'
-import { useChiefReviewsByApplicationIds } from '@/lib/queries/chief-reviews'
+import {
+  useChiefCommentCounts,
+  useChiefReviewsByApplicationIds,
+} from '@/lib/queries/chief-reviews'
+import { CHIEF_VOTE_BY_VALUE, type ChiefVote } from '@/lib/chief-votes'
+import { useCurrentUser } from '@/lib/queries/users'
+import { Tooltip } from '@/components/Tooltip'
 import { ChiefVoteSummary, useCycleChiefNuids } from './ChiefVotes'
 import { useRouter } from 'next/navigation'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
@@ -293,9 +305,9 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     () => overall.map((e) => e.application_id),
     [overall]
   )
-  const { data: chiefReviews } = useChiefReviewsByApplicationIds(
-    showVotes ? entryIds : []
-  )
+  const { data: me } = useCurrentUser()
+  const { data: chiefReviews } = useChiefReviewsByApplicationIds(entryIds)
+  const commentCounts = useChiefCommentCounts(entryIds)
   const rows = entries
 
   const inReview = overall.filter((e) => ADVANCEABLE_STAGES.has(e.stage))
@@ -568,7 +580,11 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                 <th className="px-3 py-2">Applicant</th>
                 <th className="px-3 py-2 text-right">Average</th>
                 <th className="px-3 py-2 text-right">Z-score</th>
-                {showVotes && <th className="py-2 pr-3 pl-10">Chief votes</th>}
+                <th className="px-3 py-2">You</th>
+                <th className="px-2 py-2" aria-label="Chief comments">
+                  <MessageSquare size={13} />
+                </th>
+                {showVotes && <th className="py-2 pr-3 pl-6">Chief votes</th>}
                 <th className="w-40 px-3 py-2" />
               </tr>
             </thead>
@@ -663,8 +679,30 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                           ? e.normalized_score.toFixed(2)
                           : '—'}
                       </td>
+                      <td className="px-3 py-2">
+                        {advanceable && (
+                          <MyVote
+                            vote={
+                              chiefReviews[e.application_id]?.find(
+                                (r) => r.reviewer_nuid === me?.nuid
+                              )?.vote
+                            }
+                          />
+                        )}
+                      </td>
+                      <td className="text-text-muted px-2 py-2 text-xs tabular-nums">
+                        {commentCounts[e.application_id] ? (
+                          <span
+                            className="inline-flex items-center gap-1"
+                            title={`${commentCounts[e.application_id]} chief comment${commentCounts[e.application_id] === 1 ? '' : 's'}`}
+                          >
+                            <MessageSquare size={12} />
+                            {commentCounts[e.application_id]}
+                          </span>
+                        ) : null}
+                      </td>
                       {showVotes && (
-                        <td className="py-2 pr-3 pl-10">
+                        <td className="py-2 pr-3 pl-6">
                           <ChiefVoteSummary
                             reviews={chiefReviews[e.application_id] ?? []}
                             chiefNuids={chiefNuids}
@@ -700,7 +738,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                     </tr>
                     {i === lastAbove && current.mode !== 'none' && (
                       <tr>
-                        <td colSpan={showVotes ? 7 : 6} className="p-0">
+                        <td colSpan={showVotes ? 9 : 8} className="p-0">
                           <div className="border-ink text-ink flex items-center gap-3 border-t-2 border-dashed px-3 py-0.5 text-[10px] font-semibold tracking-wider uppercase">
                             Cutoff
                           </div>
@@ -854,5 +892,20 @@ function Notice({ children }: { children: React.ReactNode }) {
       <TriangleAlert size={14} className="shrink-0" />
       <span>{children}</span>
     </p>
+  )
+}
+
+function MyVote({ vote }: { vote?: ChiefVote | null }) {
+  const v = vote ? CHIEF_VOTE_BY_VALUE.get(vote) : undefined
+  if (!v) {
+    return <span className="text-xs text-amber-600">Not voted</span>
+  }
+  return (
+    <Tooltip label={`You voted ${v.label}`}>
+      <span className="text-text-muted inline-flex items-center gap-1 text-xs">
+        <span className={cn('size-2 rounded-full', v.dot)} />
+        <Check size={12} />
+      </span>
+    </Tooltip>
   )
 }

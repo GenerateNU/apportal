@@ -18,24 +18,36 @@ type chiefReviewService struct {
 	workflow      *workflow.Service
 }
 
-func (s *chiefReviewService) listBulk(ctx context.Context, in *ListChiefReviewsBulkInput) (*ChiefReviewsOutput, error) {
+// readableIDs parses a comma-separated id list and keeps those the caller may see.
+func readableIDs(ctx context.Context, checker *access.Checker, raw string) ([]string, error) {
 	ids := make([]string, 0, 8)
-	for _, id := range strings.Split(in.ApplicationIDs, ",") {
+	for _, id := range strings.Split(raw, ",") {
 		if id = strings.TrimSpace(id); id != "" {
 			ids = append(ids, id)
 		}
 	}
 	if len(ids) == 0 {
-		return &ChiefReviewsOutput{Body: []models.ChiefReviewDetail{}}, nil
+		return nil, nil
 	}
 	if len(ids) > utils.MaxBulkApplications {
 		return nil, huma.Error422UnprocessableEntity("too many application_ids")
 	}
-	r, err := s.access.Readable(ctx, ids, access.Manage, workflow.WorkChiefReview)
+	r, err := checker.Readable(ctx, ids, access.Manage, workflow.WorkChiefReview)
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.chiefReviewDB.ListChiefReviewsForApplications(ctx, r.IDs)
+	return r.IDs, nil
+}
+
+func (s *chiefReviewService) listBulk(ctx context.Context, in *ListChiefReviewsBulkInput) (*ChiefReviewsOutput, error) {
+	ids, err := readableIDs(ctx, s.access, in.ApplicationIDs)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return &ChiefReviewsOutput{Body: []models.ChiefReviewDetail{}}, nil
+	}
+	items, err := s.chiefReviewDB.ListChiefReviewsForApplications(ctx, ids)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
