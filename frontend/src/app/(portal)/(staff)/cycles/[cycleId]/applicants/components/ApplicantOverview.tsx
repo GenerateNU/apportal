@@ -22,13 +22,14 @@ import { PageHeader } from '@/components/ui/page-header'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ApplicationNotes } from '@/components/ApplicationNotes'
 import { ReturnerBadge } from '@/components/ReturnerBadge'
+import { AnswerTags } from '@/components/AnswerTags'
 import { CandidateTags } from '@/components/CandidateTags'
 import type {
   ApplicationStage,
   ReviewQuestion,
   WrittenReviewDetail,
 } from '@/lib/api/types'
-import { useAnswers } from '@/lib/queries/answers'
+import { useAnswerTags, useAnswers } from '@/lib/queries/answers'
 import { useApplicant } from '@/lib/queries/applicants'
 import { useInterviewComments } from '@/lib/queries/interview-comments'
 import { useInterview } from '@/lib/queries/interviews'
@@ -161,6 +162,7 @@ export function ApplicantOverview({
   const { roleLabel, roleChipClass } = useRoleLookup()
   const { data: applicant } = useApplicant(applicantNuid)
   const { data: application } = useApplication(applicationId)
+  const answerTags = useAnswerTags(hideHeader ? [] : [applicationId])
   const { data: answers = [], isLoading: answersLoading } =
     useAnswers(applicationId)
   const { data: questions = [], isLoading: questionsLoading } = useQuestions(
@@ -226,7 +228,12 @@ export function ApplicantOverview({
             <PageHeader
               crumbSpace={false}
               title={applicant?.full_name ?? 'Applicant'}
-              subtitle={applicant?.email}
+              subtitle={
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {applicant?.email}
+                  <AnswerTags tags={answerTags[applicationId]} />
+                </span>
+              }
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge className={roleChipClass(role)}>{roleLabel(role)}</Badge>

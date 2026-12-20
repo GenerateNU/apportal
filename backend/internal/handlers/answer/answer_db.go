@@ -107,6 +107,52 @@ func (a *AnswerDB) ListAnswersForApplications(ctx context.Context, applicationID
 	return answers, err
 }
 
+// ListAnswerTags returns the answers to show_as_tag questions, in display order.
+func (a *AnswerDB) ListAnswerTags(ctx context.Context, applicationIDs []string) ([]AnswerTag, error) {
+	tags := []AnswerTag{}
+	if len(applicationIDs) == 0 {
+		return tags, nil
+	}
+	var rows []struct {
+		ApplicationID string
+		QuestionID    string
+		QuestionText  string
+		AnswerText    *string
+		AnswerOptions json.RawMessage
+	}
+	err := a.db.WithContext(ctx).Table("written_answers wa").
+		Select("wa.application_id, wa.question_id, q.question_text, wa.answer_text, wa.answer_options").
+		Joins("JOIN questions q ON q.id = wa.question_id").
+		Joins("JOIN applications a ON a.id = wa.application_id").
+		Where("wa.application_id IN ? AND q.show_as_tag AND a.stage != ?", applicationIDs, models.StageDraft).
+		Order("q.display_order").Order("q.created_at").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if v := tagValue(r.AnswerText, r.AnswerOptions); v != "" {
+			tags = append(tags, AnswerTag{ApplicationID: r.ApplicationID, QuestionID: r.QuestionID, Question: r.QuestionText, Value: v})
+		}
+	}
+	return tags, nil
+}
+
+func tagValue(text *string, options json.RawMessage) string {
+	if text != nil && strings.TrimSpace(*text) != "" {
+		return strings.TrimSpace(*text)
+	}
+	var opts []string
+	if json.Unmarshal(options, &opts) == nil {
+		return strings.Join(opts, ", ")
+	}
+	var one string
+	if json.Unmarshal(options, &one) == nil {
+		return one
+	}
+	return ""
+}
+
 func (a *AnswerDB) ListAnswers(ctx context.Context, applicationID string) ([]models.WrittenAnswer, error) {
 	answers := []models.WrittenAnswer{}
 	err := a.db.WithContext(ctx).Where("application_id = ?", applicationID).Order("submitted_at").Find(&answers).Error

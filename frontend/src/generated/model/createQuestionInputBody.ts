@@ -27,4 +27,6 @@ export interface CreateQuestionInputBody {
   question_type?: CreateQuestionInputBodyQuestionType;
   /** Omit for a global question shown to all roles */
   role_id?: string;
+  /** Show the answer as a tag next to the applicant's name */
+  show_as_tag?: boolean;
 }

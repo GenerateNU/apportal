@@ -31,6 +31,8 @@ import type {
   CreateUploadURLInputBody,
   CreateUploadURLOutputBody,
   ErrorModel,
+  ListAnswerTags200,
+  ListAnswerTagsParams,
   ListAnswers200,
   ListAnswersBulk200,
   ListAnswersBulkParams,
@@ -69,6 +71,99 @@ type NonReadonly<T> = [T] extends [UnionToIntersection<T>] ? {
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+/**
+ * Answers to questions marked show_as_tag (pronouns, graduation semester…), for showing next to applicant names.
+ * @summary List tag answers for several applications
+ */
+export const listAnswerTags = (
+    params?: ListAnswerTagsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<ListAnswerTags200>(
+      {url: `/answer-tags`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListAnswerTagsQueryKey = (params?: ListAnswerTagsParams,) => {
+    return [
+    `/answer-tags`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListAnswerTagsQueryOptions = <TData = Awaited<ReturnType<typeof listAnswerTags>>, TError = ErrorModel | ErrorModel | ErrorModel>(params?: ListAnswerTagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnswerTags>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnswerTagsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnswerTags>>> = ({ signal }) => listAnswerTags(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnswerTags>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListAnswerTagsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnswerTags>>>
+export type ListAnswerTagsQueryError = ErrorModel | ErrorModel | ErrorModel
+
+
+export function useListAnswerTags<TData = Awaited<ReturnType<typeof listAnswerTags>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ params: undefined |  ListAnswerTagsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnswerTags>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnswerTags>>,
+          TError,
+          Awaited<ReturnType<typeof listAnswerTags>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAnswerTags<TData = Awaited<ReturnType<typeof listAnswerTags>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ params?: ListAnswerTagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnswerTags>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAnswerTags>>,
+          TError,
+          Awaited<ReturnType<typeof listAnswerTags>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListAnswerTags<TData = Awaited<ReturnType<typeof listAnswerTags>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ params?: ListAnswerTagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnswerTags>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List tag answers for several applications
+ */
+
+export function useListAnswerTags<TData = Awaited<ReturnType<typeof listAnswerTags>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ params?: ListAnswerTagsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listAnswerTags>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListAnswerTagsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
 
 
 

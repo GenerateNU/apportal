@@ -35,4 +35,14 @@ func registerAnswer(api huma.API, s *answerService) {
 		Tags:        []string{"Answers"},
 		Errors:      []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
 	}, s.listBulk)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "list-answer-tags",
+		Method:      http.MethodGet,
+		Path:        "/answer-tags",
+		Summary:     "List tag answers for several applications",
+		Description: "Answers to questions marked show_as_tag (pronouns, graduation semester…), for showing next to applicant names.",
+		Tags:        []string{"Answers"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
+	}, s.listTags)
 }
