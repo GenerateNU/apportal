@@ -31,6 +31,21 @@ func (s *chiefReviewCommentService) list(ctx context.Context, in *utils.Applicat
 	return &ChiefReviewCommentsOutput{Body: items}, nil
 }
 
+func (s *chiefReviewCommentService) counts(ctx context.Context, in *ListChiefReviewsBulkInput) (*ChiefReviewCommentCountsOutput, error) {
+	ids, err := readableIDs(ctx, s.access, in.ApplicationIDs)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return &ChiefReviewCommentCountsOutput{Body: []ChiefReviewCommentCount{}}, nil
+	}
+	items, err := s.chiefReviewDB.CountChiefReviewComments(ctx, ids)
+	if err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return &ChiefReviewCommentCountsOutput{Body: items}, nil
+}
+
 func (s *chiefReviewCommentService) create(ctx context.Context, in *CreateChiefReviewCommentInput) (*ChiefReviewCommentOutput, error) {
 	if err := s.access.CanApplication(ctx, access.ManageApplication, in.ID); err != nil {
 		return nil, err

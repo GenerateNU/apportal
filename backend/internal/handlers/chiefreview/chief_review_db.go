@@ -125,6 +125,16 @@ func (c *ChiefReviewDB) commentDetail(ctx context.Context, comment models.ChiefR
 	return models.ChiefReviewCommentDetail{ChiefReviewComment: comment, AuthorName: names[comment.AuthorNUID]}, err
 }
 
+// CountChiefReviewComments omits applications with no comments.
+func (c *ChiefReviewDB) CountChiefReviewComments(ctx context.Context, applicationIDs []string) ([]ChiefReviewCommentCount, error) {
+	counts := []ChiefReviewCommentCount{}
+	err := c.db.WithContext(ctx).Model(&models.ChiefReviewComment{}).
+		Select("application_id, COUNT(*) AS count").
+		Where("application_id IN ?", applicationIDs).
+		Group("application_id").Scan(&counts).Error
+	return counts, err
+}
+
 // ListChiefReviewComments returns an application's comments, oldest first.
 func (c *ChiefReviewDB) ListChiefReviewComments(ctx context.Context, applicationID string) ([]models.ChiefReviewCommentDetail, error) {
 	var comments []models.ChiefReviewComment

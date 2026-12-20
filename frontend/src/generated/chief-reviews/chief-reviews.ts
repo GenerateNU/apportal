@@ -29,6 +29,8 @@ import type {
 import type {
   ChiefReviewCommentDetail,
   ChiefReviewDetail,
+  CountChiefReviewComments200,
+  CountChiefReviewCommentsParams,
   CreateChiefReviewCommentInputBody,
   ErrorModel,
   ListChiefReviewComments200,
@@ -444,6 +446,99 @@ export function useListChiefReviews<TData = Awaited<ReturnType<typeof listChiefR
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListChiefReviewsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
+ * Chief only. Applications with no comments are left out.
+ * @summary Count chief comments for several applications
+ */
+export const countChiefReviewComments = (
+    params?: CountChiefReviewCommentsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<CountChiefReviewComments200>(
+      {url: `/chief-review-comment-counts`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getCountChiefReviewCommentsQueryKey = (params?: CountChiefReviewCommentsParams,) => {
+    return [
+    `/chief-review-comment-counts`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getCountChiefReviewCommentsQueryOptions = <TData = Awaited<ReturnType<typeof countChiefReviewComments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(params?: CountChiefReviewCommentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof countChiefReviewComments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCountChiefReviewCommentsQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof countChiefReviewComments>>> = ({ signal }) => countChiefReviewComments(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof countChiefReviewComments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CountChiefReviewCommentsQueryResult = NonNullable<Awaited<ReturnType<typeof countChiefReviewComments>>>
+export type CountChiefReviewCommentsQueryError = ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+
+export function useCountChiefReviewComments<TData = Awaited<ReturnType<typeof countChiefReviewComments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ params: undefined |  CountChiefReviewCommentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof countChiefReviewComments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof countChiefReviewComments>>,
+          TError,
+          Awaited<ReturnType<typeof countChiefReviewComments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCountChiefReviewComments<TData = Awaited<ReturnType<typeof countChiefReviewComments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ params?: CountChiefReviewCommentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof countChiefReviewComments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof countChiefReviewComments>>,
+          TError,
+          Awaited<ReturnType<typeof countChiefReviewComments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCountChiefReviewComments<TData = Awaited<ReturnType<typeof countChiefReviewComments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ params?: CountChiefReviewCommentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof countChiefReviewComments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Count chief comments for several applications
+ */
+
+export function useCountChiefReviewComments<TData = Awaited<ReturnType<typeof countChiefReviewComments>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ params?: CountChiefReviewCommentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof countChiefReviewComments>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCountChiefReviewCommentsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
