@@ -90,7 +90,7 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 	}
 	byPanel := opt.byPanel && kind == models.KindInterviewer
 	openings := make([]interviewplan.Opening, 0, len(roles))
-	loose := map[string]map[string]bool{}
+	loose, bare := map[string]map[string]bool{}, map[string]map[string]bool{}
 	for _, r := range roles {
 		// Routed applicants get a sub-opening per distinct pool, so each draws only from its own staff.
 		byPool := map[string]int{}
@@ -130,14 +130,16 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 					need = 1
 				}
 			}
-			blocked := map[string]bool{}
-			for n := range a.Conflicted {
-				blocked[n] = a.Conflicted[n]
-			}
+			taken := map[string]bool{}
 			for _, k := range []models.StepKind{models.KindInterviewer, models.KindRecordingReviewer} {
 				for _, n := range a.Assigned[k] {
-					blocked[n] = true
+					taken[n] = true
 				}
+			}
+			bare[id] = taken
+			blocked := maps.Clone(taken)
+			for n := range a.Conflicted {
+				blocked[n] = blocked[n] || a.Conflicted[n]
 			}
 			if kind == models.KindRecordingReviewer {
 				loose[id] = maps.Clone(blocked)
@@ -149,12 +151,24 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 			*warnings = append(*warnings, fmt.Sprintf("No panel for opening %s is made only of its interviewers and within the interviewer count.", r))
 		}
 	}
-	res := interviewplan.Plan(openings, loads(snap)[kind], interviewplan.Options{MatchSlots: opt.matchSlots && kind == models.KindInterviewer, TeamOf: f.teamOf})
+	popt := interviewplan.Options{MatchSlots: opt.matchSlots && kind == models.KindInterviewer, TeamOf: f.teamOf}
+	res := interviewplan.Plan(openings, loads(snap)[kind], popt)
 	if len(res.Short) > 0 && len(loose) > 0 {
 		before := len(res.Picks)
-		res = fillWithTeammates(openings, loose, res, f.teamOf)
+		res = refill(openings, loose, res, popt)
 		if n := len(res.Picks) - before; n > 0 {
 			*warnings = append(*warnings, fmt.Sprintf("%d recording review(s) went to a teammate of the interviewer: not enough other reviewers.", n))
+		}
+	}
+	if len(res.Short) > 0 {
+		before := len(res.Picks)
+		res = refill(openings, bare, res, popt)
+		if n := len(res.Picks) - before; n > 0 {
+			what := "interview(s)"
+			if kind == models.KindRecordingReviewer {
+				what = "recording review(s)"
+			}
+			*warnings = append(*warnings, fmt.Sprintf("%d %s went to someone with a conflict of interest: no one else on the team could take them.", n, what))
 		}
 	}
 
@@ -165,7 +179,7 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 			panelID = p.Unit.ID
 		}
 		for _, n := range p.Unit.Members {
-			if snap.Check(p.ApplicationID, n, kind) != nil {
+			if err := snap.Check(p.ApplicationID, n, kind); err != nil && !staffing.OnlyConflict(err) {
 				continue
 			}
 			a := snap.Applicants[p.ApplicationID]
@@ -235,8 +249,8 @@ func blockTeammates(blocked map[string]bool, eligible, interviewers []string, te
 	}
 }
 
-// Coverage beats keeping teammates apart: applicants still short get a second pass without the teammate block.
-func fillWithTeammates(openings []interviewplan.Opening, loose map[string]map[string]bool, first interviewplan.Result, teamOf map[string]string) interviewplan.Result {
+// Coverage beats keeping teammates apart, then beats conflicts: applicants still short get another pass blocking only loose[id].
+func refill(openings []interviewplan.Opening, loose map[string]map[string]bool, first interviewplan.Result, opt interviewplan.Options) interviewplan.Result {
 	picked := map[string][]string{}
 	for _, p := range first.Picks {
 		picked[p.ApplicationID] = append(picked[p.ApplicationID], p.Unit.Members...)
@@ -259,7 +273,7 @@ func fillWithTeammates(openings []interviewplan.Opening, loose map[string]map[st
 			again = append(again, retry)
 		}
 	}
-	second := interviewplan.Plan(again, first.Loads, interviewplan.Options{TeamOf: teamOf})
+	second := interviewplan.Plan(again, first.Loads, opt)
 	first.Picks = append(first.Picks, second.Picks...)
 	first.Short, first.Loads = second.Short, second.Loads
 	return first

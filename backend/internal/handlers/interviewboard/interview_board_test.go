@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/GenerateNU/apportal/backend/internal/middleware"
@@ -250,5 +251,44 @@ func TestRecordingReviewerSkipsTheInterviewersTeammate(t *testing.T) {
 	}
 	if got, warns := plan(map[string]string{"ann": "t1", "bob": "t1", "cat": "t1"}); len(got) != 1 || got[0] == "ann" || len(warns) != 1 {
 		t.Errorf("everyone left is ann's teammate, so one reviews rather than leave x short, with a warning: %v %v", got, warns)
+	}
+}
+
+func TestPlanFallsBackToConflictedTeamWhenNoOneElse(t *testing.T) {
+	claire := applicant("claire", "eng", models.StageInterviewReview, map[models.StepKind][]string{models.KindInterviewer: {"dan"}})
+	for _, n := range []string{"ann", "bob", "cat"} {
+		claire.Conflicted[n] = true
+	}
+	snap := snapshot(claire)
+	snap.Openings.Teams["eng"] = staffing.Teams{models.KindInterviewer: {"g"}}
+	snap.Openings.Members["g"] = []string{"ann", "bob", "cat", "dan"}
+
+	plan := buildPlan(snap, facts{roles: []string{"eng"}}, options{withRecording: true})
+	got := who(plan.RecordingReviewers, "claire")
+	if len(got) != 1 || got[0] == "dan" || got[0] == "eve" {
+		t.Errorf("claire should get one conflicted teammate, never her interviewer or someone off the team: %v", got)
+	}
+	if len(plan.ShortRecording) != 0 {
+		t.Errorf("short %v", plan.ShortRecording)
+	}
+	if !slices.ContainsFunc(plan.Warnings, func(w string) bool { return strings.Contains(w, "conflict of interest") }) {
+		t.Errorf("the fallback should be flagged: %v", plan.Warnings)
+	}
+}
+
+func TestPlanPrefersUnconflictedTeam(t *testing.T) {
+	y := applicant("y", "eng", models.StageInterview, nil)
+	y.Conflicted["ann"] = true
+	snap := snapshot(y)
+	snap.Limits[models.KindInterviewer] = 1
+	snap.Openings.Teams["eng"] = staffing.Teams{models.KindInterviewer: {"g"}}
+	snap.Openings.Members["g"] = []string{"ann", "bob"}
+
+	plan := buildPlan(snap, facts{roles: []string{"eng"}}, options{})
+	if got := who(plan.Interviewers, "y"); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("y: %v", got)
+	}
+	if len(plan.Warnings) != 0 {
+		t.Errorf("no fallback needed: %v", plan.Warnings)
 	}
 }

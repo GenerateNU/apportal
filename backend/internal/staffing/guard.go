@@ -127,14 +127,19 @@ func (g *Guard) CheckAdd(ctx context.Context, tx *gorm.DB, applicationID, nuid s
 		return err
 	}
 	if err := snap.Check(applicationID, nuid, kind); err != nil {
-		if !Soft(err) {
+		if !Overridable(kind, err) {
 			return err
 		}
 		step := models.StepInterviews
 		if kind == models.KindReviewer {
 			step = models.StepReviews
 		}
-		if err := workflow.NewService(tx).AdminOverride(ctx, snap.CycleID, step, roleID, HTTPError(err)); err != nil {
+		w := workflow.NewService(tx)
+		override := w.AdminOverride
+		if ChiefMay(kind, err) {
+			override = w.ChiefOverride
+		}
+		if err := override(ctx, snap.CycleID, step, roleID, HTTPError(err)); err != nil {
 			return err
 		}
 	}
