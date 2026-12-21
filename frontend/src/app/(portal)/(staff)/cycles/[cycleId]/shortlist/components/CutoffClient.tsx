@@ -10,6 +10,7 @@ import {
   MessageSquare,
   RotateCcw,
   TriangleAlert,
+  X,
 } from 'lucide-react'
 import { PAGE_SHELL } from '@/components/ui/page-shell'
 import { Badge } from '@/components/ui/badge'
@@ -662,12 +663,22 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                         className="px-3 py-2"
                         onClick={(ev) => ev.stopPropagation()}
                       >
-                        <Checkbox
-                          checked={advanceable ? e.included : !isOut(e.stage)}
-                          disabled={!advanceable || setOverride.isPending}
-                          onCheckedChange={() => toggle(e)}
-                          aria-label={`Advance ${app?.full_name ?? 'applicant'}`}
-                        />
+                        {isOut(e.stage) ? (
+                          <span
+                            role="img"
+                            aria-label={STAGE_LABEL[e.stage] ?? e.stage}
+                            className="flex size-4 items-center justify-center border border-red-300 bg-red-50 text-red-600"
+                          >
+                            <X className="size-3.5" />
+                          </span>
+                        ) : (
+                          <Checkbox
+                            checked={advanceable ? e.included : true}
+                            disabled={!advanceable || setOverride.isPending}
+                            onCheckedChange={() => toggle(e)}
+                            aria-label={`Advance ${app?.full_name ?? 'applicant'}`}
+                          />
+                        )}
                       </td>
                       <td className="text-text-subtle px-2 py-2 tabular-nums">
                         {e.rank == null
