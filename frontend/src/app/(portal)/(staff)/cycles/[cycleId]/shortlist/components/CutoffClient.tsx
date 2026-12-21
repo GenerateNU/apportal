@@ -240,6 +240,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   const dirty =
     !!draft && (draft.mode !== saved.mode || draft.value !== saved.value)
   const [confirmAdvance, setConfirmAdvance] = useState(false)
+  const [rejectRest, setRejectRest] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
 
   useEffect(() => {
@@ -320,6 +321,8 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
   // Mid-review only the picked with every review in move on; the rest wait in review.
   const rolling = !ranking?.reviews_in
   const toAdvance = picked.filter((e) => e.reviews_complete)
+  const leftBehind = inReview.length - toAdvance.length
+  const willReject = !rolling && leftBehind > 0 && rejectRest
   const waiting = picked.length - toAdvance.length
   const handPicked = inReview.filter((e) => e.override !== undefined).length
   const isOut = (stage: string) => stage === 'rejected' || stage === 'withdrawn'
@@ -413,6 +416,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
           interviewOptions: Object.fromEntries(
             ambiguous.map((e) => [e.application_id, choiceFor(e)])
           ),
+          keepRest: !willReject,
         })
       )?.moved
       setConfirmAdvance(false)
@@ -832,7 +836,10 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
             disabled={
               toAdvance.length === 0 || dirty || saving || advance.isPending
             }
-            onClick={() => setConfirmAdvance(true)}
+            onClick={() => {
+              setRejectRest(false)
+              setConfirmAdvance(true)
+            }}
           >
             Advance {toAdvance.length || ''} to {nextLabel.toLowerCase()}
             <ArrowRight />
@@ -847,18 +854,28 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
         description={
           rolling
             ? `Everyone else stays in review${waiting > 0 ? `, including ${waiting} picked who are still waiting on reviews` : ''}. You can advance more as their reviews come in.`
-            : inReview.length > toAdvance.length
-              ? `${inReview.length - toAdvance.length} not picked will be rejected, and Reviews is marked done.`
-              : 'Reviews is marked done.'
+            : leftBehind === 0
+              ? 'Reviews is marked done.'
+              : willReject
+                ? `${leftBehind} not picked will be rejected, and Reviews is marked done.`
+                : `The ${leftBehind} not picked stay in review, so you can advance more later.`
         }
-        confirmLabel={
-          !rolling && inReview.length > toAdvance.length
-            ? 'Advance and reject the rest'
-            : 'Advance'
-        }
+        confirmLabel={willReject ? 'Advance and reject the rest' : 'Advance'}
+        confirmVariant={willReject ? 'destructive' : 'default'}
         pending={advance.isPending}
         onConfirm={advanceAll}
       >
+        {!rolling && leftBehind > 0 && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={rejectRest}
+              onChange={(e) => setRejectRest(e.target.checked)}
+              className="accent-ink h-3.5 w-3.5"
+            />
+            Also reject the {leftBehind} not picked
+          </label>
+        )}
         {ambiguous.length > 0 && (
           <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
             <p className="text-text-muted text-sm">

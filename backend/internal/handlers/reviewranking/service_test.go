@@ -422,6 +422,16 @@ func TestRollingAdvance(t *testing.T) {
 			t.Fatal("the final advance should reject everyone left in review")
 		}
 	})
+	t.Run("keep_rest leaves the rest in review", func(t *testing.T) {
+		f := newFixture()
+		in := &AdvanceInput{ID: cycleID, RoleID: roleID, Body: &AdvanceBody{KeepRest: true}}
+		if _, err := f.svc.advance(ctx, in); err != nil {
+			t.Fatal(err)
+		}
+		if f.rules.rejectRest {
+			t.Fatal("keep_rest should reject nobody")
+		}
+	})
 }
 
 func TestAdvance(t *testing.T) {

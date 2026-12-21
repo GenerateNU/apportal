@@ -362,7 +362,7 @@ func (s *rankingService) advance(ctx context.Context, in *AdvanceInput) (*Advanc
 		}
 		return nil
 	}
-	moved, err := s.rules.Advance(ctx, in.ID, in.RoleID, ids, verify, r.ReviewsIn)
+	moved, err := s.rules.Advance(ctx, in.ID, in.RoleID, ids, verify, r.ReviewsIn && !in.keepRest())
 	if errors.Is(err, ErrNoNextStage) {
 		return nil, huma.Error409Conflict("This cycle has no enabled stage after review to move the shortlist into.")
 	}
