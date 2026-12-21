@@ -13,7 +13,7 @@ func Route(api huma.API, db *gorm.DB, challenge *ChallengeClient) {
 	applicantDB := NewApplicantDB(db)
 
 	registerApplicant(api, &applicantService{access: access.NewChecker(db), applicantDB: applicantDB})
-	registerChallengeScore(api, &challengeScoreService{access: access.NewChecker(db), applicantDB: applicantDB, challenge: challenge})
+	registerChallenge(api, &challengeService{access: access.NewChecker(db), applicantDB: applicantDB, challenge: challenge})
 }
 
 func registerApplicant(api huma.API, s *applicantService) {

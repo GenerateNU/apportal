@@ -52,3 +52,22 @@ func (a *ApplicantDB) GetApplicant(ctx context.Context, nuid string) (models.App
 	err := a.db.WithContext(ctx).Where("nuid = ?", nuid).Take(&applicant).Error
 	return applicant, utils.DBErr(err)
 }
+
+func (d *ApplicantDB) ApplicationIDs(ctx context.Context, nuid string) ([]string, error) {
+	var ids []string
+	err := d.db.WithContext(ctx).Model(&models.Application{}).Where("user_nuid = ?", nuid).Pluck("id", &ids).Error
+	return ids, err
+}
+
+// GitHubAnswers returns submitted answers that mention github.com, latest submission first.
+func (d *ApplicantDB) GitHubAnswers(ctx context.Context, appIDs []string) ([]string, error) {
+	if len(appIDs) == 0 {
+		return nil, nil
+	}
+	var texts []string
+	err := d.db.WithContext(ctx).Table("written_answers w").
+		Joins("JOIN applications a ON a.id = w.application_id").
+		Where("w.application_id IN ? AND a.stage <> ? AND w.answer_text ILIKE ?", appIDs, models.StageDraft, "%github.com/%").
+		Order("a.submitted_at DESC NULLS LAST").Pluck("w.answer_text", &texts).Error
+	return texts, err
+}
