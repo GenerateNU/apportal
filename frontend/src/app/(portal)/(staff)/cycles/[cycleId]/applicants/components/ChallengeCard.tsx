@@ -218,36 +218,25 @@ export function ChallengeCard({
       )}
 
       {candidate && (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <Stats
-            className="text-ink"
-            items={[
-              candidate.frontend_requests > 0 && {
-                label: 'Frontend requests',
-                value: candidate.frontend_requests,
-              },
-              {
-                label: 'Last active',
-                value: candidate.last_active_at
-                  ? ago(candidate.last_active_at)
-                  : '—',
-              },
-              {
-                label: 'Registered',
-                value: formatDate(candidate.registered_at),
-              },
-            ]}
-          />
-          <a
-            href={candidate.admin_url}
-            target="_blank"
-            rel="noreferrer"
-            className={LINK_CLASS}
-          >
-            Challenge admin
-            <ExternalLink size={12} />
-          </a>
-        </div>
+        <Stats
+          className="text-ink"
+          items={[
+            candidate.frontend_requests > 0 && {
+              label: 'Frontend requests',
+              value: candidate.frontend_requests,
+            },
+            {
+              label: 'Last active',
+              value: candidate.last_active_at
+                ? ago(candidate.last_active_at)
+                : '—',
+            },
+            {
+              label: 'Registered',
+              value: formatDate(candidate.registered_at),
+            },
+          ]}
+        />
       )}
     </div>
   )

@@ -28,5 +28,4 @@ type ChallengeActivity struct {
 	BackendRequests  int        `json:"backend_requests"`
 	FrontendRequests int        `json:"frontend_requests"`
 	LastActiveAt     *time.Time `json:"last_active_at,omitempty"`
-	AdminURL         string     `json:"admin_url"`
 }

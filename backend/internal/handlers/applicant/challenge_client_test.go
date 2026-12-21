@@ -47,7 +47,7 @@ func TestChallengeLookup(t *testing.T) {
 		t.Errorf("repo: %+v", res)
 	}
 	c := res.Candidate
-	if c == nil || c.BackendRequests != 40 || *c.BestAccuracy != 92.5 || c.AdminURL != srv.URL+"/admin#/c/c2" {
+	if c == nil || c.BackendRequests != 40 || *c.BestAccuracy != 92.5 {
 		t.Errorf("candidate: %+v", c)
 	}
 }

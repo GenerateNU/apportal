@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -37,7 +36,6 @@ type lookupRequest struct {
 
 type lookupResponse struct {
 	Candidates []struct {
-		CandidateID      string     `json:"candidateId"`
 		NUID             string     `json:"nuid"`
 		Email            string     `json:"email"`
 		RegisteredAt     time.Time  `json:"registeredAt"`
@@ -111,7 +109,6 @@ func (c *ChallengeClient) Lookup(ctx context.Context, nuid string, usernames []s
 			Email: cand.Email, RegisteredAt: cand.RegisteredAt, Tracks: tracks,
 			RunCount: cand.RunCount, FinishedRuns: cand.FinishedRuns, BestAccuracy: cand.BestAccuracy, LastAccuracy: cand.LastAccuracy,
 			BackendRequests: cand.BackendRequests, FrontendRequests: cand.FrontendRequests, LastActiveAt: cand.LastActiveAt,
-			AdminURL: c.serverURL + "/admin#/c/" + url.PathEscape(cand.CandidateID),
 		}
 	}
 	return out, nil

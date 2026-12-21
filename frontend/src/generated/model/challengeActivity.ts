@@ -10,7 +10,6 @@ A write the workflow flags as an override or destructive answers 409 with an err
 import type { ChallengeActivityTracks } from './challengeActivityTracks';
 
 export interface ChallengeActivity {
-  admin_url: string;
   backend_requests: number;
   best_accuracy?: number;
   email: string;

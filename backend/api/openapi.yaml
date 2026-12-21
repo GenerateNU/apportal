@@ -914,8 +914,6 @@ components:
     ChallengeActivity:
       additionalProperties: false
       properties:
-        admin_url:
-          type: string
         backend_requests:
           format: int64
           type: integer
@@ -957,7 +955,6 @@ components:
         - finished_runs
         - backend_requests
         - frontend_requests
-        - admin_url
       type: object
     ChallengeRepo:
       additionalProperties: false
