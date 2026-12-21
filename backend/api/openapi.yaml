@@ -4430,6 +4430,46 @@ components:
         - avg_score
         - count
       type: object
+    RejectManyInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/RejectManyInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        application_ids:
+          items:
+            type: string
+          maxItems: 200
+          minItems: 1
+          type:
+            - array
+            - "null"
+      required:
+        - application_ids
+      type: object
+    RejectManyOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/RejectManyOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        rejected:
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+      required:
+        - rejected
+      type: object
     RenameGroupInputBody:
       additionalProperties: false
       properties:
@@ -18526,6 +18566,62 @@ paths:
       summary: Update a question
       tags:
         - Questions
+  /rejections:
+    post:
+      description: "Chief only. Same as rejecting each one, in a single transaction: all are rejected or none are."
+      operationId: reject-applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectManyInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RejectManyOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Reject several applicants now
+      tags:
+        - Decisions
   /review-questions/{id}:
     delete:
       description: Chief only.

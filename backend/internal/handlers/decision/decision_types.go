@@ -136,3 +136,15 @@ type MarkSentOutput struct {
 		Sent int `json:"sent" doc:"How many letters were newly marked sent"`
 	}
 }
+
+type RejectManyInput struct {
+	Body struct {
+		ApplicationIDs []string `json:"application_ids" minItems:"1" maxItems:"200"`
+	}
+}
+
+type RejectManyOutput struct {
+	Body struct {
+		Rejected []string `json:"rejected"`
+	}
+}

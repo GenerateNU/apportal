@@ -56,3 +56,21 @@ func TestRejectDropsOpenWorkAndUndoes(t *testing.T) {
 	f.exec("UPDATE decision_drafts SET sent_at = now() WHERE application_id = ?", app)
 	testutil.WantStatus(t, db.Unreject(f.confirmed(f.chiefA), app), http.StatusConflict)
 }
+
+func TestRejectManyIsAllOrNothing(t *testing.T) {
+	f := newFixture(t)
+	f.openApplications()
+	a, b := f.apps[0], f.apps[1]
+	c := f.application(f.cycleA, f.roleA, models.StageWithdrawn)
+	f.exec("UPDATE applications SET stage = 'lead_review' WHERE id IN (?, ?)", a, b)
+	db := decision.NewDecisionDB(f.db)
+
+	testutil.WantStatus(t, db.RejectMany(f.confirmed(f.chiefA), []string{a, b, c}), http.StatusConflict)
+	f.wantStage(a, models.StageLeadReview)
+
+	if err := db.RejectMany(f.confirmed(f.chiefA), []string{a, b}); err != nil {
+		t.Fatalf("reject many: %v", err)
+	}
+	f.wantStage(a, models.StageRejected)
+	f.wantStage(b, models.StageRejected)
+}

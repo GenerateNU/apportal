@@ -38,6 +38,8 @@ import type {
   ListDecisionsParams,
   MarkSentInputBody,
   MarkSentOutputBody,
+  RejectManyInputBody,
+  RejectManyOutputBody,
   UpdateDecisionTemplateInputBody,
   UpdateDecisionTemplateParams,
   UpsertDecisionInputBody
@@ -693,3 +695,69 @@ export function useListDecisionContext<TData = Awaited<ReturnType<typeof listDec
 
 
 
+/**
+ * Chief only. Same as rejecting each one, in a single transaction: all are rejected or none are.
+ * @summary Reject several applicants now
+ */
+export const rejectApplications = (
+    rejectManyInputBody: NonReadonly<RejectManyInputBody>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<RejectManyOutputBody>(
+      {url: `/rejections`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: rejectManyInputBody, signal
+    },
+      options);
+    }
+  
+
+
+export const getRejectApplicationsMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectApplications>>, TError,{data: NonReadonly<RejectManyInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectApplications>>, TError,{data: NonReadonly<RejectManyInputBody>}, TContext> => {
+
+const mutationKey = ['rejectApplications'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectApplications>>, {data: NonReadonly<RejectManyInputBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  rejectApplications(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectApplicationsMutationResult = NonNullable<Awaited<ReturnType<typeof rejectApplications>>>
+    export type RejectApplicationsMutationBody = NonReadonly<RejectManyInputBody>
+    export type RejectApplicationsMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Reject several applicants now
+ */
+export const useRejectApplications = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectApplications>>, TError,{data: NonReadonly<RejectManyInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof rejectApplications>>,
+        TError,
+        {data: NonReadonly<RejectManyInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getRejectApplicationsMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    

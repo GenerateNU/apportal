@@ -93,6 +93,16 @@ func Route(api huma.API, db *gorm.DB) {
 	}, s.reject)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "reject-applications",
+		Method:      http.MethodPost,
+		Path:        "/rejections",
+		Summary:     "Reject several applicants now",
+		Description: "Chief only. Same as rejecting each one, in a single transaction: all are rejected or none are.",
+		Tags:        []string{"Decisions"},
+		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+	}, s.rejectMany)
+
+	huma.Register(api, huma.Operation{
 		OperationID:   "unreject-application",
 		Method:        http.MethodDelete,
 		Path:          "/applications/{id}/reject",
