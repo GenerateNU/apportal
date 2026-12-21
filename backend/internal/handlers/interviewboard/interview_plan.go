@@ -143,16 +143,16 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 				loose[id] = maps.Clone(blocked)
 				blockTeammates(blocked, eligible, a.Assigned[models.KindInterviewer], f.teamOf)
 			}
-			openings[i].Applicants = append(openings[i].Applicants, interviewplan.Applicant{ID: id, Need: need, Blocked: blocked, Slots: f.appSlots[id]})
+			openings[i].Applicants = append(openings[i].Applicants, interviewplan.Applicant{ID: id, Need: need, Blocked: blocked, Slots: f.appSlots[id], Assigned: a.Assigned[kind]})
 		}
 		if noPanel {
 			*warnings = append(*warnings, fmt.Sprintf("No panel for opening %s is made only of its interviewers and within the interviewer count.", r))
 		}
 	}
-	res := interviewplan.Plan(openings, loads(snap)[kind], opt.matchSlots && kind == models.KindInterviewer)
+	res := interviewplan.Plan(openings, loads(snap)[kind], interviewplan.Options{MatchSlots: opt.matchSlots && kind == models.KindInterviewer, TeamOf: f.teamOf})
 	if len(res.Short) > 0 && len(loose) > 0 {
 		before := len(res.Picks)
-		res = fillWithTeammates(openings, loose, res)
+		res = fillWithTeammates(openings, loose, res, f.teamOf)
 		if n := len(res.Picks) - before; n > 0 {
 			*warnings = append(*warnings, fmt.Sprintf("%d recording review(s) went to a teammate of the interviewer: not enough other reviewers.", n))
 		}
@@ -236,7 +236,7 @@ func blockTeammates(blocked map[string]bool, eligible, interviewers []string, te
 }
 
 // Coverage beats keeping teammates apart: applicants still short get a second pass without the teammate block.
-func fillWithTeammates(openings []interviewplan.Opening, loose map[string]map[string]bool, first interviewplan.Result) interviewplan.Result {
+func fillWithTeammates(openings []interviewplan.Opening, loose map[string]map[string]bool, first interviewplan.Result, teamOf map[string]string) interviewplan.Result {
 	picked := map[string][]string{}
 	for _, p := range first.Picks {
 		picked[p.ApplicationID] = append(picked[p.ApplicationID], p.Unit.Members...)
@@ -252,13 +252,14 @@ func fillWithTeammates(openings []interviewplan.Opening, loose map[string]map[st
 			for _, n := range picked[a.ID] {
 				blocked[n] = true
 			}
-			retry.Applicants = append(retry.Applicants, interviewplan.Applicant{ID: a.ID, Need: a.Need - len(picked[a.ID]), Blocked: blocked, Slots: a.Slots})
+			retry.Applicants = append(retry.Applicants, interviewplan.Applicant{ID: a.ID, Need: a.Need - len(picked[a.ID]), Blocked: blocked, Slots: a.Slots,
+				Assigned: append(slices.Clone(a.Assigned), picked[a.ID]...)})
 		}
 		if len(retry.Applicants) > 0 {
 			again = append(again, retry)
 		}
 	}
-	second := interviewplan.Plan(again, first.Loads, false)
+	second := interviewplan.Plan(again, first.Loads, interviewplan.Options{TeamOf: teamOf})
 	first.Picks = append(first.Picks, second.Picks...)
 	first.Short, first.Loads = second.Short, second.Loads
 	return first

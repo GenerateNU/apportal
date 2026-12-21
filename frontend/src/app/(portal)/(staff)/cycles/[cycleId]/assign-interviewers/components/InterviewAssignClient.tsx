@@ -205,7 +205,10 @@ function InterviewersOverview({
       columns={[
         { label: 'Applicants' },
         { label: withRecording ? 'Interviewers & reviewers' : 'Interviewers' },
-        { label: 'Due date', width: 'minmax(14rem,1.4fr)' },
+        {
+          label: withRecording ? 'Due dates' : 'Due date',
+          width: withRecording ? 'minmax(22rem,2.2fr)' : 'minmax(14rem,1.4fr)',
+        },
         { label: 'Release to interviewers', width: 'minmax(10rem,1.2fr)' },
       ]}
       rows={roleIds.map((id) => {
@@ -226,11 +229,22 @@ function InterviewersOverview({
               short={rows.filter(short).length}
             />,
             <StopRowClick key="due">
-              <InterviewDue
-                cycleId={cycleId}
-                roleId={id}
-                field="interview_closes_at"
-              />
+              <div className="flex flex-col gap-1">
+                <InterviewDue
+                  cycleId={cycleId}
+                  roleId={id}
+                  field="interview_closes_at"
+                  label={withRecording ? 'Interviews' : undefined}
+                />
+                {withRecording && (
+                  <InterviewDue
+                    cycleId={cycleId}
+                    roleId={id}
+                    field="interview_review_closes_at"
+                    label="Reviews"
+                  />
+                )}
+              </div>
             </StopRowClick>,
             <StopRowClick key="release">
               <ReleaseInterviews
@@ -1091,18 +1105,27 @@ function InterviewDue({
   cycleId,
   roleId,
   field,
+  label,
 }: {
   cycleId: string
   roleId: string
   field: 'interview_closes_at' | 'interview_review_closes_at'
+  label?: string
 }) {
   const { due, save, pending } = useInterviewDue(cycleId, roleId, field)
-  return (
+  const picker = (
     <DeadlinePicker
       value={due?.toISOString()}
       disabled={pending}
       onValueChange={save}
     />
+  )
+  if (!label) return picker
+  return (
+    <span className="flex items-center gap-2">
+      <span className="text-text-muted w-16 shrink-0 text-xs">{label}</span>
+      {picker}
+    </span>
   )
 }
 

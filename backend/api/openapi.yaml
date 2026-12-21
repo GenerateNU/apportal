@@ -778,7 +778,7 @@ components:
           description: Plan from each opening's whole team, not each applicant's routed groups
           type: boolean
         match_slots:
-          description: Prefer interviewers on a slot the applicant can make; defaults to the cycle's match_by_slot
+          description: Only use interviewers on a slot the applicant picked; defaults to the cycle's match_by_slot
           type: boolean
         role_ids:
           description: Openings to plan; empty means all
