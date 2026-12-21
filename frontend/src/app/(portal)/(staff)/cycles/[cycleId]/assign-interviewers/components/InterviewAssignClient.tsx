@@ -137,7 +137,7 @@ export function InterviewAssignClient({ roleId }: { roleId?: string }) {
         subtitle={
           withRecording
             ? 'Pick who interviews each applicant and who reviews the recording after. Auto-assign spreads the load and never has anyone review their own interview.'
-            : 'Pick who interviews each applicant. Auto-assign spreads interviews evenly and skips conflicts of interest.'
+            : 'Pick who interviews each applicant. Auto-assign spreads interviews evenly and avoids conflicts of interest when the team allows.'
         }
         actions={
           scope.cycleId && (
@@ -481,13 +481,14 @@ function Board({
     []
   const eligibleRec = (r: InterviewEntry) =>
     routedOf(r)?.recordingReviewers ?? eligible(r)
-  // Admins may add anyone on staff, past the limit; the backend asks them to confirm.
-  const pickable = (r: InterviewEntry, recording = false) =>
-    isAdmin
-      ? staff.map((x) => x.user_nuid)
-      : recording
-        ? eligibleRec(r)
-        : eligible(r)
+  // The team comes first; anyone else on staff is a confirmed override.
+  const pickable = (r: InterviewEntry, recording = false) => {
+    const team = recording ? eligibleRec(r) : eligible(r)
+    return [
+      ...team,
+      ...staff.map((x) => x.user_nuid).filter((n) => !team.includes(n)),
+    ]
+  }
   const blocked = (r: InterviewEntry) =>
     conflicts
       .filter((c) => c.applicant_nuid === r.applicantNuid)
@@ -714,9 +715,9 @@ function Board({
                       canAdd={canAdd && current(r) && !r.done}
                       overfill={isAdmin}
                       nameOf={nameOf}
+                      flagged={off}
                       options={pickable(r).filter(
                         (n) =>
-                          !off.has(n) &&
                           !r.interviewers.some((x) => x.nuid === n) &&
                           !r.reviewers.some((x) => x.nuid === n)
                       )}
@@ -780,9 +781,9 @@ function Board({
                         canAdd={canAdd && current(r)}
                         overfill={isAdmin}
                         nameOf={nameOf}
+                        flagged={off}
                         options={pickable(r, true).filter(
                           (n) =>
-                            !off.has(n) &&
                             !r.interviewers.some((x) => x.nuid === n) &&
                             !r.reviewers.some((x) => x.nuid === n)
                         )}
@@ -945,6 +946,7 @@ function Chips({
   overfill = false,
   nameOf,
   options,
+  flagged,
   panelOptions = [],
   teams = [],
   label,
@@ -961,6 +963,7 @@ function Chips({
   overfill?: boolean
   nameOf: (nuid: string) => string
   options: string[]
+  flagged?: Set<string>
   label: string
   onAdd: (nuid: string) => void
   onRemove: (assignmentIds: string[]) => void
@@ -1049,6 +1052,12 @@ function Chips({
             ...options.map((n) => ({
               value: n,
               label: nameOf(n),
+              badge: flagged?.has(n)
+                ? {
+                    label: 'Conflict',
+                    className: 'text-amber-700 bg-amber-50',
+                  }
+                : undefined,
             })),
           ]}
           onValueChange={onAdd}

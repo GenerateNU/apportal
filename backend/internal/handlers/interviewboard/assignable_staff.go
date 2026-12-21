@@ -149,10 +149,10 @@ func reasonFor(err error) AssignableReason {
 		return ""
 	case errors.Is(err, staffing.ErrAlready):
 		return ReasonAssigned
-	case errors.Is(err, staffing.ErrNotEligible):
-		return ReasonNotOnTeam
 	case errors.Is(err, staffing.ErrConflicted):
 		return ReasonConflicted
+	case errors.Is(err, staffing.ErrNotEligible):
+		return ReasonNotOnTeam
 	case errors.Is(err, staffing.ErrSamePerson):
 		return ReasonOtherRole
 	case errors.Is(err, staffing.ErrFull):

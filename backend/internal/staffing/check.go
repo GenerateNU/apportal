@@ -71,6 +71,41 @@ func Soft(err error) bool {
 	return errors.Is(err, ErrFull) || errors.Is(err, ErrNotEligible) || errors.Is(err, ErrNotInReview)
 }
 
+func interviewKind(kind models.StepKind) bool {
+	return kind == models.KindInterviewer || kind == models.KindRecordingReviewer
+}
+
+// Overridable: on interviews a conflict of interest can also be confirmed past.
+func Overridable(kind models.StepKind, err error) bool {
+	return Soft(err) || interviewKind(kind) && errors.Is(err, ErrConflicted)
+}
+
+// ChiefMay reports whether a chief, not just an admin, may confirm past every rule err breaks.
+func ChiefMay(kind models.StepKind, err error) bool {
+	return interviewKind(kind) && allOf(err, ErrConflicted, ErrNotEligible)
+}
+
+// OnlyConflict reports whether err breaks nothing but the conflict-of-interest rule.
+func OnlyConflict(err error) bool {
+	return allOf(err, ErrConflicted)
+}
+
+func allOf(err error, allowed ...error) bool {
+	if err == nil {
+		return false
+	}
+	parts := []error{err}
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		parts = j.Unwrap()
+	}
+	for _, p := range parts {
+		if !slices.ContainsFunc(allowed, func(a error) bool { return errors.Is(p, a) }) {
+			return false
+		}
+	}
+	return true
+}
+
 func checkHard(a Applicant, r Rules, nuid string, kind models.StepKind) error {
 	switch {
 	case r.Blocked != nil:
@@ -81,25 +116,31 @@ func checkHard(a Applicant, r Rules, nuid string, kind models.StepKind) error {
 		return ErrOff
 	case a.Has(kind, nuid):
 		return ErrAlready
-	case a.Conflicted[nuid]:
-		return ErrConflicted
 	case kind == models.KindInterviewer && a.Has(models.KindRecordingReviewer, nuid),
 		kind == models.KindRecordingReviewer && a.Has(models.KindInterviewer, nuid):
 		return ErrSamePerson
+	case !interviewKind(kind) && a.Conflicted[nuid]:
+		return ErrConflicted
 	}
 	return nil
 }
 
+// checkSoft joins every rule broken, so confirming one can't slip past another.
 func checkSoft(a Applicant, r Rules, nuid string, kind models.StepKind) error {
-	switch {
-	case kind == models.KindReviewer && !reviewable(a.Stage):
-		return ErrNotInReview
-	case !slices.Contains(r.Eligible, nuid):
-		return ErrNotEligible
-	case len(a.Assigned[kind]) >= r.Limit:
-		return ErrFull
+	var errs []error
+	if interviewKind(kind) && a.Conflicted[nuid] {
+		errs = append(errs, ErrConflicted)
 	}
-	return nil
+	if kind == models.KindReviewer && !reviewable(a.Stage) {
+		errs = append(errs, ErrNotInReview)
+	}
+	if !slices.Contains(r.Eligible, nuid) {
+		errs = append(errs, ErrNotEligible)
+	}
+	if len(a.Assigned[kind]) >= r.Limit {
+		errs = append(errs, ErrFull)
+	}
+	return errors.Join(errs...)
 }
 
 func HTTPError(err error) error {

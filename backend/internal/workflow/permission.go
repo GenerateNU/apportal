@@ -118,6 +118,15 @@ func adminPast(p *Preview, c Caller, op Operation, block error) error {
 
 // AdminOverride is adminPast for checks outside a workflow change: an admin confirms, and it's recorded.
 func (s *Service) AdminOverride(ctx context.Context, cycleID string, step models.Step, roleID string, block error) error {
+	return s.override(ctx, cycleID, step, roleID, block, TierAdmin)
+}
+
+// ChiefOverride is AdminOverride open to the cycle's chiefs too.
+func (s *Service) ChiefOverride(ctx context.Context, cycleID string, step models.Step, roleID string, block error) error {
+	return s.override(ctx, cycleID, step, roleID, block, TierChief)
+}
+
+func (s *Service) override(ctx context.Context, cycleID string, step models.Step, roleID string, block error, least Tier) error {
 	if block == nil {
 		return nil
 	}
@@ -126,7 +135,7 @@ func (s *Service) AdminOverride(ctx context.Context, cycleID string, step models
 	if err != nil {
 		return HTTPErr(err)
 	}
-	if tier < TierAdmin {
+	if tier < least {
 		return block
 	}
 	c := callerFrom(ctx, tier)

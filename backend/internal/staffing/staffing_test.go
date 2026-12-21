@@ -196,3 +196,29 @@ func TestOnlySomeRulesAreSoft(t *testing.T) {
 		}
 	}
 }
+
+func TestInterviewConflictsAreConfirmable(t *testing.T) {
+	app := Applicant{
+		Assigned:   map[models.StepKind][]string{models.KindInterviewer: {"cat"}},
+		Conflicted: map[string]bool{"cat": true, "dan": true},
+	}
+	team := Rules{Limit: 2, Eligible: []string{"cat", "dan"}}
+
+	err := Check(app, team, "dan", models.KindRecordingReviewer)
+	if !Overridable(models.KindRecordingReviewer, err) || !ChiefMay(models.KindRecordingReviewer, err) || !OnlyConflict(err) {
+		t.Errorf("a conflicted teammate: %v", err)
+	}
+	if err := Check(app, team, "cat", models.KindRecordingReviewer); !errors.Is(err, ErrSamePerson) {
+		t.Errorf("the interviewer stays out even with a conflict: %v", err)
+	}
+	if err := Check(app, Rules{Limit: 2}, "dan", models.KindRecordingReviewer); !ChiefMay(models.KindRecordingReviewer, err) || OnlyConflict(err) {
+		t.Errorf("off the team and conflicted: %v", err)
+	}
+	if err := Check(app, Rules{Limit: 1, Eligible: team.Eligible}, "dan", models.KindInterviewer); ChiefMay(models.KindInterviewer, err) || !Overridable(models.KindInterviewer, err) {
+		t.Errorf("a full slate is still admin-only: %v", err)
+	}
+	review := Applicant{Stage: models.StageLeadReview, Assigned: map[models.StepKind][]string{}, Conflicted: app.Conflicted}
+	if err := Check(review, team, "dan", models.KindReviewer); Overridable(models.KindReviewer, err) {
+		t.Errorf("conflicts stay hard for reviews: %v", err)
+	}
+}
