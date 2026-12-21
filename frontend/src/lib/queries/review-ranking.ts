@@ -83,12 +83,14 @@ export function useAdvanceShortlist(cycleId: string, roleId: string) {
     mutationFn: (vars: {
       applicationIds: string[]
       interviewOptions?: Record<string, string>
+      keepRest?: boolean
     }) =>
       advanceShortlist(
         cycleId,
         {
           application_ids: vars.applicationIds,
           interview_options: vars.interviewOptions,
+          keep_rest: vars.keepRest,
         },
         { role_id: roleId }
       ),

@@ -20,4 +20,6 @@ export interface AdvanceBody {
   application_ids?: AdvanceBodyApplicationIds;
   /** Application ID to the routed option their interview is for. Unset: the one option they passed, if only one */
   interview_options?: AdvanceBodyInterviewOptions;
+  /** Leave everyone not advanced in review instead of rejecting them once reviews are in */
+  keep_rest?: boolean;
 }

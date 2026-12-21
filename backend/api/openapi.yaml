@@ -70,6 +70,9 @@ components:
             type: string
           description: "Application ID to the routed option their interview is for. Unset: the one option they passed, if only one"
           type: object
+        keep_rest:
+          description: Leave everyone not advanced in review instead of rejecting them once reviews are in
+          type: boolean
       type: object
     AdvanceInputBody:
       additionalProperties: false
