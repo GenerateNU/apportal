@@ -1,10 +1,8 @@
 'use client'
 
-import { useState } from 'react'
-import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react'
-import type { ChallengeMetrics, ChallengeScore } from '@/lib/api/types'
-import { useApplicant } from '@/lib/queries/applicants'
-import { useChallengeScore } from '@/lib/queries/challenge-score'
+import { ExternalLink } from 'lucide-react'
+import type { ChallengeResult } from '@/lib/api/types'
+import { useChallengeResult } from '@/lib/queries/challenge'
 import { useChallenges } from '@/lib/queries/challenges'
 import { useSubmission } from '@/lib/queries/submissions'
 import { Badge } from '@/components/ui/badge'
@@ -12,52 +10,17 @@ import { Card } from '@/components/ui/card'
 import { PanelHeading } from '@/components/ui/panel-heading'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { cn, formatDate } from '@/lib/utils'
 import { Stats } from '@/components/ui/facts'
+import { formatDate } from '@/lib/utils'
 import { formatDeadline } from '@/lib/deadline'
 
-const CHALLENGE_METRIC_LABEL: { key: keyof ChallengeMetrics; label: string }[] =
-  [
-    { key: 'throughput', label: 'Throughput' },
-    { key: 'gateUtilization', label: 'Gate utilization' },
-    { key: 'arrivalSuccess', label: 'Arrival success' },
-    { key: 'fairness', label: 'Fairness' },
-    { key: 'reliability', label: 'Reliability' },
-    { key: 'slaCompliance', label: 'SLA compliance' },
-  ]
-
-const CHALLENGE_GITHUB_ORG = 'generate-recruit'
-
-function slugify(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+const TRACK_LABEL: Record<string, string> = {
+  backend: 'Backend',
+  frontend: 'Frontend',
 }
 
-type RepoSearch = { label: string; query: string }
-
-function challengeRepoSearches(fullName: string): RepoSearch[] {
-  const parts = fullName.trim().split(/\s+/).map(slugify).filter(Boolean)
-  if (parts.length === 0) return []
-  const first = parts[0]
-  const last = parts.length > 1 ? parts[parts.length - 1] : ''
-  const searches: RepoSearch[] = []
-  if (last)
-    searches.push({
-      label: 'Full name',
-      query: `f26-challenge-${first}-${last}`,
-    })
-  searches.push({ label: 'First name only', query: `f26-challenge-${first}` })
-  if (last)
-    searches.push({ label: 'Last name only', query: `f26-challenge-${last}` })
-  return searches
-}
-
-function challengeRepoSearchUrl(query: string): string {
-  return `https://github.com/orgs/${CHALLENGE_GITHUB_ORG}/repositories?q=${encodeURIComponent(query)}`
-}
+const LINK_CLASS =
+  'text-ink inline-flex min-w-0 items-center gap-1 text-sm hover:underline'
 
 function displayUrl(url: string): string {
   try {
@@ -68,8 +31,26 @@ function displayUrl(url: string): string {
   }
 }
 
-const LINK_CLASS =
-  'text-ink inline-flex min-w-0 items-center gap-1 text-sm hover:underline'
+function ago(iso: string): string {
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (mins < 60) return `${Math.max(mins, 1)}m ago`
+  const hours = Math.round(mins / 60)
+  if (hours < 48) return `${hours}h ago`
+  return `${Math.round(hours / 24)}d ago`
+}
+
+const pct = (n?: number) => (n == null ? '—' : `${n.toFixed(1)}%`)
+
+function hasResult(r: ChallengeResult | null | undefined) {
+  return !!(r && (r.github_username || r.repo || r.candidate))
+}
+
+// The interview page shows a Challenge tab only when there's something to put in it.
+export function useHasChallenge(cycleId: string, role: string, nuid: string) {
+  const { data: challenges = [] } = useChallenges(cycleId, role)
+  const { data: result } = useChallengeResult(nuid)
+  return challenges.length > 0 || hasResult(result)
+}
 
 export function ChallengeCard({
   applicantNuid,
@@ -85,20 +66,16 @@ export function ChallengeCard({
   bare?: boolean
 }) {
   const { data: challenges = [] } = useChallenges(cycleId, role)
-  const { data: score, isLoading: scoreLoading } =
-    useChallengeScore(applicantNuid)
+  const { data: result, isLoading, isError } = useChallengeResult(applicantNuid)
   const { data: submission, isLoading: submissionLoading } =
     useSubmission(applicationId)
-  const { data: applicant } = useApplicant(applicantNuid)
 
-  if (challenges.length === 0) return null
+  if (challenges.length === 0 && !hasResult(result) && !isError) return null
 
-  const repoSearches = applicant
-    ? challengeRepoSearches(applicant.full_name)
-    : []
-
+  const candidate = result?.candidate
+  const tracks = candidate?.tracks ?? []
   const body = (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
         {bare ? (
           <PanelHeading>Technical challenge</PanelHeading>
@@ -133,58 +110,133 @@ export function ChallengeCard({
         ))}
       </div>
 
-      <Row label="Submission">
-        {submissionLoading ? (
-          <Skeleton className="h-4 w-40" />
-        ) : submission ? (
-          <a
-            href={submission.submission_url}
-            target="_blank"
-            rel="noreferrer"
-            className={LINK_CLASS}
-          >
-            <span className="truncate">
-              {displayUrl(submission.submission_url)}
-            </span>
-            <ExternalLink size={12} className="shrink-0" />
-          </a>
-        ) : (
-          <span className="text-text-faint text-sm">Not submitted</span>
-        )}
-      </Row>
+      {isError && (
+        <p className="text-text-muted text-sm">
+          Couldn&apos;t reach the challenge server.
+        </p>
+      )}
 
-      {repoSearches.length > 0 && (
-        <Row label="Repo">
-          <div className="flex flex-wrap gap-x-5 gap-y-1">
-            {repoSearches.map(({ label, query }) => (
-              <a
-                key={query}
-                href={challengeRepoSearchUrl(query)}
-                target="_blank"
-                rel="noreferrer"
-                title={`Search the org for ${query}`}
-                className={LINK_CLASS}
-              >
-                {label}
-                <ExternalLink size={12} />
-              </a>
-            ))}
-          </div>
+      {isLoading ? (
+        <Skeleton className="h-16 w-full" />
+      ) : (
+        result && (
+          <>
+            <Row label="Challenge">
+              {tracks.length > 0 ? (
+                <span className="flex flex-wrap gap-1.5">
+                  {tracks.map((t) => (
+                    <Badge key={t} size="sm">
+                      {TRACK_LABEL[t] ?? t}
+                    </Badge>
+                  ))}
+                </span>
+              ) : (
+                <span className="text-text-faint text-sm">
+                  {candidate ? 'Registered, no requests yet' : 'Not started'}
+                </span>
+              )}
+            </Row>
+
+            <Row label="Repo">
+              {result.repo ? (
+                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <a
+                    href={result.repo.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={LINK_CLASS}
+                  >
+                    <span className="truncate">{result.repo.name}</span>
+                    <ExternalLink size={12} className="shrink-0" />
+                  </a>
+                  <span className="text-text-muted text-xs">
+                    {new Date(result.repo.pushed_at).getTime() -
+                      new Date(result.repo.created_at).getTime() <
+                    60_000
+                      ? 'No pushes yet'
+                      : `Last push ${ago(result.repo.pushed_at)}`}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-text-faint text-sm">
+                  {!result.github_username
+                    ? 'No GitHub link in their application'
+                    : result.repos_checked
+                      ? `No repo for @${result.github_username}`
+                      : `Couldn't check GitHub for @${result.github_username}`}
+                </span>
+              )}
+            </Row>
+          </>
+        )
+      )}
+
+      {challenges.length > 0 && (
+        <Row label="Submission">
+          {submissionLoading ? (
+            <Skeleton className="h-4 w-40" />
+          ) : submission ? (
+            <a
+              href={submission.submission_url}
+              target="_blank"
+              rel="noreferrer"
+              className={LINK_CLASS}
+            >
+              <span className="truncate">
+                {displayUrl(submission.submission_url)}
+              </span>
+              <ExternalLink size={12} className="shrink-0" />
+            </a>
+          ) : (
+            <span className="text-text-faint text-sm">Not submitted</span>
+          )}
         </Row>
       )}
 
-      {score ? (
-        <ScoreBlock score={score} />
-      ) : (
-        <Row label="Score">
-          {scoreLoading ? (
-            <Skeleton className="h-4 w-32" />
-          ) : (
-            <span className="text-text-faint text-sm">
-              No finished attempt yet
+      {candidate && candidate.run_count > 0 && (
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+          <span className="flex flex-col gap-1">
+            <span className="font-display text-ink text-4xl leading-none font-bold">
+              {pct(candidate.best_accuracy)}
             </span>
-          )}
-        </Row>
+            <span className="font-display text-text-subtle text-[10px] font-bold tracking-[0.12em] uppercase">
+              Best accuracy
+            </span>
+          </span>
+          <Stats
+            className="text-ink pb-0.5"
+            items={[
+              { label: 'Last finished', value: pct(candidate.last_accuracy) },
+              {
+                label: 'Runs finished',
+                value: `${candidate.finished_runs} of ${candidate.run_count}`,
+              },
+              { label: 'Requests', value: candidate.backend_requests },
+            ]}
+          />
+        </div>
+      )}
+
+      {candidate && (
+        <Stats
+          className="text-ink"
+          items={[
+            candidate.frontend_requests > 0 && {
+              label: 'Frontend requests',
+              value: candidate.frontend_requests,
+            },
+            {
+              label: 'Last active',
+              value: candidate.last_active_at
+                ? ago(candidate.last_active_at)
+                : '—',
+            },
+            {
+              label: 'Registered',
+              value: formatDate(candidate.registered_at),
+            },
+          ]}
+        />
       )}
     </div>
   )
@@ -205,91 +257,6 @@ function Row({
         {label}
       </span>
       <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  )
-}
-
-function ScoreBlock({ score }: { score: ChallengeScore }) {
-  const [showHistory, setShowHistory] = useState(false)
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-        <span className="flex flex-col gap-1">
-          <span className="font-display text-ink text-4xl leading-none font-bold">
-            {score.overall_score.toFixed(1)}
-          </span>
-          <span className="font-display text-text-subtle text-[10px] font-bold tracking-[0.12em] uppercase">
-            Overall
-          </span>
-        </span>
-        <Stats
-          className="text-ink pb-0.5"
-          items={[
-            { label: 'Finished attempts', value: score.attempt_count },
-            { label: 'Last finished', value: formatDate(score.finished_at) },
-          ]}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 border-t border-l border-gray-200 sm:grid-cols-3">
-        {CHALLENGE_METRIC_LABEL.map(({ key, label }) => (
-          <div
-            key={key}
-            className="flex flex-col gap-1 border-r border-b border-gray-200 px-3 py-2.5"
-          >
-            <span className="font-display text-text-subtle text-[10px] tracking-wider uppercase">
-              {label}
-            </span>
-            <span className="text-ink text-base font-semibold tabular-nums">
-              {score.metrics[key].toFixed(2)}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      {score.attempts.length > 1 && (
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => setShowHistory((v) => !v)}
-            className="text-text-muted hover:text-ink inline-flex w-fit items-center gap-1 text-xs"
-          >
-            {showHistory ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-            {showHistory ? 'Hide' : 'Show'} all attempts (
-            {score.attempts.length})
-          </button>
-          {showHistory && (
-            <div className="flex flex-col border-t border-gray-100">
-              {score.attempts.map((attempt) => {
-                const counted = attempt.expedition_id === score.expedition_id
-                return (
-                  <div
-                    key={attempt.expedition_id}
-                    className="flex items-center justify-between gap-3 border-b border-gray-100 py-2 text-sm"
-                  >
-                    <span className="text-text-muted">
-                      {formatDate(attempt.finished_at)}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      {counted && <Badge size="sm">Counted</Badge>}
-                      <span
-                        className={cn(
-                          'tabular-nums',
-                          counted
-                            ? 'text-ink font-semibold'
-                            : 'text-text-default'
-                        )}
-                      >
-                        {attempt.overall_score.toFixed(1)}
-                      </span>
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   )
 }

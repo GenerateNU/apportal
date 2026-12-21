@@ -28,7 +28,7 @@ import type {
 
 import type {
   Applicant,
-  ChallengeScore,
+  ChallengeResult,
   ErrorModel,
   UpsertApplicantInputBody
 } from '.././model';
@@ -225,17 +225,17 @@ export function useGetApplicant<TData = Awaited<ReturnType<typeof getApplicant>>
 
 
 /**
- * Reviewer only. Reads the applicant's best finished expedition from the separate challenge server, matched by their apportal email. Body is null if they have none there (e.g. they took the frontend challenge, or the lookup isn't configured).
- * @summary Get an applicant's technical challenge score
+ * Reviewer only. Their challenge repo (matched by the GitHub link in their application), which challenge they're doing, and backend scores, from the challenge server. Null when the lookup isn't configured.
+ * @summary Get an applicant's technical challenge
  */
-export const getChallengeScore = (
+export const getChallengeResult = (
     nuid: string,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customInstance<ChallengeScore>(
-      {url: `/applicants/${nuid}/challenge-score`, method: 'GET', signal
+      return customInstance<ChallengeResult>(
+      {url: `/applicants/${nuid}/challenge`, method: 'GET', signal
     },
       options);
     }
@@ -243,69 +243,69 @@ export const getChallengeScore = (
 
 
 
-export const getGetChallengeScoreQueryKey = (nuid?: string,) => {
+export const getGetChallengeResultQueryKey = (nuid?: string,) => {
     return [
-    `/applicants/${nuid}/challenge-score`
+    `/applicants/${nuid}/challenge`
     ] as const;
     }
 
     
-export const getGetChallengeScoreQueryOptions = <TData = Awaited<ReturnType<typeof getChallengeScore>>, TError = ErrorModel | ErrorModel | ErrorModel>(nuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeScore>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetChallengeResultQueryOptions = <TData = Awaited<ReturnType<typeof getChallengeResult>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(nuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeResult>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetChallengeScoreQueryKey(nuid);
+  const queryKey =  queryOptions?.queryKey ?? getGetChallengeResultQueryKey(nuid);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getChallengeScore>>> = ({ signal }) => getChallengeScore(nuid, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getChallengeResult>>> = ({ signal }) => getChallengeResult(nuid, requestOptions, signal);
 
       
 
       
 
-   return  { queryKey, queryFn, enabled: !!(nuid), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getChallengeScore>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, enabled: !!(nuid), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getChallengeResult>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type GetChallengeScoreQueryResult = NonNullable<Awaited<ReturnType<typeof getChallengeScore>>>
-export type GetChallengeScoreQueryError = ErrorModel | ErrorModel | ErrorModel
+export type GetChallengeResultQueryResult = NonNullable<Awaited<ReturnType<typeof getChallengeResult>>>
+export type GetChallengeResultQueryError = ErrorModel | ErrorModel | ErrorModel | ErrorModel
 
 
-export function useGetChallengeScore<TData = Awaited<ReturnType<typeof getChallengeScore>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- nuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeScore>>, TError, TData>> & Pick<
+export function useGetChallengeResult<TData = Awaited<ReturnType<typeof getChallengeResult>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ nuid: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeResult>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getChallengeScore>>,
+          Awaited<ReturnType<typeof getChallengeResult>>,
           TError,
-          Awaited<ReturnType<typeof getChallengeScore>>
+          Awaited<ReturnType<typeof getChallengeResult>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetChallengeScore<TData = Awaited<ReturnType<typeof getChallengeScore>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- nuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeScore>>, TError, TData>> & Pick<
+export function useGetChallengeResult<TData = Awaited<ReturnType<typeof getChallengeResult>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ nuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeResult>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getChallengeScore>>,
+          Awaited<ReturnType<typeof getChallengeResult>>,
           TError,
-          Awaited<ReturnType<typeof getChallengeScore>>
+          Awaited<ReturnType<typeof getChallengeResult>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetChallengeScore<TData = Awaited<ReturnType<typeof getChallengeScore>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- nuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeScore>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetChallengeResult<TData = Awaited<ReturnType<typeof getChallengeResult>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ nuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeResult>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Get an applicant's technical challenge score
+ * @summary Get an applicant's technical challenge
  */
 
-export function useGetChallengeScore<TData = Awaited<ReturnType<typeof getChallengeScore>>, TError = ErrorModel | ErrorModel | ErrorModel>(
- nuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeScore>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export function useGetChallengeResult<TData = Awaited<ReturnType<typeof getChallengeResult>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ nuid: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getChallengeResult>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetChallengeScoreQueryOptions(nuid,options)
+  const queryOptions = getGetChallengeResultQueryOptions(nuid,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

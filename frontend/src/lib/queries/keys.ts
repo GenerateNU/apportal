@@ -243,11 +243,9 @@ export const queryKeys = {
       [...queryKeys.recordingReviews.lists(), applicationId] as const,
   },
 
-  challengeScore: {
-    all: ['challenge-score'] as const,
-    details: () => [...queryKeys.challengeScore.all, 'detail'] as const,
-    detail: (nuid: string) =>
-      [...queryKeys.challengeScore.details(), nuid] as const,
+  challenge: {
+    all: ['challenge'] as const,
+    detail: (nuid: string) => [...queryKeys.challenge.all, nuid] as const,
   },
 
   interviewReviewAssignments: {

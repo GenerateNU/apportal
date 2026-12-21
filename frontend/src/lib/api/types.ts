@@ -24,8 +24,7 @@ import type {
   DraftPickDetail as GenDraftPickDetail,
   DraftSlot,
   DraftTeamDetail as GenDraftTeamDetail,
-  ChallengeAttempt as GenChallengeAttempt,
-  ChallengeScore as GenChallengeScore,
+  ChallengeResult as GenChallengeResult,
   CodeChallenge as GenCodeChallenge,
   CodeSubmission as GenCodeSubmission,
   InterviewDetail as GenInterviewDetail,
@@ -64,7 +63,6 @@ import type {
 // Enum aliases — same string values as the backend, friendlier names for the app.
 export type {
   ApplicationStage,
-  ChallengeMetrics,
   CycleStatus,
   CycleRoleSummary,
 } from '@/generated/model'
@@ -183,15 +181,7 @@ export type WrittenReviewDetail = Omit<
 
 export type CodeSubmission = Omit<GenCodeSubmission, '$schema'>
 
-export type ChallengeAttempt = GenChallengeAttempt
-
-// An applicant's best finished expedition against the backend/scheduler
-// technical challenge, read from that separate server's own database.
-// attempts is nullable in the generated type (an empty Go slice can encode
-// as `null`); callers always want an array.
-export type ChallengeScore = Omit<GenChallengeScore, '$schema' | 'attempts'> & {
-  attempts: ChallengeAttempt[]
-}
+export type ChallengeResult = Omit<GenChallengeResult, '$schema'>
 
 export type Interviewer = Omit<GenInterviewerDetail, '$schema'>
 

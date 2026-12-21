@@ -28,12 +28,14 @@ import { SegmentedTabs } from '@/components/ui/segmented-tabs'
 import { ApplicationNotes } from '@/components/ApplicationNotes'
 import { ReturnerBadge } from '@/components/ReturnerBadge'
 import type { InterviewComment } from '@/lib/api/types'
-import { ChallengeCard } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ChallengeCard'
+import {
+  ChallengeCard,
+  useHasChallenge,
+} from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ChallengeCard'
 import { useAnswers } from '@/lib/queries/answers'
 import { useApplicant } from '@/lib/queries/applicants'
 import { CandidateTags } from '@/components/CandidateTags'
 import { useApplication, useApplications } from '@/lib/queries/applications'
-import { useChallenges } from '@/lib/queries/challenges'
 import {
   useCreateInterviewComment,
   useInterviewComments,
@@ -105,8 +107,7 @@ export function InterviewConductClient({
   const { data: application } = useApplication(applicationId)
   const { data: answers = [] } = useAnswers(applicationId)
   const { data: questions = [] } = useQuestions(cycleId, role)
-  const { data: challenges = [] } = useChallenges(cycleId, role)
-  const hasChallenge = challenges.length > 0
+  const hasChallenge = useHasChallenge(cycleId, role, applicantNuid)
   // What other leads said about this applicant's written application during
   // lead review — so an interviewer doesn't have to separately open the
   // lead-review page to see it. The backend already withholds other

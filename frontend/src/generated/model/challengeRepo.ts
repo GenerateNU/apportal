@@ -8,11 +8,9 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 
-export interface ChallengeMetrics {
-  arrivalSuccess: number;
-  fairness: number;
-  gateUtilization: number;
-  reliability: number;
-  slaCompliance: number;
-  throughput: number;
+export interface ChallengeRepo {
+  created_at: string;
+  name: string;
+  pushed_at: string;
+  url: string;
 }

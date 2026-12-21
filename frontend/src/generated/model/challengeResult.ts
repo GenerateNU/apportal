@@ -7,16 +7,17 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
-import type { ChallengeScoreAttempts } from './challengeScoreAttempts';
-import type { ChallengeMetrics } from './challengeMetrics';
+import type { ChallengeActivity } from './challengeActivity';
+import type { ChallengeRepo } from './challengeRepo';
 
-export interface ChallengeScore {
+export interface ChallengeResult {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  attempt_count: number;
-  attempts: ChallengeScoreAttempts;
-  expedition_id: string;
-  finished_at: string;
-  metrics: ChallengeMetrics;
-  overall_score: number;
+  /** Nil until they register with the challenge API */
+  candidate?: ChallengeActivity;
+  /** From a github.com link in their application */
+  github_username?: string;
+  repo?: ChallengeRepo;
+  /** False when GitHub couldn't be checked, so a missing repo means unknown */
+  repos_checked: boolean;
 }
