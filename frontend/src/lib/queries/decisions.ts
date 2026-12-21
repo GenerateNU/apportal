@@ -4,6 +4,7 @@ import {
   listDecisions,
   markDecisionsSent,
   rejectApplication,
+  rejectApplications,
   unrejectApplication,
   updateDecisionTemplate,
   upsertDecision,
@@ -148,6 +149,28 @@ export function useRejectApplication(cycleId: string) {
       vars.undo
         ? unrejectApplication(vars.applicationId)
         : rejectApplication(vars.applicationId),
+    onSuccess: () => {
+      for (const key of [
+        queryKeys.applications.all,
+        queryKeys.decisions.listsForCycle(cycleId),
+        queryKeys.leadAssignments.all,
+        queryKeys.interviews.all,
+        queryKeys.interviewBoard.all,
+        queryKeys.reviewBoard.all,
+        queryKeys.interviewReviewAssignments.all,
+        queryKeys.reviewRanking.all,
+        queryKeys.workflow.all,
+      ])
+        void queryClient.invalidateQueries({ queryKey: key })
+    },
+  })
+}
+
+export function useRejectApplications(cycleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (applicationIds: string[]) =>
+      rejectApplications({ application_ids: applicationIds }),
     onSuccess: () => {
       for (const key of [
         queryKeys.applications.all,

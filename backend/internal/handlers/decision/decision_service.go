@@ -351,6 +351,29 @@ func (s *decisionService) reject(ctx context.Context, in *utils.IDInput) (*struc
 	return nil, nil
 }
 
+func (s *decisionService) rejectMany(ctx context.Context, in *RejectManyInput) (*RejectManyOutput, error) {
+	if err := access.RequireActor(ctx); err != nil {
+		return nil, err
+	}
+	ids, err := utils.UUIDList("application id", in.Body.ApplicationIDs)
+	if err != nil {
+		return nil, err
+	}
+	allowed, err := s.access.VisibleApplicationIDs(ctx, ids, access.Manage)
+	if err != nil {
+		return nil, err
+	}
+	if len(allowed) != len(ids) {
+		return nil, huma.Error403Forbidden("chief role required to reject every one of these applicants")
+	}
+	if err := s.decisionDB.RejectMany(ctx, ids); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	out := &RejectManyOutput{}
+	out.Body.Rejected = ids
+	return out, nil
+}
+
 func (s *decisionService) unreject(ctx context.Context, in *utils.IDInput) (*struct{}, error) {
 	if err := utils.RequireUUIDs("application id", in.ID); err != nil {
 		return nil, err

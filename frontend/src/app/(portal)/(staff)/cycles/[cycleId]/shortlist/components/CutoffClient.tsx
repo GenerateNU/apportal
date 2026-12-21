@@ -68,6 +68,7 @@ import { CHIEF_VOTE_BY_VALUE, type ChiefVote } from '@/lib/chief-votes'
 import { useCurrentUser } from '@/lib/queries/users'
 import { Tooltip } from '@/components/Tooltip'
 import { ChiefVoteSummary, useCycleChiefNuids } from './ChiefVotes'
+import { RejectManyButton } from './RejectManyButton'
 import { useRouter } from 'next/navigation'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
 import { PositionList } from '../../components/PositionList'
@@ -584,6 +585,15 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
             />
             Show chief votes
           </label>
+          <RejectManyButton
+            cycleId={cycleId}
+            rows={laneInReview.map((e) => ({
+              id: e.application_id,
+              rank: e.rank ?? null,
+              name: byId.get(e.application_id)?.full_name ?? 'Applicant',
+              picked: e.included,
+            }))}
+          />
           <Button size="sm" asChild>
             <Link href={toCycle(`/cycle/shortlist/${roleId}/vote`)}>
               Vote

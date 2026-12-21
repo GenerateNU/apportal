@@ -436,34 +436,48 @@ func (d *DecisionDB) MarkGenericSent(ctx context.Context, cycleID string, applic
 
 // Reject rejects one applicant now and drops their unfinished assignments; the letter stays unsent.
 func (d *DecisionDB) Reject(ctx context.Context, applicationID string) error {
+	return d.RejectMany(ctx, []string{applicationID})
+}
+
+// RejectMany rejects every applicant in one transaction, so one that can't be rejected stops them all.
+func (d *DecisionDB) RejectMany(ctx context.Context, applicationIDs []string) error {
 	return d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var app models.Application
-		if err := tx.Select("stage").Where("id = ?", applicationID).Take(&app).Error; err != nil {
-			return utils.DBErr(err)
+		for _, id := range applicationIDs {
+			if err := rejectOne(ctx, tx, id); err != nil {
+				return err
+			}
 		}
-		switch app.Stage {
-		case models.StageDraft, models.StageAccepted, models.StageRejected, models.StageWithdrawn:
-			return huma.Error409Conflict(fmt.Sprintf("can't reject an applicant who is %s", app.Stage))
-		}
-		if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: applicationID, To: models.StageRejected}); err != nil {
-			return err
-		}
-		if err := dropUnfinishedWork(tx, applicationID); err != nil {
-			return err
-		}
-		// After the drop, so an interviewer who never met them doesn't make it a post-interview letter.
-		var row decisionRow
-		if err := decisionsFrom(tx, DecisionFilter{}, applicationID).Take(&row).Error; err != nil {
-			return utils.DBErr(err)
-		}
-		if err := tx.Model(&decisionDraft{}).Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "application_id"}},
-			DoUpdates: clause.AssignmentColumns([]string{"previous_stage"}),
-		}).Create(map[string]any{"application_id": applicationID, "kind": row.Kind, "previous_stage": app.Stage}).Error; err != nil {
-			return err
-		}
-		return tx.Model(&models.Application{}).Where("id = ?", applicationID).UpdateColumn("stage", models.StageRejected).Error
+		return nil
 	})
+}
+
+func rejectOne(ctx context.Context, tx *gorm.DB, applicationID string) error {
+	var app models.Application
+	if err := tx.Select("stage").Where("id = ?", applicationID).Take(&app).Error; err != nil {
+		return utils.DBErr(err)
+	}
+	switch app.Stage {
+	case models.StageDraft, models.StageAccepted, models.StageRejected, models.StageWithdrawn:
+		return huma.Error409Conflict(fmt.Sprintf("can't reject an applicant who is %s", app.Stage))
+	}
+	if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: applicationID, To: models.StageRejected}); err != nil {
+		return err
+	}
+	if err := dropUnfinishedWork(tx, applicationID); err != nil {
+		return err
+	}
+	// After the drop, so an interviewer who never met them doesn't make it a post-interview letter.
+	var row decisionRow
+	if err := decisionsFrom(tx, DecisionFilter{}, applicationID).Take(&row).Error; err != nil {
+		return utils.DBErr(err)
+	}
+	if err := tx.Model(&decisionDraft{}).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "application_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"previous_stage"}),
+	}).Create(map[string]any{"application_id": applicationID, "kind": row.Kind, "previous_stage": app.Stage}).Error; err != nil {
+		return err
+	}
+	return tx.Model(&models.Application{}).Where("id = ?", applicationID).UpdateColumn("stage", models.StageRejected).Error
 }
 
 // Unreject puts back an applicant rejected but not yet sent a letter. Dropped assignments stay dropped.
