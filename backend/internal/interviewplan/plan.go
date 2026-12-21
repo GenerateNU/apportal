@@ -12,10 +12,11 @@ type Unit struct {
 }
 
 type Applicant struct {
-	ID      string
-	Slots   []string
-	Need    int
-	Blocked map[string]bool
+	ID       string
+	Slots    []string
+	Need     int
+	Blocked  map[string]bool
+	Assigned []string // already on this applicant; their teams count as taken
 }
 
 type Opening struct {
@@ -36,17 +37,41 @@ type Result struct {
 	Loads       map[string]int
 }
 
+type Options struct {
+	// When set, an applicant who picked times only gets units on one of them.
+	MatchSlots bool
+	// NUID to team; anyone missing is a team of one.
+	TeamOf map[string]string
+}
+
 type state struct {
 	opening *Opening
 	app     Applicant
 	blocked map[string]bool
+	teams   map[string]bool
 	got     int
 }
 
-func Plan(openings []Opening, loads map[string]int, matchSlots bool) Result {
+type planner struct {
+	Options
+	loads     map[string]int
+	teamLoads map[string]int
+	noSlot    map[string]bool
+}
+
+func (p *planner) team(nuid string) string {
+	if t := p.TeamOf[nuid]; t != "" {
+		return t
+	}
+	return "solo:" + nuid
+}
+
+func Plan(openings []Opening, loads map[string]int, opt Options) Result {
 	res := Result{Picks: []Pick{}, Short: []string{}, NoSlotMatch: []string{}, Loads: map[string]int{}}
+	p := &planner{Options: opt, loads: res.Loads, teamLoads: map[string]int{}, noSlot: map[string]bool{}}
 	for k, v := range loads {
 		res.Loads[k] = v
+		p.teamLoads[p.team(k)] += v
 	}
 	order := make([]*Opening, len(openings))
 	for i := range openings {
@@ -73,20 +98,23 @@ func Plan(openings []Opening, loads map[string]int, matchSlots bool) Result {
 			for k, v := range a.Blocked {
 				b[k] = v
 			}
-			q[i] = &state{opening: o, app: a, blocked: b}
+			teams := map[string]bool{}
+			for _, n := range a.Assigned {
+				teams[p.team(n)] = true
+			}
+			q[i] = &state{opening: o, app: a, blocked: b, teams: teams}
 			rounds = max(rounds, a.Need)
 		}
 		width = max(width, len(q))
 		queues = append(queues, q)
 	}
-	noSlot := map[string]bool{}
 	for r := 0; r < rounds; r++ {
 		for i := 0; i < width; i++ {
 			for _, q := range queues {
 				if i >= len(q) || q[i].got >= q[i].app.Need {
 					continue
 				}
-				if u, ok := pick(q[i], res.Loads, matchSlots, noSlot); ok {
+				if u, ok := p.pick(q[i]); ok {
 					res.Picks = append(res.Picks, Pick{ApplicationID: q[i].app.ID, Unit: u})
 				}
 			}
@@ -97,7 +125,7 @@ func Plan(openings []Opening, loads map[string]int, matchSlots bool) Result {
 			if s.got < s.app.Need {
 				res.Short = append(res.Short, s.app.ID)
 			}
-			if noSlot[s.app.ID] {
+			if p.noSlot[s.app.ID] {
 				res.NoSlotMatch = append(res.NoSlotMatch, s.app.ID)
 			}
 		}
@@ -107,47 +135,52 @@ func Plan(openings []Opening, loads map[string]int, matchSlots bool) Result {
 	return res
 }
 
-func pick(s *state, loads map[string]int, matchSlots bool, noSlot map[string]bool) (Unit, bool) {
-	var free, onSlot []Unit
+// Prefers a unit whose teams aren't on the applicant yet, then the least-loaded team, then the least-loaded person.
+func (p *planner) pick(s *state) (Unit, bool) {
+	var free []Unit
+	unblocked := false
 	for _, u := range s.opening.Units {
 		if len(u.Members) == 0 || slices.ContainsFunc(u.Members, func(m string) bool { return s.blocked[m] }) {
 			continue
 		}
-		free = append(free, u)
-		if u.Slot != "" && slices.Contains(s.app.Slots, u.Slot) {
-			onSlot = append(onSlot, u)
+		unblocked = true
+		if p.MatchSlots && len(s.app.Slots) > 0 && (u.Slot == "" || !slices.Contains(s.app.Slots, u.Slot)) {
+			continue
 		}
+		free = append(free, u)
 	}
 	if len(free) == 0 {
+		if unblocked {
+			p.noSlot[s.app.ID] = true
+		}
 		return Unit{}, false
 	}
-	if matchSlots && len(s.app.Slots) > 0 {
-		if len(onSlot) > 0 {
-			free = onSlot
-		} else {
-			noSlot[s.app.ID] = true
-		}
-	}
-	best, bestLoad := free[0], load(free[0], loads)
+	best, bestKey := free[0], p.key(free[0], s)
 	for _, u := range free[1:] {
-		if l := load(u, loads); l < bestLoad {
-			best, bestLoad = u, l
+		if k := p.key(u, s); slices.Compare(k, bestKey) < 0 {
+			best, bestKey = u, k
 		}
 	}
 	for _, m := range best.Members {
-		loads[m]++
+		p.loads[m]++
+		p.teamLoads[p.team(m)]++
 		s.blocked[m] = true
+		s.teams[p.team(m)] = true
 	}
 	s.got++
 	return best, true
 }
 
-func load(u Unit, loads map[string]int) int {
-	n := 0
+func (p *planner) key(u Unit, s *state) []int {
+	shared, teamLoad, load := 0, 0, 0
 	for _, m := range u.Members {
-		n = max(n, loads[m])
+		if s.teams[p.team(m)] {
+			shared = 1
+		}
+		teamLoad = max(teamLoad, p.teamLoads[p.team(m)])
+		load = max(load, p.loads[m])
 	}
-	return n
+	return []int{shared, teamLoad, load}
 }
 
 func Panels(people []string, slotOf map[string]string, size int) [][]string {

@@ -228,10 +228,10 @@ func TestPlanSlotMatching(t *testing.T) {
 	if got := who(plan.Interviewers, "x"); !slices.Equal(got, []string{"bob"}) {
 		t.Errorf("x: %v", got)
 	}
-	if len(who(plan.Interviewers, "y")) != 1 || len(who(plan.Interviewers, "z")) != 1 {
-		t.Errorf("y and z are still assigned: %v", plan.Interviewers)
+	if len(who(plan.Interviewers, "y")) != 0 || len(who(plan.Interviewers, "z")) != 1 {
+		t.Errorf("y has no one on fri; z gave no slots: %v", plan.Interviewers)
 	}
-	if !slices.Equal(plan.NoSlotMatch, []string{"y"}) {
+	if !slices.Equal(plan.NoSlotMatch, []string{"y"}) || !slices.Equal(plan.ShortInterviewers, []string{"y"}) {
 		t.Errorf("no_slot_match %v", plan.NoSlotMatch)
 	}
 }

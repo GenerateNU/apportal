@@ -16,7 +16,7 @@ export interface AutoPlanInputBody {
   by_panel?: boolean;
   /** Plan from each opening's whole team, not each applicant's routed groups */
   ignore_routing?: boolean;
-  /** Prefer interviewers on a slot the applicant can make; defaults to the cycle's match_by_slot */
+  /** Only use interviewers on a slot the applicant picked; defaults to the cycle's match_by_slot */
   match_slots?: boolean;
   /**
    * Openings to plan; empty means all

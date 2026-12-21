@@ -56,7 +56,7 @@ type AutoPlanInput struct {
 	Body struct {
 		RoleIDs       []string `json:"role_ids,omitempty" maxItems:"50" doc:"Openings to plan; empty means all"`
 		ByPanel       bool     `json:"by_panel,omitempty" doc:"Give each unstaffed applicant one whole panel"`
-		MatchSlots    *bool    `json:"match_slots,omitempty" doc:"Prefer interviewers on a slot the applicant can make; defaults to the cycle's match_by_slot"`
+		MatchSlots    *bool    `json:"match_slots,omitempty" doc:"Only use interviewers on a slot the applicant picked; defaults to the cycle's match_by_slot"`
 		WithRecording bool     `json:"with_recording,omitempty" doc:"Also plan recording reviewers, after interviewers"`
 		IgnoreRouting bool     `json:"ignore_routing,omitempty" doc:"Plan from each opening's whole team, not each applicant's routed groups"`
 	}
