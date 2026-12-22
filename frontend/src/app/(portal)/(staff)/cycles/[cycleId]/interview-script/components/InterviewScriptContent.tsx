@@ -5,7 +5,6 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { LoadingText } from '@/components/ui/loading-text'
 import type { InterviewScriptQuestion } from '@/lib/api/types'
-import { useChallenges } from '@/lib/queries/challenges'
 import { useInterviewScript } from '@/lib/queries/interview-script'
 import { cn } from '@/lib/utils'
 
@@ -185,7 +184,6 @@ export function InterviewScriptContent({
   checklistKey?: string
 }) {
   const { data: script, isLoading } = useInterviewScript(cycleId, role)
-  const { data: challenges = [] } = useChallenges(cycleId, role)
   const { checked, toggle, enabled } = useChecklist(checklistKey)
 
   if (isLoading || !script) {
@@ -236,34 +234,32 @@ export function InterviewScriptContent({
         )}
       </Section>
 
-      {challenges.length > 0 && (
-        <Section title="Challenge">
-          {script.challenge_intro && (
-            <p className="text-text-muted text-sm leading-relaxed">
-              {script.challenge_intro}
-            </p>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {tracks.map((track, i) => (
-              <div
-                key={i}
-                className="flex flex-col gap-2 border border-gray-200 p-4"
-              >
-                <span className="font-display text-ink text-xs font-bold tracking-wider uppercase">
-                  {track.label}
-                </span>
-                <ul className="flex flex-col gap-1.5">
-                  {track.followUps.map((f) => (
-                    <li key={f} className="text-text-default text-sm">
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
+      <Section title="Challenge">
+        {script.challenge_intro && (
+          <p className="text-text-muted text-sm leading-relaxed">
+            {script.challenge_intro}
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {tracks.map((track, i) => (
+            <div
+              key={i}
+              className="flex flex-col gap-2 border border-gray-200 p-4"
+            >
+              <span className="font-display text-ink text-xs font-bold tracking-wider uppercase">
+                {track.label}
+              </span>
+              <ul className="flex flex-col gap-1.5">
+                {track.followUps.map((f) => (
+                  <li key={f} className="text-text-default text-sm">
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Section>
 
       <Section title="After the interview">
         <ul className="flex flex-col gap-2">
