@@ -189,6 +189,9 @@ export function ApplicantOverview({
   )
   const { data: comments = [] } = useInterviewComments(applicationId)
   const { data: me } = useCurrentUser()
+  const currentStage = stage ?? application?.stage
+  const canEditAnswers =
+    !!me?.roles.includes('admin') && !!currentStage && currentStage !== 'draft'
   const { data: myReviewQueue = [] } = useApplications(
     { assigned_to: me?.nuid ?? '', cycle_id: cycleId },
     undefined,
@@ -469,12 +472,15 @@ export function ApplicantOverview({
               <LoadingText />
             ) : (
               <div className="space-y-4">
-                {questions.map((q) => (
+                {questions.map((q, i) => (
                   <ResponseField
                     key={q.id}
                     question={q}
                     answer={answers.find((a) => a.question_id === q.id)}
                     applicable
+                    editable={
+                      canEditAnswers ? { applicationId, index: i } : undefined
+                    }
                   />
                 ))}
               </div>
