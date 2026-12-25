@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import {
+  adminEditAnswer,
   listAnswers,
   listAnswerTags,
   listAnswersBulk,
@@ -75,6 +76,27 @@ export function usePutAnswers() {
     }) => upsertAnswers(vars.applicationId, vars.body, vars.opts),
     onSuccess: (data, vars) => {
       queryClient.setQueryData(queryKeys.answers.list(vars.applicationId), data)
+    },
+  })
+}
+
+export function useEditAnswerAsAdmin() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (vars: {
+      applicationId: string
+      questionId: string
+      body: Parameters<typeof adminEditAnswer>[2]
+    }) => adminEditAnswer(vars.applicationId, vars.questionId, vars.body),
+    onSuccess: (data, vars) => {
+      queryClient.setQueryData(
+        queryKeys.answers.list(vars.applicationId),
+        (data ?? []) as WrittenAnswer[]
+      )
+      queryClient.invalidateQueries({
+        queryKey: [...queryKeys.answers.all, 'bulk'],
+      })
+      queryClient.invalidateQueries({ queryKey: queryKeys.answers.tags() })
     },
   })
 }
