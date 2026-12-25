@@ -131,6 +131,20 @@ func (c *Client) CreateSignedURL(ctx context.Context, path string) (string, erro
 	return c.baseURL + "/storage/v1" + out.SignedURL, nil
 }
 
+func (c *Client) DeleteObject(ctx context.Context, path string) error {
+	resp, err := c.do(ctx, http.MethodDelete, "/storage/v1/object/"+Bucket+"/"+path, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
+		respBody, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("delete object: unexpected status %d: %s", resp.StatusCode, respBody)
+	}
+	return nil
+}
+
 func (c *Client) do(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
 	var reader io.Reader
 	if body != nil {

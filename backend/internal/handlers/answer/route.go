@@ -14,4 +14,5 @@ func Route(api huma.API, db *gorm.DB, storageClient *storage.Client) {
 	answers := NewAnswerDB(db)
 	registerAnswer(api, &answerService{access: access.NewChecker(db), answers: answers, workflow: workflow.NewService(db)})
 	registerUpload(api, &uploadService{access: access.NewChecker(db), answers: answers, questionDB: question.NewQuestionDB(db), storage: storageClient})
+	registerVersion(api, &versionService{answers: answers, questionDB: question.NewQuestionDB(db), storage: storageClient})
 }

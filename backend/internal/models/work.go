@@ -273,6 +273,21 @@ type ApplicationNote struct {
 	Author        User        `json:"-" gorm:"foreignKey:AuthorNUID;references:NUID"`
 }
 
+type WrittenAnswerVersion struct {
+	ID             string          `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	ApplicationID  string          `json:"application_id" gorm:"type:uuid;not null;index:idx_written_answer_versions_app_question,priority:1"`
+	QuestionID     string          `json:"question_id" gorm:"type:uuid;not null;index:idx_written_answer_versions_app_question,priority:2"`
+	AnswerText     *string         `json:"answer_text,omitempty"`
+	AnswerOptions  json.RawMessage `json:"answer_options,omitempty" gorm:"serializer:jsonb;type:jsonb"`
+	AnswerFilePath *string         `json:"answer_file_path,omitempty"`
+	AnswerFileName *string         `json:"answer_file_name,omitempty"`
+	EditedByNUID   string          `json:"edited_by_nuid" gorm:"not null"`
+	CreatedAt      time.Time       `json:"created_at" gorm:"not null;default:now();index:idx_written_answer_versions_app_question,priority:3"`
+	Application    Application     `json:"-" gorm:"foreignKey:ApplicationID;references:ID;constraint:OnDelete:CASCADE"`
+	Question       Question        `json:"-" gorm:"foreignKey:QuestionID;references:ID"`
+	EditedBy       User            `json:"-" gorm:"foreignKey:EditedByNUID;references:NUID"`
+}
+
 type ApplicationNoteDetail struct {
 	ApplicationNote
 	AuthorName string `json:"author_name,omitempty"`

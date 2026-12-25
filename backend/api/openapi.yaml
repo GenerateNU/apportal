@@ -47,6 +47,24 @@ components:
       required:
         - reviewer_nuid
       type: object
+    AdminEditAnswerInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/AdminEditAnswerInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        answer_file_name:
+          type: string
+        answer_file_path:
+          type: string
+        answer_options: {}
+        answer_text:
+          type: string
+      type: object
     AdvanceBody:
       additionalProperties: false
       properties:
@@ -7362,6 +7380,75 @@ paths:
       summary: Submit or update written answers
       tags:
         - Answers
+  /applications/{id}/answers/{questionId}:
+    put:
+      description: Admin-only, and only after the application is submitted. Every edit is saved to the answer's version history. A replaced file is deleted from storage.
+      operationId: admin-edit-answer
+      parameters:
+        - description: Application ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Application ID
+            type: string
+        - description: Question ID
+          in: path
+          name: questionId
+          required: true
+          schema:
+            description: Question ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminEditAnswerInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: "#/components/schemas/WrittenAnswer"
+                type:
+                  - array
+                  - "null"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Edit a submitted answer as an admin
+      tags:
+        - Answers
   /applications/{id}/answers/{questionId}/file-url:
     get:
       operationId: create-answer-file-url
@@ -7420,7 +7507,7 @@ paths:
         - Answers
   /applications/{id}/answers/{questionId}/upload-url:
     post:
-      description: Only valid for `url`-type questions. The caller PUTs the file to the returned URL, then records answer_file_path/answer_file_name via the answers upsert endpoint.
+      description: Only valid for file questions. The applicant, or an admin, PUTs the file to the returned URL, then records answer_file_path/answer_file_name via the answers upsert endpoint.
       operationId: create-answer-upload-url
       parameters:
         - description: Application ID

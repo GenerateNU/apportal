@@ -12,6 +12,8 @@ export * from './addInterviewerInputBody';
 export * from './addPreferenceListMemberInputBody';
 export * from './addReviewConflict200';
 export * from './addReviewerInputBody';
+export * from './adminEditAnswer200';
+export * from './adminEditAnswerInputBody';
 export * from './advanceBody';
 export * from './advanceBodyApplicationIds';
 export * from './advanceBodyInterviewOptions';

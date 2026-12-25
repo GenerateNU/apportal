@@ -78,7 +78,7 @@ func (q *QuestionDB) UpdateQuestion(ctx context.Context, id string, in QuestionU
 
 func (q *QuestionDB) Answered(ctx context.Context, id string) (bool, error) {
 	var answered bool
-	err := q.db.WithContext(ctx).Raw("SELECT EXISTS (SELECT 1 FROM written_answers WHERE question_id = ?)", id).Scan(&answered).Error
+	err := q.db.WithContext(ctx).Raw("SELECT EXISTS (SELECT 1 FROM written_answers WHERE question_id = ?) OR EXISTS (SELECT 1 FROM written_answer_versions WHERE question_id = ?)", id, id).Scan(&answered).Error
 	return answered, err
 }
 
