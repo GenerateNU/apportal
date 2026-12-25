@@ -269,6 +269,7 @@ export function useUpdateApplication() {
                 ...data,
                 returner: old.returner,
                 role_returner: old.role_returner,
+                returner_kind: old.returner_kind,
               }
             : data
       )

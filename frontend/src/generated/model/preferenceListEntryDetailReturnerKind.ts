@@ -8,4 +8,4 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 
-export type PreferenceListEntryDetailReturnerKind = string | null;
+export type PreferenceListEntryDetailReturnerKind = 'generate' | 'software' | 'data' | 'games' | 'hardware' | 'orgstrat' | null;

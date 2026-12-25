@@ -1,14 +1,6 @@
-// The returner kinds a chief can set, mirroring the backend's ReturnerKind.
-export const RETURNER_KINDS = [
-  'generate',
-  'software',
-  'data',
-  'games',
-  'hardware',
-  'orgstrat',
-] as const
+import type { Application } from '@/generated/model'
 
-export type ReturnerKind = (typeof RETURNER_KINDS)[number]
+export type ReturnerKind = NonNullable<Application['returner_kind']>
 
 export const RETURNER_LABEL: Record<ReturnerKind, string> = {
   generate: 'Returner',
@@ -18,6 +10,7 @@ export const RETURNER_LABEL: Record<ReturnerKind, string> = {
   hardware: 'Prev-Hardware',
   orgstrat: 'Prev-OrgStrat',
 }
+export const RETURNER_KINDS = Object.keys(RETURNER_LABEL) as ReturnerKind[]
 
 // generate shows the logo instead of a dot.
 export const RETURNER_DOT: Record<Exclude<ReturnerKind, 'generate'>, string> = {

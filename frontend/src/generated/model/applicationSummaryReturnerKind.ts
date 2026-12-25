@@ -11,4 +11,4 @@ A write the workflow flags as an override or destructive answers 409 with an err
 /**
  * Hand-set kind, else generate for anyone accepted in an earlier cycle
  */
-export type ApplicationSummaryReturnerKind = string | null;
+export type ApplicationSummaryReturnerKind = 'generate' | 'software' | 'data' | 'games' | 'hardware' | 'orgstrat' | null;

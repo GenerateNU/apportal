@@ -21,7 +21,7 @@ type User struct {
 	// Returner marks someone who has worked on a Generate project before.
 	// Set by a chief/admin, and deliberately on the person rather than an
 	// application so it carries across cycles.
-	Returner     bool          `json:"returner" gorm:"not null;default:false"`
+	Returner     bool          `json:"-" gorm:"not null;default:false"`
 	ReturnerKind *ReturnerKind `json:"returner_kind,omitempty" gorm:"type:returner_kind"`
 }
 
@@ -159,7 +159,6 @@ type Applicant struct {
 	Major          *string       `json:"major,omitempty"`
 	CreatedAt      time.Time     `json:"created_at"`
 	UpdatedAt      time.Time     `json:"updated_at"`
-	Returner       bool          `json:"returner"`
 	ReturnerKind   *ReturnerKind `json:"returner_kind,omitempty"`
 }
 

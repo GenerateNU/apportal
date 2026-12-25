@@ -228,9 +228,14 @@ components:
           type: string
         nuid:
           type: string
-        returner:
-          type: boolean
         returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
           type: string
         updated_at:
           format: date-time
@@ -241,7 +246,6 @@ components:
         - full_name
         - created_at
         - updated_at
-        - returner
       type: object
     Application:
       additionalProperties: false
@@ -268,6 +272,13 @@ components:
           type: boolean
         returner_kind:
           description: Hand-set kind, else generate for anyone accepted in an earlier cycle
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
           type:
             - string
             - "null"
@@ -438,6 +449,13 @@ components:
           type: boolean
         returner_kind:
           description: Hand-set kind, else generate for anyone accepted in an earlier cycle
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
           type:
             - string
             - "null"
@@ -883,6 +901,13 @@ components:
         returner:
           type: boolean
         returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
           type:
             - string
             - "null"
@@ -2770,6 +2795,13 @@ components:
         returner:
           type: boolean
         returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
           type:
             - string
             - "null"
@@ -4142,6 +4174,13 @@ components:
         returner:
           type: boolean
         returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
           type:
             - string
             - "null"
@@ -4263,6 +4302,13 @@ components:
         returner:
           type: boolean
         returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
           type:
             - string
             - "null"
@@ -5432,6 +5478,13 @@ components:
           type: string
         returner_kind:
           description: generate, software, data, games, hardware or orgstrat; null clears it
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
           type:
             - string
             - "null"
@@ -6301,9 +6354,6 @@ components:
           type: integer
         major:
           type: string
-        returner_kind:
-          description: Sets the returner kind; clear it with PUT /applications/{id}/returner
-          type: string
         roles:
           items:
             enum:
@@ -6582,9 +6632,14 @@ components:
           type: string
         nuid:
           type: string
-        returner:
-          type: boolean
         returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
           type: string
         roles:
           items:
@@ -6605,7 +6660,6 @@ components:
         - roles
         - created_at
         - updated_at
-        - returner
       type: object
     UsersOutputBody:
       additionalProperties: false

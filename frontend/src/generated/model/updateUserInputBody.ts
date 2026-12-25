@@ -18,7 +18,5 @@ export interface UpdateUserInputBody {
   github_username?: string;
   graduation_year?: number;
   major?: string;
-  /** Sets the returner kind; clear it with PUT /applications/{id}/returner */
-  returner_kind?: string;
   roles?: UpdateUserInputBodyRoles;
 }

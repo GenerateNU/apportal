@@ -263,6 +263,7 @@ export function ApplicantOverview({
                   applicationId={applicationId}
                   applicantNuid={applicantNuid}
                   kind={application.returner_kind}
+                  derived={application.returner}
                 />
               )}
               <CandidateTags

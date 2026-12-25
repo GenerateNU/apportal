@@ -80,3 +80,10 @@ func (DecisionStatus) Schema(huma.Registry) *huma.Schema {
 func (CutoffMode) Schema(huma.Registry) *huma.Schema {
 	return enumSchema(string(CutoffMinScore), string(CutoffTopN), string(CutoffChiefVotes))
 }
+
+func (ReturnerKind) Schema(huma.Registry) *huma.Schema {
+	return enumSchema(
+		string(Returner), string(ReturnerSoftware), string(ReturnerData), string(ReturnerGames),
+		string(ReturnerHardware), string(ReturnerOrgStrat),
+	)
+}

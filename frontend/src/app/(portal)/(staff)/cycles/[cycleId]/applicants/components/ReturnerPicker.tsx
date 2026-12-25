@@ -17,11 +17,14 @@ export function ReturnerPicker({
   applicationId,
   applicantNuid,
   kind,
+  derived,
 }: {
   applicationId: string
   applicantNuid: string
   kind: string | null | undefined
+  derived: boolean
 }) {
+  const historyOnly = derived && !toReturnerKind(kind)
   const set = useSetReturner(applicationId, applicantNuid)
   const toast = useToast()
   return (
@@ -44,7 +47,9 @@ export function ReturnerPicker({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="none">Not a returner</SelectItem>
+        <SelectItem value="none">
+          {historyOnly ? 'From History' : 'No kind set'}
+        </SelectItem>
         {RETURNER_KINDS.map((k) => (
           <SelectItem key={k} value={k}>
             {RETURNER_LABEL[k]}

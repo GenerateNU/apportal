@@ -137,10 +137,6 @@ func (s *userService) update(ctx context.Context, in *UpdateUserInput) (*UserOut
 		normalizedEmail = &lowercasedEmail
 	}
 
-	if k := in.Body.ReturnerKind; k != nil && !k.Valid() {
-		return nil, huma.Error422UnprocessableEntity("invalid returner_kind: " + string(*k))
-	}
-
 	user, err := s.userDB.UpdateUser(ctx, in.NUID, UserUpdate{
 		Email:          normalizedEmail,
 		FullName:       in.Body.FullName,
@@ -148,7 +144,6 @@ func (s *userService) update(ctx context.Context, in *UpdateUserInput) (*UserOut
 		GraduationYear: in.Body.GraduationYear,
 		Major:          in.Body.Major,
 		GithubUsername: in.Body.GithubUsername,
-		ReturnerKind:   in.Body.ReturnerKind,
 	})
 	if err != nil {
 		return nil, utils.StoreErr(err)

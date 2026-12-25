@@ -11,4 +11,4 @@ A write the workflow flags as an override or destructive answers 409 with an err
 /**
  * generate, software, data, games, hardware or orgstrat; null clears it
  */
-export type SetReturnerInputBodyReturnerKind = string | null;
+export type SetReturnerInputBodyReturnerKind = 'generate' | 'software' | 'data' | 'games' | 'hardware' | 'orgstrat' | null;
