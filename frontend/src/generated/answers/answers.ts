@@ -27,6 +27,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminEditAnswer200,
+  AdminEditAnswerInputBody,
   CreateFileURLOutputBody,
   CreateUploadURLInputBody,
   CreateUploadURLOutputBody,
@@ -417,6 +419,72 @@ export const useUpsertAnswers = <TError = ErrorModel | ErrorModel | ErrorModel |
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Admin-only, and only after the application is submitted. Every edit is saved to the answer's version history. A replaced file is deleted from storage.
+ * @summary Edit a submitted answer as an admin
+ */
+export const adminEditAnswer = (
+    id: string,
+    questionId: string,
+    adminEditAnswerInputBody: NonReadonly<AdminEditAnswerInputBody>,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<AdminEditAnswer200>(
+      {url: `/applications/${id}/answers/${questionId}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: adminEditAnswerInputBody
+    },
+      options);
+    }
+  
+
+
+export const getAdminEditAnswerMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEditAnswer>>, TError,{id: string;questionId: string;data: NonReadonly<AdminEditAnswerInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof adminEditAnswer>>, TError,{id: string;questionId: string;data: NonReadonly<AdminEditAnswerInputBody>}, TContext> => {
+
+const mutationKey = ['adminEditAnswer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adminEditAnswer>>, {id: string;questionId: string;data: NonReadonly<AdminEditAnswerInputBody>}> = (props) => {
+          const {id,questionId,data} = props ?? {};
+
+          return  adminEditAnswer(id,questionId,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdminEditAnswerMutationResult = NonNullable<Awaited<ReturnType<typeof adminEditAnswer>>>
+    export type AdminEditAnswerMutationBody = NonReadonly<AdminEditAnswerInputBody>
+    export type AdminEditAnswerMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Edit a submitted answer as an admin
+ */
+export const useAdminEditAnswer = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adminEditAnswer>>, TError,{id: string;questionId: string;data: NonReadonly<AdminEditAnswerInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof adminEditAnswer>>,
+        TError,
+        {id: string;questionId: string;data: NonReadonly<AdminEditAnswerInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getAdminEditAnswerMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * @summary Get a signed URL to view an uploaded PDF answer
  */
 export const createAnswerFileUrl = (
@@ -515,7 +583,7 @@ export function useCreateAnswerFileUrl<TData = Awaited<ReturnType<typeof createA
 
 
 /**
- * Only valid for `url`-type questions. The caller PUTs the file to the returned URL, then records answer_file_path/answer_file_name via the answers upsert endpoint.
+ * Only valid for file questions. The applicant, or an admin, PUTs the file to the returned URL, then records answer_file_path/answer_file_name via the answers upsert endpoint.
  * @summary Get a signed URL to upload a PDF answer
  */
 export const createAnswerUploadUrl = (

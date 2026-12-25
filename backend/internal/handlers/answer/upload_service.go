@@ -26,8 +26,10 @@ type uploadService struct {
 }
 
 func (s *uploadService) createUploadURL(ctx context.Context, in *CreateUploadURLInput) (*CreateUploadURLOutput, error) {
-	if err := s.access.CanApplication(ctx, access.EditOwnApplication, in.ID); err != nil {
-		return nil, err
+	if !access.IsAdmin(utils.CurrentActor(ctx)) {
+		if err := s.access.CanApplication(ctx, access.EditOwnApplication, in.ID); err != nil {
+			return nil, err
+		}
 	}
 	app, err := s.answers.GetApplication(ctx, in.ID)
 	if err != nil {
