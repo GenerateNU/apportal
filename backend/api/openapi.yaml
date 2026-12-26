@@ -7216,7 +7216,7 @@ paths:
       tags:
         - Applications
     patch:
-      description: Set resume_url or availability, submit a draft, or change the stage within its workflow step or to an outcome (accepted, rejected, withdrawn). Moving into another step goes through the workflow advance; changes in a frozen step are an override chiefs and admins confirm with confirm_override=true.
+      description: Set resume_url or availability, submit a draft, or change the stage within its workflow step or to an outcome (accepted, rejected, withdrawn). Withdrawing also drops unfinished review and interview assignments. Moving into another step goes through the workflow advance; changes in a frozen step are an override chiefs and admins confirm with confirm_override=true.
       operationId: update-application
       parameters:
         - in: path

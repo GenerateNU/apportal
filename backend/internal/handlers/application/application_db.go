@@ -343,6 +343,11 @@ func (a *ApplicationDB) UpdateApplication(ctx context.Context, id string, in App
 			if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: id, To: *in.Stage}); err != nil {
 				return err
 			}
+			if *in.Stage == models.StageWithdrawn {
+				if err := workflow.DropUnfinishedWork(tx, id); err != nil {
+					return err
+				}
+			}
 		}
 		var err error
 		out, err = utils.UpdateReturning[models.Application](tx, updates, "id = ?", id)
@@ -368,6 +373,11 @@ func (a *ApplicationDB) SetStages(ctx context.Context, ids []string, stage model
 		}
 		if err := workflow.GuardMoves(ctx, tx, moves...); err != nil {
 			return err
+		}
+		if stage == models.StageWithdrawn {
+			if err := workflow.DropUnfinishedWork(tx, ids...); err != nil {
+				return err
+			}
 		}
 		return tx.Model(&out).Clauses(clause.Returning{}).Where("id IN ?", ids).UpdateColumn("stage", stage).Error
 	})

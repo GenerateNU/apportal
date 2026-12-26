@@ -91,3 +91,23 @@ func GuardMoves(ctx context.Context, tx *gorm.DB, moves ...Move) error {
 	}
 	return nil
 }
+
+// DropUnfinishedWork unassigns everyone who hasn't finished reviewing or interviewing these applicants.
+func DropUnfinishedWork(tx *gorm.DB, applicationIDs ...string) error {
+	if len(applicationIDs) == 0 {
+		return nil
+	}
+	if err := tx.Where("application_id IN ?", applicationIDs).
+		Where(`NOT EXISTS (SELECT 1 FROM written_reviews wr WHERE wr.application_id = lead_assignments.application_id
+			AND wr.reviewer_nuid = lead_assignments.lead_nuid AND wr.submitted_at IS NOT NULL)`).
+		Delete(&models.LeadAssignment{}).Error; err != nil {
+		return err
+	}
+	open := tx.Session(&gorm.Session{NewDB: true}).Table("interviews").Select("id").
+		Where("application_id IN ? AND conducted_at IS NULL AND submitted_at IS NULL", applicationIDs)
+	if err := tx.Where("interview_id IN (?)", open).Delete(&models.Interviewer{}).Error; err != nil {
+		return err
+	}
+	all := tx.Session(&gorm.Session{NewDB: true}).Table("interviews").Select("id").Where("application_id IN ?", applicationIDs)
+	return tx.Where("writeup_submitted_at IS NULL AND interview_id IN (?)", all).Delete(&models.InterviewReviewer{}).Error
+}

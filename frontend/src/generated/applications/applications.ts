@@ -358,7 +358,7 @@ export function useGetApplication<TData = Awaited<ReturnType<typeof getApplicati
 
 
 /**
- * Set resume_url or availability, submit a draft, or change the stage within its workflow step or to an outcome (accepted, rejected, withdrawn). Moving into another step goes through the workflow advance; changes in a frozen step are an override chiefs and admins confirm with confirm_override=true.
+ * Set resume_url or availability, submit a draft, or change the stage within its workflow step or to an outcome (accepted, rejected, withdrawn). Withdrawing also drops unfinished review and interview assignments. Moving into another step goes through the workflow advance; changes in a frozen step are an override chiefs and admins confirm with confirm_override=true.
  * @summary Update an application
  */
 export const updateApplication = (

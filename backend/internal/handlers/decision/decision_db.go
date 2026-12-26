@@ -463,7 +463,7 @@ func rejectOne(ctx context.Context, tx *gorm.DB, applicationID string) error {
 	if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: applicationID, To: models.StageRejected}); err != nil {
 		return err
 	}
-	if err := dropUnfinishedWork(tx, applicationID); err != nil {
+	if err := workflow.DropUnfinishedWork(tx, applicationID); err != nil {
 		return err
 	}
 	// After the drop, so an interviewer who never met them doesn't make it a post-interview letter.
@@ -511,20 +511,4 @@ func (d *DecisionDB) Unreject(ctx context.Context, applicationID string) error {
 		}
 		return tx.Model(&models.Application{}).Where("id = ?", applicationID).UpdateColumn("stage", *r.PreviousStage).Error
 	})
-}
-
-func dropUnfinishedWork(tx *gorm.DB, applicationID string) error {
-	if err := tx.Where("application_id = ?", applicationID).
-		Where(`NOT EXISTS (SELECT 1 FROM written_reviews wr WHERE wr.application_id = lead_assignments.application_id
-			AND wr.reviewer_nuid = lead_assignments.lead_nuid AND wr.submitted_at IS NOT NULL)`).
-		Delete(&models.LeadAssignment{}).Error; err != nil {
-		return err
-	}
-	open := tx.Session(&gorm.Session{NewDB: true}).Table("interviews").Select("id").
-		Where("application_id = ? AND conducted_at IS NULL AND submitted_at IS NULL", applicationID)
-	if err := tx.Where("interview_id IN (?)", open).Delete(&models.Interviewer{}).Error; err != nil {
-		return err
-	}
-	all := tx.Session(&gorm.Session{NewDB: true}).Table("interviews").Select("id").Where("application_id = ?", applicationID)
-	return tx.Where("writeup_submitted_at IS NULL AND interview_id IN (?)", all).Delete(&models.InterviewReviewer{}).Error
 }
