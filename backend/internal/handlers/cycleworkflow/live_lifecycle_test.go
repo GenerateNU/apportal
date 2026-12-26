@@ -99,7 +99,7 @@ func TestLiveLifecycleUnlocks(t *testing.T) {
 	f.deadline(f.roleA, models.StepReviews, models.KindReviewer, f.now.Add(time.Hour))
 	f.release(f.roleA, models.StepReviews)
 	check("Reviews released", map[workflow.Page]bool{
-		workflow.PageReviewProgress: true, workflow.PageShortlist: false,
+		workflow.PageReviewProgress: true, workflow.PageShortlist: true,
 	}, map[workflow.TaskKind]workflow.Status{workflow.TaskReview: open, workflow.TaskInterview: ""})
 
 	f.exec("INSERT INTO written_reviews (application_id, reviewer_nuid, submitted_at) VALUES (?, ?, now()), (?, ?, now())",

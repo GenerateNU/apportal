@@ -76,9 +76,9 @@ func TestScenarioDryRunPreviewsWithoutChanging(t *testing.T) {
 
 func TestScenarioOverridesNeedConfirmAndAreAudited(t *testing.T) {
 	f := newFixture(t)
-	f.intoReviews()
+	f.freeze(f.roleA, models.StepDecisions)
 	before := len(f.overrides(workflow.OpSetDeadline))
-	in := &SetDeadlineInput{ID: f.cycleA, RoleID: f.roleA, Step: models.StepApplications, Kind: models.KindApplicant}
+	in := &SetDeadlineInput{ID: f.cycleA, RoleID: f.roleA, Step: models.StepInterviews, Kind: models.KindInterviewer}
 	in.Body.DueAt = f.now.Add(2 * time.Hour)
 
 	_, err := f.s.setDeadline(f.as(f.leadA), in)
