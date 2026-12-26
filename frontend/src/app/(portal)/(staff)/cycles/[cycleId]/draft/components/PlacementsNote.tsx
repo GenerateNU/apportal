@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ArrowRight, Check, Lock } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import type { DraftBoard } from '@/lib/api/types'
@@ -27,12 +28,16 @@ export function PlacementsNote({
           ) : released ? (
             <>
               <Lock size={14} className="text-emerald-700" />
-              {placed} of {total} placed · released to teams
+              {placed} of {total} placed
+              <Badge size="sm" className="bg-emerald-50 text-emerald-700">
+                Released to teams
+              </Badge>
             </>
           ) : (
             <>
               <Check size={14} />
-              {placed} of {total} placed · not released yet
+              {placed} of {total} placed
+              <Badge size="sm">Not released</Badge>
             </>
           )}
         </span>
