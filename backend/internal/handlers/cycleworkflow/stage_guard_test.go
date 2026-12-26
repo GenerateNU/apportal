@@ -44,9 +44,7 @@ func TestPatchStage(t *testing.T) {
 	testutil.WantStatus(t, set(chief, f.apps[0], models.StageSubmitted), 409)
 
 	f.freeze(f.roleA, models.StepReviews)
-	testutil.WantStatus(t, set(chief, f.apps[1], models.StageWithdrawn), 409)
-	f.wantStage(f.apps[1], models.StageSubmitted)
-	f.must(set(admin, f.apps[1], models.StageWithdrawn))
+	f.must(set(chief, f.apps[1], models.StageWithdrawn))
 
 	iv := f.application(f.cycleA, f.roleA, models.StageInterview)
 	f.must(set(chief, iv, models.StageInterviewScheduled))
@@ -89,17 +87,18 @@ func TestDecisionLetterStage(t *testing.T) {
 	f.must(mark(f.as(f.chiefA), app, false))
 	f.wantStage(app, models.StageChiefReview)
 
-	f.freeze(f.roleA, models.StepInterviews)
-	testutil.WantStatus(t, mark(f.as(f.chiefA), app, true), 409)
-	f.wantStage(app, models.StageChiefReview)
+	iv := f.application(f.cycleA, f.roleA, models.StageInterview)
+	f.freeze(f.roleA, models.StepDecisions)
+	testutil.WantStatus(t, mark(f.as(f.chiefA), iv, true), 409)
+	f.wantStage(iv, models.StageInterview)
 	var sent int64
-	f.must(f.db.Table("decision_drafts").Where("application_id = ? AND sent_at IS NOT NULL", app).Count(&sent).Error)
+	f.must(f.db.Table("decision_drafts").Where("application_id = ? AND sent_at IS NOT NULL", iv).Count(&sent).Error)
 	if sent != 0 {
 		t.Fatal("a refused send must roll back the letter")
 	}
-	f.must(mark(f.confirmed(f.admin), app, true))
-	testutil.WantStatus(t, mark(f.as(f.chiefA), app, false), 409)
-	f.wantStage(app, models.StageRejected)
+	f.must(mark(f.confirmed(f.admin), iv, true))
+	testutil.WantStatus(t, mark(f.as(f.chiefA), iv, false), 409)
+	f.wantStage(iv, models.StageRejected)
 }
 
 func TestDraftPickStage(t *testing.T) {
@@ -218,18 +217,20 @@ func TestPatchStagesAllOrNone(t *testing.T) {
 	apps := application.NewApplicationDB(f.db)
 	chief, admin := f.as(f.chiefA), f.confirmed(f.admin)
 
-	f.freeze(f.roleA, models.StepReviews)
-	_, err := apps.SetStages(chief, f.apps, models.StageRejected)
+	iv := f.application(f.cycleA, f.roleA, models.StageInterview)
+	f.freeze(f.roleA, models.StepDecisions)
+	both := []string{f.apps[0], iv}
+	_, err := apps.SetStages(chief, both, models.StageRejected)
 	testutil.WantStatus(t, err, 409)
 	f.wantStage(f.apps[0], models.StageSubmitted)
-	f.wantStage(f.apps[1], models.StageSubmitted)
+	f.wantStage(iv, models.StageInterview)
 
-	moved, err := apps.SetStages(admin, f.apps, models.StageRejected)
+	moved, err := apps.SetStages(admin, both, models.StageRejected)
 	f.must(err)
 	if len(moved) != 2 || moved[0].Stage != models.StageRejected {
 		t.Fatalf("moved: %+v", moved)
 	}
-	f.wantStage(f.apps[1], models.StageRejected)
+	f.wantStage(iv, models.StageRejected)
 
 	draft := f.application(f.cycleA, f.roleA, models.StageDraft)
 	_, err = apps.SetStages(admin, []string{f.apps[0], draft}, models.StageWithdrawn)
