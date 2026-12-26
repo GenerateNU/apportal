@@ -13,6 +13,8 @@ export interface OpenDraftInputBody {
   readonly $schema?: string;
   /** Open one board that drafts every position in the cycle together */
   all_roles?: boolean;
+  /** Chiefs place two applicants on every team before picking starts */
+  placements_enabled?: boolean;
   /** Applicant role ID; omit when all_roles is set */
   role_id?: string;
   /**

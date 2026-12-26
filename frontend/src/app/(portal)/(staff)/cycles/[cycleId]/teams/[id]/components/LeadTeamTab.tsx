@@ -58,6 +58,7 @@ import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { ListActionChip, type ListAction } from '../../components/AddToMyList'
 import { CommentThread } from './CommentThread'
 import { deadlinePassed } from './deadline'
+import { PlacementsBlock, type TeamPlacements } from './PlacementsBlock'
 
 const RATING_CHIP: Record<InterviewRating, string> = {
   must_hire: 'bg-green-50 text-green-700',
@@ -103,6 +104,7 @@ export function LeadTeamTab({
   closesAtByRole,
   frozenByRole,
   currentUserNuid,
+  placements = [],
 }: {
   list: PreferenceListDetail
   role: string
@@ -113,6 +115,7 @@ export function LeadTeamTab({
   closesAtByRole: Record<string, string | undefined>
   frozenByRole: Record<string, string | undefined>
   currentUserNuid?: string
+  placements?: TeamPlacements[]
 }) {
   const { roleLabel } = useRoleLookup()
   const { data: cycleTags = [] } = useCycleTags(list.cycle_id)
@@ -252,6 +255,7 @@ export function LeadTeamTab({
 
   return (
     <div className="flex flex-col gap-6">
+      {placements.length > 0 && <PlacementsBlock placements={placements} />}
       <div className="flex flex-col gap-4">
         <UnderlineTabs
           className="border-b border-gray-200"

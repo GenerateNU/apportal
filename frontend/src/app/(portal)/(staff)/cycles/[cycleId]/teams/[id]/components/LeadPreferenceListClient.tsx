@@ -31,6 +31,7 @@ import { Badge } from '@/components/ui/badge'
 import { CalendarDays, Clock, Users } from 'lucide-react'
 import { formatDeadline } from '@/lib/deadline'
 
+import { useDraftBoard } from '@/lib/queries/drafts'
 export function LeadPreferenceListClient({
   id,
   embedded = false,
@@ -64,6 +65,31 @@ export function LeadPreferenceListClient({
     : roleIds.length === 1
       ? roleIds[0]
       : ''
+  const { data: draftBoard } = useDraftBoard(cycleId, role)
+  const placementSlots = draftBoard
+    ? (draftBoard.placement_rounds ?? 0) * draftBoard.teams.length
+    : 0
+  const placements =
+    draftBoard?.placements_released_at && placementSlots > 0
+      ? [...draftBoard.teams]
+          .sort((a, b) =>
+            a.preference_list_id === id
+              ? -1
+              : b.preference_list_id === id
+                ? 1
+                : a.position - b.position
+          )
+          .map((team) => ({
+            team,
+            mine: team.preference_list_id === id,
+            picks: draftBoard.picks
+              .filter(
+                (p) =>
+                  p.draft_team_id === team.id && p.pick_number <= placementSlots
+              )
+              .sort((a, b) => a.pick_number - b.pick_number),
+          }))
+      : []
   const roleHref = (next: string | null) => {
     const params = new URLSearchParams(searchParams.toString())
     params.delete('tab')
@@ -285,6 +311,7 @@ export function LeadPreferenceListClient({
         closesAtByRole={closesAtByRole}
         frozenByRole={frozenByRole}
         currentUserNuid={currentUser?.nuid}
+        placements={placements}
       />
     </div>
   )
