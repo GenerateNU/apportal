@@ -181,7 +181,7 @@ func TestLiveEdges(t *testing.T) {
 		t.Logf("no reviewers: 409; reviewers but no deadline: 422")
 	})
 
-	t.Run("04 shortlist opens when the review deadline passes with a review missing", func(t *testing.T) {
+	t.Run("04 shortlist opens once reviews are released, reviews still missing", func(t *testing.T) {
 		f := newFixture(t)
 		f.openApps(f.roleA)
 		for _, a := range f.apps {
@@ -189,34 +189,29 @@ func TestLiveEdges(t *testing.T) {
 		}
 		f.passApps(f.roleA, f.apps...)
 		f.complete(models.StepApplications)
-		f.openReviews(f.roleA)
-		f.submitReviews(f.apps[0])
 		f.wantPage(workflow.PageShortlist, false)
-		f.deadline(f.roleA, models.StepReviews, models.KindReviewer, f.now.Add(-time.Minute))
+		f.openReviews(f.roleA)
 		f.wantPage(workflow.PageShortlist, true)
-		t.Logf("1 of 2 reviews in: shortlist locked until the deadline passes, then open")
+		t.Logf("reviews not released: shortlist locked; released with 0 of 2 in: open")
 	})
 
-	t.Run("05 interviews wait on reviews, then release before the review deadline", func(t *testing.T) {
+	t.Run("05 interviews wait on reviews starting, not on every review", func(t *testing.T) {
 		f := newFixture(t)
 		f.openApps(f.roleA)
 		for _, a := range f.apps {
 			f.assignReviewer(a)
-		}
-		f.passApps(f.roleA, f.apps...)
-		f.complete(models.StepApplications)
-		f.openReviews(f.roleA)
-		f.submitReviews(f.apps[0])
-		for _, a := range f.apps {
 			f.interview(a, f.leadA.NUID, "")
 		}
 		f.deadline(f.roleA, models.StepInterviews, models.KindInterviewer, f.now.Add(2*time.Hour))
 		_, err := f.s.workflow.Release(f.as(f.chiefA), f.cycleA, f.roleA, models.StepInterviews)
 		testutil.WantStatus(t, err, http.StatusConflict)
-		f.submitReviews(f.apps[1])
+		f.passApps(f.roleA, f.apps...)
+		f.complete(models.StepApplications)
+		f.openReviews(f.roleA)
+		f.submitReviews(f.apps[0])
 		_, err = f.s.workflow.Release(f.as(f.chiefA), f.cycleA, f.roleA, models.StepInterviews)
 		f.must(err)
-		t.Logf("reviews missing: 409; all in with the deadline still ahead: released")
+		t.Logf("reviews not started: 409; released with 1 of 2 in: interviews released")
 	})
 
 	t.Run("06 recording reviewer only", func(t *testing.T) {

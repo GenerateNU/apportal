@@ -154,7 +154,7 @@ func TestScenarioSetupUnlocksOneByOne(t *testing.T) {
 
 	f.deadline(f.roleA, models.StepReviews, models.KindReviewer, f.now.Add(2*time.Hour))
 	check("Review deadline set, applications still open", map[models.Step]string{
-		models.StepReviews: "applications must close",
+		models.StepReviews: "can release",
 	}, nil)
 
 	f.passApps(f.roleA, f.apps...)

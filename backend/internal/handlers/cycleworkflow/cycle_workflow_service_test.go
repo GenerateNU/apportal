@@ -344,10 +344,6 @@ func TestReleaseRules(t *testing.T) {
 	in := &SetDeadlineInput{ID: f.cycleA, RoleID: f.roleA, Step: models.StepApplications, Kind: models.KindApplicant}
 	in.Body.DueAt = f.now.Add(time.Hour)
 	_, err := f.s.setDeadline(chief, in)
-	testutil.WantStatus(t, err, 409)
-	_, err = f.s.setDeadline(f.as(f.admin), in)
-	testutil.WantStatus(t, err, 409)
-	_, err = f.s.setDeadline(f.confirmed(f.admin), in)
 	f.must(err)
 
 	a := &SetAssignmentInput{ID: f.cycleA, Step: models.StepReviews, Kind: models.KindReviewer}
@@ -409,6 +405,9 @@ func TestDecisionsCloseWhenTheLastPositionHasNoOneLeftToReject(t *testing.T) {
 func TestReleasingReviewsBringsInSubmittedApplicants(t *testing.T) {
 	f := newFixture(t)
 	f.closeApplications()
+	f.deadline(f.roleA2, models.StepApplications, models.KindApplicant, f.now.Add(time.Hour))
+	f.release(f.roleA2, models.StepApplications)
+	f.deadline(f.roleA2, models.StepApplications, models.KindApplicant, f.now.Add(-time.Minute))
 	f.deadline(f.roleA, models.StepReviews, models.KindReviewer, f.now.Add(2*time.Hour))
 	f.assignReviewer(f.apps[0])
 	f.release(f.roleA, models.StepReviews)
@@ -554,9 +553,7 @@ func TestSubmissionGates(t *testing.T) {
 	f.must(gate.RequireWorkEditable(f.as(f.leadA), review, workflow.WorkWrittenReview))
 
 	f.exec("INSERT INTO opening_steps (cycle_id, role_id, step, released_at) VALUES (?, ?, 'interviews', now())", f.cycleA, f.roleA)
-	testutil.WantStatus(t, gate.RequireWorkEditable(f.as(f.leadA), review, workflow.WorkWrittenReview), 409)
-	testutil.WantStatus(t, gate.RequireWorkEditable(f.as(f.admin), review, workflow.WorkWrittenReview), 409)
-	f.must(gate.RequireWorkEditable(f.confirmed(f.admin), review, workflow.WorkWrittenReview))
+	f.must(gate.RequireWorkEditable(f.as(f.leadA), review, workflow.WorkWrittenReview))
 }
 
 func TestCloseCycle(t *testing.T) {

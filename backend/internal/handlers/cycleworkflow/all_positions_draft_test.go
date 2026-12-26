@@ -17,14 +17,14 @@ func TestAllPositionsDraftPicksAcrossRoles(t *testing.T) {
 	ctx := f.as(f.chiefA)
 	f.exec("INSERT INTO preference_lists (id, cycle_id, name, created_by) VALUES (?, ?, 'Team', ?)", uuid.NewString(), f.cycleA, f.chiefA.NUID)
 
-	board, err := drafts.CreateDraft(ctx, f.cycleA, nil, 2, f.chiefA.NUID)
+	board, err := drafts.CreateDraft(ctx, f.cycleA, nil, 2, false, f.chiefA.NUID)
 	f.must(err)
-	again, err := drafts.CreateDraft(ctx, f.cycleA, nil, 2, f.chiefA.NUID)
+	again, err := drafts.CreateDraft(ctx, f.cycleA, nil, 2, false, f.chiefA.NUID)
 	f.must(err)
 	if again.ID != board.ID {
 		t.Fatalf("reopening made a second board: %s, want %s", again.ID, board.ID)
 	}
-	if _, err := drafts.CreateDraft(ctx, f.cycleA, &f.roleA, 2, f.chiefA.NUID); !errors.Is(err, draft.ErrAllRolesBoardExists) {
+	if _, err := drafts.CreateDraft(ctx, f.cycleA, &f.roleA, 2, false, f.chiefA.NUID); !errors.Is(err, draft.ErrAllRolesBoardExists) {
 		t.Fatalf("per-position board next to an all-positions one: got %v", err)
 	}
 	found, err := drafts.GetDraft(ctx, f.cycleA, f.roleA2)
@@ -98,12 +98,12 @@ func TestPerPositionBoardBlocksAllPositions(t *testing.T) {
 	f := newFixture(t)
 	drafts := draft.NewDraftDB(f.db)
 	ctx := f.as(f.chiefA)
-	_, err := drafts.CreateDraft(ctx, f.cycleA, &f.roleA, 2, f.chiefA.NUID)
+	_, err := drafts.CreateDraft(ctx, f.cycleA, &f.roleA, 2, false, f.chiefA.NUID)
 	f.must(err)
-	if _, err := drafts.CreateDraft(ctx, f.cycleA, nil, 2, f.chiefA.NUID); !errors.Is(err, draft.ErrPerRoleBoardsExist) {
+	if _, err := drafts.CreateDraft(ctx, f.cycleA, nil, 2, false, f.chiefA.NUID); !errors.Is(err, draft.ErrPerRoleBoardsExist) {
 		t.Fatalf("all-positions board next to a per-position one: got %v", err)
 	}
-	if _, err := drafts.CreateDraft(ctx, f.cycleB, nil, 2, f.chiefB.NUID); err != nil {
+	if _, err := drafts.CreateDraft(ctx, f.cycleB, nil, 2, false, f.chiefB.NUID); err != nil {
 		t.Fatalf("another cycle's boards shouldn't block this one: %v", err)
 	}
 }
