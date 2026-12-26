@@ -11,6 +11,7 @@ import {
   TABLE_ROW,
 } from '@/components/ui/table-styles'
 import { cn } from '@/lib/utils'
+import { boardRounds } from '@/lib/queries/drafts'
 
 const HEAD_CELL = cn(TABLE_HEAD, 'border-r border-r-gray-100 text-left')
 
@@ -44,7 +45,8 @@ export function DraftBoardGrid({
   const pickBySlot = new Map(board.picks.map((p) => [p.pick_number, p]))
   const madeBy = (teamId: string) =>
     board.picks.filter((p) => p.draft_team_id === teamId).length
-  const rounds = Array.from({ length: board.rounds }, (_, i) => i + 1)
+  const placed = board.placement_rounds ?? 0
+  const rounds = Array.from({ length: boardRounds(board) }, (_, i) => i + 1)
   const slotByTeamRound = new Map(
     (board.slots ?? []).map((slot) => [
       `${slot.draft_team_id}:${Math.floor((slot.pick_number - 1) / teams.length) + 1}`,
@@ -94,7 +96,11 @@ export function DraftBoardGrid({
                   )}
                 >
                   <span className="inline-flex items-center gap-1 font-medium">
-                    {round}
+                    {round <= placed ? (
+                      <span className="text-ink">Placed</span>
+                    ) : (
+                      round - placed
+                    )}
                     {round % 2 === 1 ? (
                       <ArrowRight size={11} />
                     ) : (
@@ -136,7 +142,7 @@ export function DraftBoardGrid({
                               className="flex-1"
                               wrap
                             />
-                            {canEdit && (
+                            {canEdit && round > placed && (
                               <div className="flex shrink-0 items-center gap-1 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
                                 {/* Hover-reveal only where hover exists; touch has no other way to see these. */}
                                 <button

@@ -85,6 +85,7 @@ import { useCycleHref } from '@/hooks/useCycleHref'
 import { useDraftRealtime } from '@/lib/realtime/useDraftRealtime'
 import { LiveIndicator } from '@/components/LiveIndicator'
 import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { PlacementsNote } from './PlacementsNote'
 
 export function DraftClient() {
   const toCycle = useCycleHref()
@@ -548,28 +549,40 @@ export function DraftClient() {
       <>
         {header}
         {isChief ? (
-          <DraftSetup
-            board={board}
-            groups={groups}
-            order={effectiveOrder}
-            onMove={(index, direction) =>
-              reorderSeats(index, index + direction)
-            }
-            onReorder={reorderSeats}
-            onSave={() =>
-              setTeams.mutate({
-                ...draftScope,
-                preferenceListIds: effectiveOrder,
-              })
-            }
-            onStart={startDraft}
-            saving={setTeams.isPending}
-            starting={updateDraft.isPending || setAllLimits.isPending}
-            onSetLimit={setTeamLimit}
-            onSetAllLimits={(maxPicks) =>
-              setAllLimits.mutate({ ...draftScope, maxPicks })
-            }
-          />
+          <>
+            <DraftSetup
+              board={board}
+              groups={groups}
+              order={effectiveOrder}
+              onMove={(index, direction) =>
+                reorderSeats(index, index + direction)
+              }
+              onReorder={reorderSeats}
+              onSave={() =>
+                setTeams.mutate({
+                  ...draftScope,
+                  preferenceListIds: effectiveOrder,
+                })
+              }
+              onStart={startDraft}
+              saving={setTeams.isPending}
+              starting={updateDraft.isPending || setAllLimits.isPending}
+              onSetLimit={setTeamLimit}
+              onSetAllLimits={(maxPicks) =>
+                setAllLimits.mutate({ ...draftScope, maxPicks })
+              }
+              placementRounds={board.placement_rounds ?? 0}
+              startBlocked={
+                board.placements_enabled && !board.placements_released_at
+                  ? 'Release the placements to the teams first.'
+                  : undefined
+              }
+              placements={
+                <PlacementsNote board={board} href={toCycle('/cycle/teams')} />
+              }
+            />
+            {pickError && <p className="text-sm text-red-700">{pickError}</p>}
+          </>
         ) : (
           <Card padding="none" className="flex flex-col gap-3 p-5">
             <SectionLabel>Draft order</SectionLabel>

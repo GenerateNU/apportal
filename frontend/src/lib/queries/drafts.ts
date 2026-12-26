@@ -7,7 +7,9 @@ import {
   makeDraftPick,
   openDraft,
   removeDraftPick,
+  releaseDraftPlacements,
   replaceDraftPick,
+  unreleaseDraftPlacements,
   finishDraft,
   resetDraft,
   setDraftMaxPicks,
@@ -104,6 +106,10 @@ export function useDraftedApplications(
 // the board's own slots stay valid across an optimistic update.
 export function ownerOfSlot(board: DraftBoard, slot: number) {
   return board.slots?.find((s) => s.pick_number === slot)?.draft_team_id
+}
+
+export function boardRounds(board: DraftBoard) {
+  return board.rounds + (board.placement_rounds ?? 0)
 }
 
 // The lowest unfilled slot is what's on the clock, so undoing a pick mid-board
@@ -213,6 +219,7 @@ export function useOpenDraft() {
       roleId: string
       allRoles?: boolean
       rounds?: number
+      placementsEnabled?: boolean
       opts?: RequestOptions
     }) =>
       openDraft(
@@ -266,6 +273,7 @@ export function useUpdateDraft() {
       draftId: string
       status?: DraftStatus
       rounds?: number
+      placementsEnabled?: boolean
       opts?: RequestOptions
     }) =>
       updateDraft(
@@ -273,9 +281,27 @@ export function useUpdateDraft() {
         {
           ...(vars.status && { status: vars.status }),
           ...(vars.rounds && { rounds: vars.rounds }),
+          ...(vars.placementsEnabled !== undefined && {
+            placements_enabled: vars.placementsEnabled,
+          }),
         },
         vars.opts
       )
+  )
+}
+
+export function useSetPlacementsReleased() {
+  return useDraftMutation(
+    (vars: {
+      cycleId: string
+      roleId: string
+      draftId: string
+      released: boolean
+      opts?: RequestOptions
+    }) =>
+      vars.released
+        ? releaseDraftPlacements(vars.draftId, vars.opts)
+        : unreleaseDraftPlacements(vars.draftId, vars.opts)
   )
 }
 

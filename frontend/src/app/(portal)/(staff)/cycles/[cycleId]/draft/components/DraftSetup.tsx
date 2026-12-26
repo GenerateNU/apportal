@@ -42,6 +42,9 @@ export function DraftSetup({
   starting,
   onSetLimit,
   onSetAllLimits,
+  placements,
+  placementRounds = 0,
+  startBlocked,
 }: {
   board: DraftBoard
   groups: PreferenceListSummary[]
@@ -56,6 +59,9 @@ export function DraftSetup({
   starting: boolean
   onSetLimit: (teamId: string, maxPicks: number | null) => void
   onSetAllLimits: (maxPicks: number | null) => void
+  placements?: React.ReactNode
+  placementRounds?: number
+  startBlocked?: string
 }) {
   const [sharedText, setSharedText] = useState<string | null>(null)
   const sensors = useSensors(
@@ -98,7 +104,11 @@ export function DraftSetup({
       <Card padding="none" className="flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SectionLabel>Draft order</SectionLabel>
-          <span className="text-text-subtle text-xs">{total} picks</span>
+          <span className="text-text-subtle text-xs">
+            {total} picks
+            {placementRounds > 0 &&
+              ` + ${order.length * placementRounds} placed`}
+          </span>
         </div>
 
         <p className="text-text-muted -mt-1 text-sm">
@@ -183,10 +193,12 @@ export function DraftSetup({
         )}
       </Card>
 
+      {placements}
+
       <div className="flex flex-wrap items-center gap-2">
         <Button
           onClick={onStart}
-          disabled={starting || saving || order.length === 0}
+          disabled={starting || saving || order.length === 0 || !!startBlocked}
         >
           {(starting || saving) && (
             <Loader2 className="animate-spin" size={14} />
@@ -197,6 +209,9 @@ export function DraftSetup({
           <Button variant="outline" onClick={onSave} disabled={saving}>
             Save order
           </Button>
+        )}
+        {startBlocked && (
+          <span className="text-text-muted text-sm">{startBlocked}</span>
         )}
       </div>
     </>
