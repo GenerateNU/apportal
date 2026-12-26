@@ -228,8 +228,15 @@ components:
           type: string
         nuid:
           type: string
-        returner:
-          type: boolean
+        returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
+          type: string
         updated_at:
           format: date-time
           type: string
@@ -239,7 +246,6 @@ components:
         - full_name
         - created_at
         - updated_at
-        - returner
       type: object
     Application:
       additionalProperties: false
@@ -264,6 +270,18 @@ components:
         returner:
           description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
           type: boolean
+        returner_kind:
+          description: Hand-set kind, else generate for anyone accepted in an earlier cycle
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -308,6 +326,7 @@ components:
         - tag_ids
         - returner
         - role_returner
+        - returner_kind
       type: object
     ApplicationCommentDetail:
       additionalProperties: false
@@ -428,6 +447,18 @@ components:
         returner:
           description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
           type: boolean
+        returner_kind:
+          description: Hand-set kind, else generate for anyone accepted in an earlier cycle
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -474,6 +505,7 @@ components:
         - tag_ids
         - returner
         - role_returner
+        - returner_kind
       type: object
     ApplicationTagsOutputBody:
       additionalProperties: false
@@ -868,6 +900,17 @@ components:
           type: string
         returner:
           type: boolean
+        returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
+          type:
+            - string
+            - "null"
         reviewers:
           items:
             $ref: "#/components/schemas/BoardReviewer"
@@ -905,6 +948,7 @@ components:
         - stage
         - returner
         - role_returner
+        - returner_kind
         - reviewers
       type: object
     Branch:
@@ -2750,6 +2794,17 @@ components:
             - "null"
         returner:
           type: boolean
+        returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -2791,6 +2846,7 @@ components:
         - stage
         - returner
         - role_returner
+        - returner_kind
         - started
         - done
         - interviewers
@@ -4117,6 +4173,17 @@ components:
           type: string
         returner:
           type: boolean
+        returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -4132,6 +4199,7 @@ components:
         - role_id
         - returner
         - role_returner
+        - returner_kind
         - id
         - preference_list_id
         - application_id
@@ -4233,6 +4301,17 @@ components:
           type: string
         returner:
           type: boolean
+        returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
+          type:
+            - string
+            - "null"
         role_id:
           type: string
         role_returner:
@@ -4247,6 +4326,7 @@ components:
         - role_id
         - returner
         - role_returner
+        - returner_kind
         - id
         - preference_list_id
         - owner_nuid
@@ -5396,10 +5476,20 @@ components:
           format: uri
           readOnly: true
           type: string
-        returner:
-          type: boolean
+        returner_kind:
+          description: generate, software, data, games, hardware or orgstrat; null clears it
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
+          type:
+            - string
+            - "null"
       required:
-        - returner
+        - returner_kind
       type: object
     SetStaffInputBody:
       additionalProperties: false
@@ -6264,9 +6354,6 @@ components:
           type: integer
         major:
           type: string
-        returner:
-          description: Marks someone who has worked on a Generate project before
-          type: boolean
         roles:
           items:
             enum:
@@ -6545,8 +6632,15 @@ components:
           type: string
         nuid:
           type: string
-        returner:
-          type: boolean
+        returner_kind:
+          enum:
+            - generate
+            - software
+            - data
+            - games
+            - hardware
+            - orgstrat
+          type: string
         roles:
           items:
             enum:
@@ -6566,7 +6660,6 @@ components:
         - roles
         - created_at
         - updated_at
-        - returner
       type: object
     UsersOutputBody:
       additionalProperties: false
@@ -9090,7 +9183,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Internal Server Error
-      summary: Mark an applicant as having been in Generate
+      summary: Mark an applicant as having been in Generate in a certain capacity
       tags:
         - Applications
   /applications/{id}/review-cutoff-override:

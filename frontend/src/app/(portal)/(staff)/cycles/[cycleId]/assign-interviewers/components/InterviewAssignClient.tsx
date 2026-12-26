@@ -684,7 +684,10 @@ function Board({
                       )}
                       <span className="truncate">{r.name}</span>
                       {r.returner && (
-                        <ReturnerBadge sameRole={r.roleReturner} />
+                        <ReturnerBadge
+                          kind={r.returnerKind}
+                          sameRole={r.roleReturner}
+                        />
                       )}
                       {route && routedOf(r) && (
                         <InterviewOptionPicker

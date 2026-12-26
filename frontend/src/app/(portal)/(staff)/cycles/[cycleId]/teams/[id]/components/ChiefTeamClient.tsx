@@ -30,6 +30,7 @@ import { ApplicationDetail } from '@/app/(portal)/(staff)/cycles/[cycleId]/appli
 import { Fact, Facts } from '@/components/ui/facts'
 import { useCycleHref } from '@/hooks/useCycleHref'
 import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { ReturnerBadge } from '@/components/ReturnerBadge'
 
 export function ChiefTeamClient({ id }: { id: string }) {
   const toCycle = useCycleHref()
@@ -163,9 +164,11 @@ export function ChiefTeamClient({ id }: { id: string }) {
                     )}
                   </div>
                   {e.returner && (
-                    <Badge size="sm" className="text-text-muted bg-gray-100">
-                      {e.role_returner ? 'Same-role returner' : 'Returner'}
-                    </Badge>
+                    <ReturnerBadge
+                      kind={e.returner_kind}
+                      sameRole={e.role_returner}
+                      showLabel
+                    />
                   )}
                 </button>
               ))}

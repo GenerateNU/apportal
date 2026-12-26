@@ -35,6 +35,7 @@ export function ApplicantModal({
   ids,
   name,
   returner,
+  returnerKind,
   pool,
   rating,
   rank,
@@ -50,6 +51,7 @@ export function ApplicantModal({
   ids: string[]
   name: string
   returner: boolean
+  returnerKind?: string | null
   pool: ApplicationSummary[]
   rating?: InterviewRating
   rank?: number
@@ -106,7 +108,7 @@ export function ApplicantModal({
                 <DialogTitle className="font-display text-ink text-2xl font-bold tracking-tight">
                   {name}
                 </DialogTitle>
-                {returner && <ReturnerBadge />}
+                {returner && <ReturnerBadge kind={returnerKind} />}
                 <RatingChip rating={rating} />
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

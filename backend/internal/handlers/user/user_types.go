@@ -47,7 +47,6 @@ type UpdateUserInput struct {
 		GraduationYear *int              `json:"graduation_year,omitempty"`
 		Major          *string           `json:"major,omitempty"`
 		GithubUsername *string           `json:"github_username,omitempty"`
-		Returner       *bool             `json:"returner,omitempty" doc:"Marks someone who has worked on a Generate project before"`
 	}
 }
 
@@ -68,5 +67,4 @@ type UserUpdate struct {
 	GraduationYear *int
 	Major          *string
 	GithubUsername *string
-	Returner       *bool
 }

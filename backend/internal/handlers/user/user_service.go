@@ -144,7 +144,6 @@ func (s *userService) update(ctx context.Context, in *UpdateUserInput) (*UserOut
 		GraduationYear: in.Body.GraduationYear,
 		Major:          in.Body.Major,
 		GithubUsername: in.Body.GithubUsername,
-		Returner:       in.Body.Returner,
 	})
 	if err != nil {
 		return nil, utils.StoreErr(err)
