@@ -278,6 +278,28 @@ export function useUpdateApplication() {
   })
 }
 
+export function useWithdrawApplication(cycleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (applicationId: string) =>
+      updateApplication(applicationId, { stage: 'withdrawn' }),
+    onSuccess: () => {
+      for (const key of [
+        queryKeys.applications.all,
+        queryKeys.decisions.listsForCycle(cycleId),
+        queryKeys.leadAssignments.all,
+        queryKeys.interviews.all,
+        queryKeys.interviewBoard.all,
+        queryKeys.reviewBoard.all,
+        queryKeys.interviewReviewAssignments.all,
+        queryKeys.reviewRanking.all,
+        queryKeys.workflow.all,
+      ])
+        void queryClient.invalidateQueries({ queryKey: key })
+    },
+  })
+}
+
 // The flag lives on the applicant, so every list that shows their badge is stale.
 export function useSetReturner(applicationId: string, applicantNuid: string) {
   const queryClient = useQueryClient()

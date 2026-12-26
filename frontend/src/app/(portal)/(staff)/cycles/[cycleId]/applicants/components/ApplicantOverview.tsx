@@ -47,6 +47,7 @@ import { ORDERED_STAGES, stageBadge, stageLabel } from './constants'
 import { ResponseField } from './ResponseField'
 import { ReviewTeam } from './ReviewTeam'
 import { RejectButton } from './RejectButton'
+import { WithdrawButton } from './WithdrawButton'
 import { ReturnerToggle } from './ReturnerToggle'
 import { SkipReviewButton } from './SkipReviewButton'
 import { InterviewFormAnswers } from '@/app/(portal)/(staff)/my-interviews/[id]/components/InterviewFormAnswers'
@@ -276,6 +277,12 @@ export function ApplicantOverview({
                 stage={stage}
               />
               <RejectButton
+                applicationId={applicationId}
+                cycleId={cycleId}
+                name={applicant?.full_name}
+                stage={stage}
+              />
+              <WithdrawButton
                 applicationId={applicationId}
                 cycleId={cycleId}
                 name={applicant?.full_name}

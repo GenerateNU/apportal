@@ -83,7 +83,7 @@ func registerApplication(api huma.API, s *applicationService) {
 		Method:      http.MethodPatch,
 		Path:        "/applications/{id}",
 		Summary:     "Update an application",
-		Description: "Set resume_url or availability, submit a draft, or change the stage within its workflow step or to an outcome (accepted, rejected, withdrawn). Moving into another step goes through the workflow advance; changes in a frozen step are an override chiefs and admins confirm with confirm_override=true.",
+		Description: "Set resume_url or availability, submit a draft, or change the stage within its workflow step or to an outcome (accepted, rejected, withdrawn). Withdrawing also drops unfinished review and interview assignments. Moving into another step goes through the workflow advance; changes in a frozen step are an override chiefs and admins confirm with confirm_override=true.",
 		Tags:        []string{"Applications"},
 		Errors:      []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
 	}, s.update)
