@@ -34,6 +34,8 @@ func TestBoardHistoryKeepsInterviewedApplicants(t *testing.T) {
 	exec("UPDATE users SET returner_kind = 'generate' WHERE nuid = (SELECT user_nuid FROM applications WHERE id = ?)", flagged)
 	app("selection", true)
 	app("rejected", false)
+	withdrawn := app("withdrawn", false)
+	exec("INSERT INTO interviews (application_id, scheduled_at) VALUES (?, now())", withdrawn)
 
 	now, _, err := boardApplicants(db, cycle, "", false, 0, nil)
 	if err != nil {
