@@ -29,7 +29,8 @@ func TestChallengeLookup(t *testing.T) {
 			"repos":[{"githubUsername":"bo","name":"s27-challenge-bo-li-bo","url":"https://github.com/o/r","pushedAt":"2026-12-20T00:00:00Z"}],
 			"candidates":[
 				{"candidateId":"c1","nuid":"001","backendRequests":3,"tracks":["backend"]},
-				{"candidateId":"c2","nuid":"001","backendRequests":40,"frontendRequests":2,"tracks":["backend","frontend"],"bestAccuracy":92.5}]}`))
+				{"candidateId":"c2","nuid":"001","backendRequests":40,"frontendRequests":2,"tracks":["backend","frontend"],"bestAccuracy":92.5,"advances":14,
+				 "runs":[{"runId":"r2","status":"active","advance":3,"requestCount":9},{"runId":"r1","status":"finished","advance":14,"accuracy":92.5,"score":80}]}]}`))
 	}))
 	defer srv.Close()
 
@@ -47,7 +48,10 @@ func TestChallengeLookup(t *testing.T) {
 		t.Errorf("repo: %+v", res)
 	}
 	c := res.Candidate
-	if c == nil || c.BackendRequests != 40 || *c.BestAccuracy != 92.5 {
+	if c == nil || c.BackendRequests != 40 || *c.BestAccuracy != 92.5 || c.Advances != 14 {
 		t.Errorf("candidate: %+v", c)
+	}
+	if len(c.Runs) != 2 || c.Runs[0].ID != "r2" || c.Runs[0].Advance != 3 || c.Runs[1].Accuracy == nil || *c.Runs[1].Score != 80 {
+		t.Errorf("runs: %+v", c.Runs)
 	}
 }
