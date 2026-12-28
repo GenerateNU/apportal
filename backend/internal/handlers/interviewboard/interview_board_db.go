@@ -19,7 +19,7 @@ func boardApplicants(db *gorm.DB, cycleID, roleID string, history bool, limit in
 		Where("a.cycle_id = ?", cycleID).
 		Order("full_name").Order("a.id")
 	if history {
-		q = q.Where("a.stage IN ? OR EXISTS (SELECT 1 FROM interviews i WHERE i.application_id = a.id)", interviewStages)
+		q = q.Where("a.stage IN ? OR EXISTS (SELECT 1 FROM interviews i WHERE i.application_id = a.id AND (i.conducted_at IS NOT NULL OR i.submitted_at IS NOT NULL))", interviewStages)
 	} else {
 		q = q.Where("a.stage IN ?", interviewStages)
 	}

@@ -14,7 +14,7 @@ export type GetInterviewBoardParams = {
  */
 role_id?: string;
 /**
- * Also list everyone with an interview on record, whatever their stage now
+ * Also list everyone whose interview happened, whatever their stage now
  */
 history?: boolean;
 /**

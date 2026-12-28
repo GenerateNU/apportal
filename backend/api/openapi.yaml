@@ -11618,12 +11618,12 @@ paths:
           schema:
             description: Only this opening
             type: string
-        - description: Also list everyone with an interview on record, whatever their stage now
+        - description: Also list everyone whose interview happened, whatever their stage now
           explode: false
           in: query
           name: history
           schema:
-            description: Also list everyone with an interview on record, whatever their stage now
+            description: Also list everyone whose interview happened, whatever their stage now
             type: boolean
         - description: Max rows per page; omit (or 0) to return every match
           explode: false
