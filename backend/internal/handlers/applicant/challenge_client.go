@@ -47,6 +47,17 @@ type lookupResponse struct {
 		BackendRequests  int        `json:"backendRequests"`
 		FrontendRequests int        `json:"frontendRequests"`
 		LastActiveAt     *time.Time `json:"lastActiveAt"`
+		Advances         int        `json:"advances"`
+		Runs             []struct {
+			RunID        string     `json:"runId"`
+			Status       string     `json:"status"`
+			Advance      int        `json:"advance"`
+			Score        *float64   `json:"score"`
+			Accuracy     *float64   `json:"accuracy"`
+			RequestCount int        `json:"requestCount"`
+			CreatedAt    time.Time  `json:"createdAt"`
+			FinishedAt   *time.Time `json:"finishedAt"`
+		} `json:"runs"`
 	} `json:"candidates"`
 	Repos []struct {
 		GitHubUsername string    `json:"githubUsername"`
@@ -105,10 +116,18 @@ func (c *ChallengeClient) Lookup(ctx context.Context, nuid string, usernames []s
 		if tracks == nil {
 			tracks = []string{}
 		}
+		runs := make([]models.ChallengeRun, 0, len(cand.Runs))
+		for _, r := range cand.Runs {
+			runs = append(runs, models.ChallengeRun{
+				ID: r.RunID, Status: r.Status, Advance: r.Advance, Accuracy: r.Accuracy, Score: r.Score,
+				RequestCount: r.RequestCount, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt,
+			})
+		}
 		out.Candidate = &models.ChallengeActivity{
 			Email: cand.Email, RegisteredAt: cand.RegisteredAt, Tracks: tracks,
 			RunCount: cand.RunCount, FinishedRuns: cand.FinishedRuns, BestAccuracy: cand.BestAccuracy, LastAccuracy: cand.LastAccuracy,
 			BackendRequests: cand.BackendRequests, FrontendRequests: cand.FrontendRequests, LastActiveAt: cand.LastActiveAt,
+			Advances: cand.Advances, Runs: runs,
 		}
 	}
 	return out, nil

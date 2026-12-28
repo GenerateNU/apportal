@@ -1,7 +1,9 @@
 'use client'
 
-import { ExternalLink } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, ExternalLink } from 'lucide-react'
 import type { ChallengeResult } from '@/lib/api/types'
+import type { ChallengeRun } from '@/generated/model'
 import { useChallengeResult } from '@/lib/queries/challenge'
 import { useChallenges } from '@/lib/queries/challenges'
 import { useSubmission } from '@/lib/queries/submissions'
@@ -11,7 +13,7 @@ import { PanelHeading } from '@/components/ui/panel-heading'
 import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Stats } from '@/components/ui/facts'
-import { formatDate } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import { formatDeadline } from '@/lib/deadline'
 
 const TRACK_LABEL: Record<string, string> = {
@@ -217,6 +219,10 @@ export function ChallengeCard({
         </div>
       )}
 
+      {candidate?.runs && candidate.runs.length > 0 && (
+        <RunHistory runs={candidate.runs} advances={candidate.advances} />
+      )}
+
       {candidate && (
         <Stats
           className="text-ink"
@@ -242,6 +248,84 @@ export function ChallengeCard({
   )
 
   return bare ? body : <Card className="p-5">{body}</Card>
+}
+
+function RunHistory({
+  runs,
+  advances,
+}: {
+  runs: ChallengeRun[]
+  advances: number
+}) {
+  const [open, setOpen] = useState(false)
+  const best = runs.reduce<ChallengeRun | undefined>(
+    (b, r) =>
+      r.accuracy != null && (b?.accuracy == null || r.accuracy > b.accuracy)
+        ? r
+        : b,
+    undefined
+  )
+  const cols = 'grid grid-cols-[1.2fr_1fr_0.8fr_0.7fr_0.7fr] gap-x-3'
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="text-text-muted hover:text-ink inline-flex w-fit items-center gap-1 text-xs font-medium transition-colors"
+      >
+        <ChevronDown
+          size={14}
+          className={cn('transition-transform', open ? '' : '-rotate-90')}
+        />
+        Run history ({runs.length})
+      </button>
+      {open && (
+        <div className="border border-gray-200 text-xs">
+          <div
+            className={cn(
+              cols,
+              'font-display text-ink/60 border-b border-gray-200 bg-gray-50 px-3 py-2 text-[10px] tracking-wider uppercase'
+            )}
+          >
+            <span>Started</span>
+            <span>Progress</span>
+            <span className="text-right">Accuracy</span>
+            <span className="text-right">Score</span>
+            <span className="text-right">Requests</span>
+          </div>
+          <ul className="max-h-72 overflow-y-auto">
+            {runs.map((r) => (
+              <li
+                key={r.id}
+                className={cn(
+                  cols,
+                  'text-ink items-baseline border-b border-gray-100 px-3 py-2 tabular-nums last:border-b-0'
+                )}
+              >
+                <span title={new Date(r.created_at).toLocaleString()}>
+                  {ago(r.created_at)}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  {r.status === 'finished' ? (
+                    'Finished'
+                  ) : (
+                    <span className="text-text-muted">
+                      Day {r.advance} of {advances}
+                    </span>
+                  )}
+                  {r === best && <Badge size="sm">Best</Badge>}
+                </span>
+                <span className="text-right">{pct(r.accuracy)}</span>
+                <span className="text-right">{pct(r.score)}</span>
+                <span className="text-right">{r.request_count}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
 }
 
 function Row({

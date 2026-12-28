@@ -7,9 +7,12 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
+import type { ChallengeActivityRuns } from './challengeActivityRuns';
 import type { ChallengeActivityTracks } from './challengeActivityTracks';
 
 export interface ChallengeActivity {
+  /** Days in a full run */
+  advances: number;
   backend_requests: number;
   best_accuracy?: number;
   email: string;
@@ -19,6 +22,8 @@ export interface ChallengeActivity {
   last_active_at?: string;
   registered_at: string;
   run_count: number;
+  /** Newest first */
+  runs: ChallengeActivityRuns;
   /** backend, frontend: the challenges they've made requests for */
   tracks: ChallengeActivityTracks;
 }
