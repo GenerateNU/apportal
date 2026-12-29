@@ -19,9 +19,9 @@ export interface Application {
   cycle_id: string;
   id: string;
   resume_url?: string;
-  /** Been in Generate: flagged by hand or accepted in an earlier cycle */
+  /** Been in Generate: kind set on this application or accepted in an earlier cycle */
   returner: boolean;
-  /** Hand-set kind, else generate for anyone accepted in an earlier cycle */
+  /** Kind set by a chief or admin for this application; null if none was set (returner can still be true from history) */
   returner_kind: ApplicationReturnerKind;
   role_id: string;
   /** Accepted for a role of the same name in an earlier cycle of this branch */
