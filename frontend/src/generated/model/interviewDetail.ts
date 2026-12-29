@@ -24,6 +24,8 @@ export interface InterviewDetail {
   notes_url?: string;
   rating?: InterviewDetailRating;
   recording_url?: string;
+  /** When the interviewer sent the applicant an interview request */
+  requested_at?: string;
   route_option: string;
   scheduled_at?: string;
   /** The script to use; empty means the opening's main script */

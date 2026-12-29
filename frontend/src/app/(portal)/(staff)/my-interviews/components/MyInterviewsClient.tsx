@@ -23,7 +23,12 @@ import { useInterviewReviewersBulk } from '@/lib/queries/interview-assignments'
 import {
   interviewSubmitted,
   useInterviewsByApplicationIds,
+  useUpsertInterview,
 } from '@/lib/queries/interviews'
+import { useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from '@/lib/queries/keys'
+import { useToast } from '@/components/ui/toast'
+import { apiErrorDetail } from '@/lib/api/client'
 import type { ReviewState } from '../../my-reviews/constants'
 import { ReviewRow } from '../../my-reviews/components/ReviewRow'
 import { REVIEWING_STATE, type ReviewingState } from '../constants'
@@ -113,8 +118,11 @@ export function MyInterviewsClient() {
     for (const a of reviewingApplications) ids.add(a.id)
     return [...ids]
   }, [applications, reviewingApplications])
-  const { data: interviewByApplicationId } =
-    useInterviewsByApplicationIds(applicationIds)
+  const { data: interviewByApplicationId } = useInterviewsByApplicationIds(
+    applicationIds,
+    undefined,
+    interviewerNuid
+  )
 
   const rows = useMemo(
     () =>
@@ -131,6 +139,23 @@ export function MyInterviewsClient() {
   )
 
   const interviewedCount = rows.filter((r) => r.state === 'submitted').length
+
+  const upsert = useUpsertInterview()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  // No option: the server picks the caller's own interview.
+  const toggleRequested = (applicationId: string, requested: boolean) =>
+    upsert
+      .mutateAsync({ applicationId, body: { requested } })
+      .then(() =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.interviews.all }),
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.interviewBoard.all,
+          }),
+        ])
+      )
+      .catch((err) => toast(apiErrorDetail(err), { variant: 'error' }))
 
   // Grouped by role; unfinished first, then soonest scheduled — it's a work
   // queue, so the top of it should be the next interview to run.
@@ -335,6 +360,16 @@ export function MyInterviewsClient() {
                     email={application.email}
                     stage={application.stage}
                     scheduledAt={interview?.scheduled_at}
+                    requestedAt={interview?.requested_at}
+                    onToggleRequested={
+                      viewingOther
+                        ? undefined
+                        : () =>
+                            toggleRequested(
+                              application.id,
+                              !interview?.requested_at
+                            )
+                    }
                     state={state}
                   />
                 ))}

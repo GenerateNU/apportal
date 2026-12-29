@@ -74,6 +74,7 @@ func (s *interviewService) upsert(ctx context.Context, in *UpsertInterviewInput)
 		RouteOption:     in.Option,
 		InterviewerNUID: actor.NUID,
 		AssignedOnly:    notes || !app.Allows(access.ManageApplication),
+		Requested:       in.Body.Requested,
 		ScheduledAt:     in.Body.ScheduledAt,
 		ConductedAt:     in.Body.ConductedAt,
 		RecordingURL:    in.Body.RecordingURL,

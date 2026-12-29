@@ -30,6 +30,7 @@ type InterviewBoardRow struct {
 	RoleReturner       bool                    `json:"role_returner"`
 	ReturnerKind       *models.ReturnerKind    `json:"returner_kind" nullable:"true"`
 	ScriptID           *string                 `json:"script_id,omitempty" doc:"The script chosen for this interview; empty uses the opening's main script"`
+	RequestedAt        *time.Time              `json:"requested_at,omitempty" doc:"When the interview request went out"`
 	ScheduledAt        *time.Time              `json:"scheduled_at,omitempty"`
 	Started            bool                    `json:"started" doc:"Has notes, a write-up or a rating"`
 	Done               bool                    `json:"done" doc:"Interview submitted"`

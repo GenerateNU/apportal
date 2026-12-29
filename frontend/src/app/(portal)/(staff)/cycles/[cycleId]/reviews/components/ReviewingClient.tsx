@@ -26,6 +26,7 @@ import {
 } from '../../assign-reviewers/components/ReviewsClient'
 import { useCycleHref } from '@/hooks/useCycleHref'
 import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { ReviewSharing } from '../../components/ReviewSharing'
 import { useToast } from '@/components/ui/toast'
 import { apiErrorDetail } from '@/lib/api/client'
 import { useWorkflowMutations } from '@/lib/queries/workflow'
@@ -394,6 +395,11 @@ function Everyone({
           }
         />
       </div>
+      <ReviewSharing
+        cycleId={cycleId}
+        roleId={position.roleId}
+        kind="written"
+      />
 
       {view === 'reviewers' ? (
         <Card padding="none">

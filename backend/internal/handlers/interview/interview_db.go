@@ -96,6 +96,12 @@ func (i *InterviewDB) SaveInterview(ctx context.Context, in InterviewUpsert, che
 			}
 		}
 		updates := map[string]any{}
+		if in.Requested != nil {
+			updates["requested_at"] = nil
+			if *in.Requested {
+				updates["requested_at"] = gorm.Expr("COALESCE(requested_at, NOW())")
+			}
+		}
 		utils.SetIf(updates, "scheduled_at", in.ScheduledAt)
 		utils.SetIf(updates, "conducted_at", in.ConductedAt)
 		utils.SetIf(updates, "recording_url", in.RecordingURL)

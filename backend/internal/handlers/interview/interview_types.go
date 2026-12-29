@@ -28,6 +28,7 @@ type UpsertInterviewInput struct {
 	ID     string `path:"id" doc:"Application ID"`
 	Option string `query:"option" doc:"Which interview, when the applicant has one per discipline. Default: the one you interview on"`
 	Body   struct {
+		Requested    *bool                       `json:"requested,omitempty" doc:"True marks the interview request as sent; false clears it"`
 		ScheduledAt  *time.Time                  `json:"scheduled_at,omitempty"`
 		ConductedAt  *time.Time                  `json:"conducted_at,omitempty"`
 		RecordingURL *string                     `json:"recording_url,omitempty"`
@@ -52,6 +53,7 @@ type InterviewUpsert struct {
 	InterviewerNUID string
 	// AssignedOnly requires the actor to interview on this very interview, not just one of the applicant's.
 	AssignedOnly bool
+	Requested    *bool
 	ScheduledAt  *time.Time
 	ConductedAt  *time.Time
 	RecordingURL *string

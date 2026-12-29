@@ -25,6 +25,8 @@ export interface InterviewBoardRow {
   /** The interview's rating, even before it's submitted */
   rating?: InterviewBoardRowRating;
   recording_reviewers: InterviewBoardRowRecordingReviewers;
+  /** When the interview request went out */
+  requested_at?: string;
   returner: boolean;
   returner_kind: InterviewBoardRowReturnerKind;
   role_id: string;

@@ -38,6 +38,7 @@ export type InterviewEntry = {
   returner: boolean
   roleReturner: boolean
   returnerKind: string | null
+  requestedAt?: string
   scheduledAt?: string
   scriptId?: string
   started: boolean
@@ -81,6 +82,7 @@ export function useInterviewBoard(
         returner: r.returner,
         roleReturner: r.role_returner,
         returnerKind: r.returner_kind ?? null,
+        requestedAt: r.requested_at,
         scheduledAt: r.scheduled_at,
         scriptId: r.script_id,
         started: r.started,

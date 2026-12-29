@@ -19,6 +19,8 @@ export interface UpsertInterviewInputBody {
   notes_url?: string;
   rating?: UpsertInterviewInputBodyRating;
   recording_url?: string;
+  /** True marks the interview request as sent; false clears it */
+  requested?: boolean;
   scheduled_at?: string;
   /** When true, submits your write-up */
   submit?: boolean;

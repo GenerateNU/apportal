@@ -13,10 +13,12 @@ import {
   ArrowRight,
   BookOpen,
   CalendarClock,
+  Check,
   ChevronLeft,
   GraduationCap,
   Loader2,
   Pencil,
+  Send,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -367,6 +369,14 @@ export function InterviewConductClient({
           }
           actions={
             <>
+              {!interview?.scheduled_at && (
+                <RequestSent
+                  applicationId={applicationId}
+                  option={option}
+                  value={interview?.requested_at}
+                  canEdit={(isInterviewer || isChief) && !writeupSubmitted}
+                />
+              )}
               <InterviewTime
                 applicationId={applicationId}
                 option={option}
@@ -728,6 +738,53 @@ export function InterviewConductClient({
         }
       />
     </div>
+  )
+}
+
+function RequestSent({
+  applicationId,
+  option,
+  value,
+  canEdit,
+}: {
+  applicationId: string
+  option?: string
+  value?: string
+  canEdit: boolean
+}) {
+  const upsert = useUpsertInterview()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  if (!canEdit) return null
+  const toggle = () =>
+    upsert
+      .mutateAsync({ applicationId, option, body: { requested: !value } })
+      .then(() =>
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.interviewBoard.all,
+        })
+      )
+      .catch((err) => toast(apiErrorDetail(err), { variant: 'error' }))
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="mr-2"
+      disabled={upsert.isPending}
+      onClick={toggle}
+      title={
+        value
+          ? `Request sent ${formatDeadline(new Date(value))}. Click to undo.`
+          : 'Mark that you sent the applicant an interview request'
+      }
+    >
+      {value ? (
+        <Check data-icon="inline-start" size={14} />
+      ) : (
+        <Send data-icon="inline-start" size={14} />
+      )}
+      {value ? 'Request sent' : 'Mark request sent'}
+    </Button>
   )
 }
 

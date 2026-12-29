@@ -2892,6 +2892,10 @@ components:
           type:
             - array
             - "null"
+        requested_at:
+          description: When the interview request went out
+          format: date-time
+          type: string
         returner:
           type: boolean
         returner_kind:
@@ -3003,6 +3007,10 @@ components:
             - must_hire
           type: string
         recording_url:
+          type: string
+        requested_at:
+          description: When the interviewer sent the applicant an interview request
+          format: date-time
           type: string
         route_option:
           type: string
@@ -6832,6 +6840,9 @@ components:
           type: string
         recording_url:
           type: string
+        requested:
+          description: True marks the interview request as sent; false clears it
+          type: boolean
         scheduled_at:
           format: date-time
           type: string

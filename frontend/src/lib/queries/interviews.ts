@@ -161,18 +161,32 @@ export function chunkIds(ids: string[]): string[][] {
   return out
 }
 
+// mine: prefer the interview this person is on, for applicants with one per discipline.
 export function useInterviewsByApplicationIds(
   applicationIds: string[],
-  opts?: RequestOptions
+  opts?: RequestOptions,
+  mine?: string
 ) {
+  const queryClient = useQueryClient()
   const batches = useMemo(() => chunkIds(applicationIds), [applicationIds])
   const queries = useInterviewsByApplicationIdBatches(batches, opts)
   const data = useMemo(() => {
     if (queries.some((q) => !q.data)) return undefined
-    return Object.assign({}, ...queries.map((q) => q.data)) as Record<
+    const out = Object.assign({}, ...queries.map((q) => q.data)) as Record<
       string,
       Interview | null
     >
-  }, [queries])
+    if (!mine) return out
+    for (const id of Object.keys(out)) {
+      const own = queryClient
+        .getQueriesData<Interview | null>({
+          queryKey: [...queryKeys.interviews.details(), id],
+        })
+        .map(([, d]) => d)
+        .find((d) => d?.interviewers?.some((x) => x.interviewer_nuid === mine))
+      if (own) out[id] = own
+    }
+    return out
+  }, [queries, queryClient, mine])
   return { data, isLoading: queries.some((q) => q.isLoading) }
 }
