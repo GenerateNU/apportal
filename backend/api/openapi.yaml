@@ -2834,6 +2834,15 @@ components:
           type:
             - array
             - "null"
+        rating:
+          description: The interview's rating, even before it's submitted
+          enum:
+            - do_not_hire
+            - neutral
+            - good
+            - great
+            - must_hire
+          type: string
         recording_reviewers:
           items:
             $ref: "#/components/schemas/InterviewBoardPerson"

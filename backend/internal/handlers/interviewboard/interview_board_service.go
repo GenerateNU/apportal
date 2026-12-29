@@ -77,7 +77,7 @@ func (s *interviewBoardService) board(ctx context.Context, in *BoardInput) (*Boa
 	for i := range rows {
 		r := &rows[i]
 		st := states[r.ApplicationID]
-		r.ScheduledAt, r.Started, r.Done = st.ScheduledAt, st.Started, st.Done
+		r.ScheduledAt, r.Started, r.Done, r.Rating = st.ScheduledAt, st.Started, st.Done, st.Rating
 		r.Interviewers = orEmpty(interviewers[r.ApplicationID])
 		for j := range r.Interviewers {
 			r.Interviewers[j].Done = st.Done

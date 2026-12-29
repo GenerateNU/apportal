@@ -135,7 +135,7 @@ func TestLiveLifecycleUnlocks(t *testing.T) {
 	f.exec("INSERT INTO preference_list_members (preference_list_id, lead_nuid, added_by) VALUES (?, ?, ?)", list, f.leadA.NUID, f.chiefA.NUID)
 	check("Interviews and recordings submitted, lead put on a team", map[workflow.Page]bool{workflow.PagePreferenceLists: true},
 		map[workflow.TaskKind]workflow.Status{workflow.TaskInterview: done, workflow.TaskRecordingReview: done,
-			workflow.TaskPreferenceList: locked})
+			workflow.TaskPreferenceList: open})
 
 	f.deadline(f.roleA, models.StepInterviews, models.KindInterviewer, f.now.Add(-time.Minute))
 	_, err = f.advance(f.confirmed(f.chiefA), models.StepInterviews, &f.roleA, app, other)

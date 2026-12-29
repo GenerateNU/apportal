@@ -13,6 +13,7 @@ import {
 } from '@/generated/interview-planning/interview-planning'
 import type { InterviewBoardRow } from '@/generated/model/interviewBoardRow'
 import type { InterviewPlan } from '@/generated/model/interviewPlan'
+import type { InterviewRating } from '@/lib/api/types'
 import { queryKeys } from './keys'
 
 export type Person = {
@@ -36,6 +37,7 @@ export type InterviewEntry = {
   scheduledAt?: string
   started: boolean
   done: boolean
+  rating?: InterviewRating
   interviewers: Person[]
   reviewers: Person[]
   available: string[]
@@ -75,6 +77,7 @@ export function useInterviewBoard(
         scheduledAt: r.scheduled_at,
         started: r.started,
         done: r.done,
+        rating: r.rating,
         interviewers: people(r.interviewers),
         reviewers: people(r.recording_reviewers),
         available: r.slot_ids ?? [],

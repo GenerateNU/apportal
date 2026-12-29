@@ -30,6 +30,7 @@ type InterviewBoardRow struct {
 	ScheduledAt        *time.Time              `json:"scheduled_at,omitempty"`
 	Started            bool                    `json:"started" doc:"Has notes, a write-up or a rating"`
 	Done               bool                    `json:"done" doc:"Interview submitted"`
+	Rating             *models.InterviewRating `json:"rating,omitempty" doc:"The interview's rating, even before it's submitted"`
 	Interviewers       []InterviewBoardPerson  `json:"interviewers" gorm:"-"`
 	RecordingReviewers []InterviewBoardPerson  `json:"recording_reviewers" gorm:"-"`
 	SlotIDs            []string                `json:"slot_ids" gorm:"-" doc:"Meeting slots the applicant can make"`

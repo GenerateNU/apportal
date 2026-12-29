@@ -206,6 +206,7 @@ export * from './interviewAnswerSubmission';
 export * from './interviewBoardPerson';
 export * from './interviewBoardRow';
 export * from './interviewBoardRowInterviewers';
+export * from './interviewBoardRowRating';
 export * from './interviewBoardRowRecordingReviewers';
 export * from './interviewBoardRowReturnerKind';
 export * from './interviewBoardRowSlotIds';
