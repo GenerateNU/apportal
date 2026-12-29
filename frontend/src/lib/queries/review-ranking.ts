@@ -82,7 +82,7 @@ export function useAdvanceShortlist(cycleId: string, roleId: string) {
   return useMutation({
     mutationFn: (vars: {
       applicationIds: string[]
-      interviewOptions?: Record<string, string>
+      interviewOptions?: Record<string, string[]>
       keepRest?: boolean
     }) =>
       advanceShortlist(
@@ -124,13 +124,14 @@ export function useSkipReview(cycleId: string) {
 export function useSetInterviewRoute() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (vars: { applicationId: string; option: string }) =>
-      setInterviewRoute(vars.applicationId, { option: vars.option }),
+    mutationFn: (vars: { applicationId: string; options: string[] }) =>
+      setInterviewRoute(vars.applicationId, { options: vars.options }),
     onSuccess: () => {
       for (const key of [
         queryKeys.staffing.all,
         queryKeys.reviewRanking.all,
         queryKeys.interviewBoard.all,
+        queryKeys.interviews.all,
       ])
         queryClient.invalidateQueries({ queryKey: key })
     },

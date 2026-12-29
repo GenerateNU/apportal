@@ -13,4 +13,6 @@ export interface AddInterviewerInputBody {
   readonly $schema?: string;
   /** @minLength 1 */
   interviewer_nuid: string;
+  /** Which of the applicant's interviews; needed only when they have one per discipline */
+  route_option?: string;
 }

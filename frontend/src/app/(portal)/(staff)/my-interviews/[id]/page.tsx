@@ -24,10 +24,13 @@ export const dynamic = 'force-dynamic'
 
 export default async function InterviewConductPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ option?: string }>
 }) {
   const { id } = await params
+  const { option } = await searchParams
   const queryClient = new QueryClient()
   const requestOptions = await getServerRequestOptions()
 
@@ -50,12 +53,16 @@ export default async function InterviewConductPage({
   // client's own useInterview() still fetches this normally on mount.
   let interview: Interview | undefined
   try {
-    interview = (await getInterview(id, requestOptions)) as Interview
-    queryClient.setQueryData(queryKeys.interviews.detail(id), interview)
+    interview = (await getInterview(
+      id,
+      option ? { option } : undefined,
+      requestOptions
+    )) as Interview
+    queryClient.setQueryData(queryKeys.interviews.detail(id, option), interview)
   } catch (err) {
     interview = undefined
     if (err instanceof APIError && err.status === 404) {
-      queryClient.setQueryData(queryKeys.interviews.detail(id), null)
+      queryClient.setQueryData(queryKeys.interviews.detail(id, option), null)
     }
   }
 

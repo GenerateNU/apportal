@@ -1,5 +1,7 @@
 package models
 
+import "slices"
+
 // Enum types mirror the Postgres ENUMs defined in the init migration.
 // They are plain strings so they encode/decode cleanly to JSON and SQL.
 
@@ -72,6 +74,11 @@ const (
 	RatingGreat     InterviewRating = "great"
 	RatingMustHire  InterviewRating = "must_hire"
 )
+
+// Rank orders ratings worst to best; 0 for none.
+func (r InterviewRating) Rank() int {
+	return slices.Index([]InterviewRating{RatingDoNotHire, RatingNeutral, RatingGood, RatingGreat, RatingMustHire}, r) + 1
+}
 
 func (r InterviewRating) Valid() bool {
 	switch r {

@@ -8,12 +8,16 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 import type { InterviewDetail } from './interviewDetail';
+import type { DecisionContextInterviews } from './decisionContextInterviews';
 import type { DecisionContextRecordingReviews } from './decisionContextRecordingReviews';
 import type { DecisionContextWrittenReviews } from './decisionContextWrittenReviews';
 
 export interface DecisionContext {
   application_id: string;
+  /** The first of interviews */
   interview?: InterviewDetail;
+  /** One per discipline the applicant interviewed for */
+  interviews: DecisionContextInterviews;
   recording_reviews: DecisionContextRecordingReviews;
   recording_reviews_blind: boolean;
   written_reviews: DecisionContextWrittenReviews;

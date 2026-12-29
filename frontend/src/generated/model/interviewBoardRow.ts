@@ -29,7 +29,11 @@ export interface InterviewBoardRow {
   returner_kind: InterviewBoardRowReturnerKind;
   role_id: string;
   role_returner: boolean;
+  /** The discipline this interview is for; empty when the applicant has one interview */
+  route_option: string;
   scheduled_at?: string;
+  /** The script chosen for this interview; empty uses the opening's main script */
+  script_id?: string;
   /** Meeting slots the applicant can make */
   slot_ids: InterviewBoardRowSlotIds;
   stage: InterviewBoardRowStage;

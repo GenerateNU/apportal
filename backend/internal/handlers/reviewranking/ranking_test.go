@@ -2,6 +2,7 @@ package reviewranking
 
 import (
 	"math"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -333,7 +334,7 @@ func TestRankSplitScoresEachOptionOnItsOwnReviews(t *testing.T) {
 	}
 }
 
-func TestInterviewRoutesPickThePassingOption(t *testing.T) {
+func TestInterviewRoutesPickThePassingOptions(t *testing.T) {
 	entries := []models.ReviewRankingEntry{
 		{ApplicationID: "one", OptionScores: []models.OptionScore{{Option: "EE", AboveCutoff: true}, {Option: "FW"}}},
 		{ApplicationID: "both", OptionScores: []models.OptionScore{{Option: "EE", AboveCutoff: true}, {Option: "FW", AboveCutoff: true}}},
@@ -341,15 +342,10 @@ func TestInterviewRoutesPickThePassingOption(t *testing.T) {
 		{ApplicationID: "single", OptionScores: []models.OptionScore{{Option: "ID"}}},
 	}
 	r := Routing{Picked: map[string][]string{"one": {"EE", "FW"}, "both": {"EE", "FW"}, "asked": {"EE", "FW"}, "single": {"ID"}}}
-	got := interviewRoutes(entries, []string{"one", "both", "asked", "single"}, r, map[string]string{"asked": "FW"})
-	want := map[string]string{"one": "EE", "asked": "FW", "single": "ID"}
-	if len(got) != len(want) {
+	got := interviewRoutes(entries, []string{"one", "both", "asked", "single"}, r, map[string][]string{"asked": {"FW"}})
+	want := map[string][]string{"one": {"EE"}, "both": {"EE", "FW"}, "asked": {"FW"}, "single": {"ID"}}
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
-	}
-	for k, v := range want {
-		if got[k] != v {
-			t.Errorf("%s: got %q, want %q", k, got[k], v)
-		}
 	}
 }
 

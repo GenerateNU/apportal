@@ -25,10 +25,19 @@ import type {
   InterviewScriptChallengeTrack,
   InterviewScriptQuestion,
 } from '@/lib/api/types'
+import { getInterviewScriptById } from '@/generated/interview-script/interview-script'
 import {
+  normalizeScript,
   useInterviewScript,
+  useInterviewScriptById,
+  useInterviewScriptMutations,
+  useInterviewScripts,
   useUpdateInterviewScript,
 } from '@/lib/queries/interview-script'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Input } from '@/components/ui/input'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { cn } from '@/lib/utils'
 import { useRouter } from 'next/navigation'
 import { Breadcrumbs } from '@/components/ui/breadcrumbs'
@@ -139,6 +148,7 @@ export function InterviewScriptOpeningClient({
   const toCycle = useCycleHref()
   const scope = useCycleScope(isChief ? 'chief' : 'lead')
   const [status, setStatus] = useState<Status>('saved')
+  const [scriptId, setScriptId] = useState('')
   const name = scope.roles.roleLabel(roleId)
 
   return (
@@ -156,7 +166,7 @@ export function InterviewScriptOpeningClient({
           />
         }
         title={name}
-        subtitle="Every interviewer for this opening sees this script during their interviews."
+        subtitle="Interviewers see the main script unless you pick another for their interview on Assign interviewers, e.g. one per discipline."
         actions={
           status !== 'saved' && (
             <span className="text-text-subtle text-xs">Saving…</span>
@@ -166,13 +176,23 @@ export function InterviewScriptOpeningClient({
       {!scope.cycleId ? (
         <LoadingText />
       ) : (
-        <Script
-          key={`${scope.cycleId}:${roleId}`}
-          cycleId={scope.cycleId}
-          roleId={roleId}
-          canEdit={isChief}
-          onStatus={setStatus}
-        />
+        <>
+          <ScriptTabs
+            cycleId={scope.cycleId}
+            roleId={roleId}
+            value={scriptId}
+            onChange={setScriptId}
+            canEdit={isChief}
+          />
+          <Script
+            key={`${scope.cycleId}:${roleId}:${scriptId}`}
+            cycleId={scope.cycleId}
+            roleId={roleId}
+            scriptId={scriptId || undefined}
+            canEdit={isChief}
+            onStatus={setStatus}
+          />
+        </>
       )}
     </div>
   )
@@ -190,19 +210,175 @@ function bodyOf(f: InterviewScript) {
   }
 }
 
+const MAIN = ''
+
+// The opening's main script, then named ones; chiefs add, rename and delete named ones here.
+function ScriptTabs({
+  cycleId,
+  roleId,
+  value,
+  onChange,
+  canEdit,
+}: {
+  cycleId: string
+  roleId: string
+  value: string
+  onChange: (id: string) => void
+  canEdit: boolean
+}) {
+  const { data: scripts = [] } = useInterviewScripts(cycleId, roleId)
+  const m = useInterviewScriptMutations(cycleId, roleId)
+  const toast = useToast()
+  const [naming, setNaming] = useState<'new' | 'rename' | null>(null)
+  const [draft, setDraft] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const named = scripts.filter((x) => x.name)
+  const current = named.find((x) => x.id === value)
+  if (named.length === 0 && !canEdit) return null
+
+  async function submit() {
+    const name = draft.trim()
+    if (!name) return
+    try {
+      if (naming === 'new') {
+        const created = await m.create.mutateAsync({
+          name,
+          copyFrom: value || undefined,
+        })
+        onChange(created.id)
+      } else if (current) {
+        const full = normalizeScript(
+          (await getInterviewScriptById(current.id)) as InterviewScript
+        )
+        await m.update.mutateAsync({
+          id: current.id,
+          body: { ...bodyOf(full), name },
+        })
+      }
+      setNaming(null)
+    } catch (err) {
+      toast(apiErrorDetail(err), { variant: 'error' })
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200">
+      <UnderlineTabs
+        tabs={[
+          { id: MAIN, label: 'Main script' },
+          ...named.map((x) => ({ id: x.id, label: x.name })),
+        ]}
+        value={value}
+        onChange={onChange}
+      />
+      {canEdit && (
+        <div className="flex items-center gap-2 pb-2">
+          {naming ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void submit()
+              }}
+            >
+              <Input
+                autoFocus
+                className="h-8 w-48"
+                placeholder={naming === 'new' ? 'e.g. ME, upperclassmen' : ''}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <Button size="sm" type="submit" disabled={!draft.trim()}>
+                {naming === 'new' ? 'Create' : 'Rename'}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                type="button"
+                onClick={() => setNaming(null)}
+              >
+                Cancel
+              </Button>
+            </form>
+          ) : (
+            <>
+              {current && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setDraft(current.name)
+                      setNaming('rename')
+                    }}
+                  >
+                    <Pencil /> Rename
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setDeleting(true)}
+                  >
+                    <X /> Delete
+                  </Button>
+                </>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setDraft('')
+                  setNaming('new')
+                }}
+              >
+                <Plus /> New script
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={`Delete ${current?.name ?? 'script'}?`}
+        description="Interviews using it go back to the main script."
+        pending={m.remove.isPending}
+        onConfirm={async () => {
+          if (!current) return
+          try {
+            await m.remove.mutateAsync(current.id)
+            setDeleting(false)
+            onChange(MAIN)
+          } catch (err) {
+            toast(apiErrorDetail(err), { variant: 'error' })
+          }
+        }}
+      />
+    </div>
+  )
+}
+
 function Script({
   cycleId,
   roleId,
+  scriptId,
   canEdit,
   onStatus,
 }: {
   cycleId: string
   roleId: string
+  scriptId?: string
   canEdit: boolean
   onStatus: (s: Status) => void
 }) {
-  const { data: script, isLoading } = useInterviewScript(cycleId, roleId)
-  const { mutate } = useUpdateInterviewScript()
+  const main = useInterviewScript(scriptId ? '' : cycleId, roleId)
+  const byId = useInterviewScriptById(scriptId)
+  const { data: script, isLoading } = scriptId ? byId : main
+  const { mutate: saveMain } = useUpdateInterviewScript()
+  const { mutate: saveNamed } = useInterviewScriptMutations(
+    cycleId,
+    roleId
+  ).update
   const toast = useToast()
   const queryClient = useQueryClient()
   const [form, setForm] = useState<InterviewScript | null>(null)
@@ -220,26 +396,23 @@ function Script({
   useEffect(() => {
     onStatus(dirty ? 'saving' : 'saved')
     if (!dirty || !form) return
-    const t = setTimeout(
-      () =>
-        mutate(
-          { cycleId, roleId, body: bodyOf(form) },
-          {
-            onSuccess: () => {
-              setSavedBody(pending)
-              onStatus('saved')
-              queryClient.invalidateQueries({
-                queryKey: queryKeys.cycles.templateSummary(cycleId),
-              })
-            },
-            onError: (err) => {
-              onStatus('unsaved')
-              toast(apiErrorDetail(err), { variant: 'error' })
-            },
-          }
-        ),
-      800
-    )
+    const callbacks = {
+      onSuccess: () => {
+        setSavedBody(pending)
+        onStatus('saved')
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.cycles.templateSummary(cycleId),
+        })
+      },
+      onError: (err: unknown) => {
+        onStatus('unsaved')
+        toast(apiErrorDetail(err), { variant: 'error' })
+      },
+    }
+    const t = setTimeout(() => {
+      if (scriptId) saveNamed({ id: scriptId, body: bodyOf(form) }, callbacks)
+      else saveMain({ cycleId, roleId, body: bodyOf(form) }, callbacks)
+    }, 800)
     return () => clearTimeout(t)
   }, [
     pending,
@@ -247,7 +420,9 @@ function Script({
     form,
     cycleId,
     roleId,
-    mutate,
+    scriptId,
+    saveMain,
+    saveNamed,
     onStatus,
     toast,
     queryClient,

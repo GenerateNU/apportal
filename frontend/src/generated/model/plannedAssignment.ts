@@ -15,4 +15,5 @@ export interface PlannedAssignment {
   kind: PlannedAssignmentKind;
   nuid: string;
   panel_id?: string;
+  route_option: string;
 }

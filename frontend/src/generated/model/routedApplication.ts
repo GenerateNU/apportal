@@ -7,6 +7,7 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
+import type { RoutedApplicationInterviewOptions } from './routedApplicationInterviewOptions';
 import type { RoutedApplicationInterviewers } from './routedApplicationInterviewers';
 import type { RoutedApplicationOptions } from './routedApplicationOptions';
 import type { RoutedApplicationRecordingReviewers } from './routedApplicationRecordingReviewers';
@@ -14,8 +15,8 @@ import type { RoutedApplicationReviewers } from './routedApplicationReviewers';
 
 export interface RoutedApplication {
   application_id: string;
-  /** The one option they interview for, once chosen; interviewers come only from its groups */
-  interview_option?: string;
+  /** The options they interview for, one interview each, once chosen */
+  interview_options?: RoutedApplicationInterviewOptions;
   interviewers: RoutedApplicationInterviewers;
   /** The routed options this applicant picked */
   options: RoutedApplicationOptions;

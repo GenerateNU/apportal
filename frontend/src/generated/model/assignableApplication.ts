@@ -14,5 +14,7 @@ export interface AssignableApplication {
   /** Why nobody can be added to this applicant right now */
   locked?: string;
   role_id: string;
+  /** The interview's discipline; empty for reviewers and single interviews */
+  route_option: string;
   staff: AssignableApplicationStaff;
 }

@@ -2,6 +2,7 @@ package staffing
 
 import (
 	"context"
+	"slices"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -45,6 +46,20 @@ func (s Snapshot) Rules(a Applicant, kind models.StepKind) Rules {
 	}
 	return Rules{Blocked: s.Adds.Of(kind, a.RoleID), Limit: limit,
 		Eligible: s.Openings.EligibleFor(a.RoleID, a.ApplicationID, kind)}
+}
+
+// CheckInterview is Check against one interview of the applicant's: its own pool and its own count.
+func (s Snapshot) CheckInterview(applicationID, option, nuid string, kind models.StepKind) error {
+	a, ok := s.Applicants[applicationID]
+	if !ok {
+		return utils.ErrNotFound
+	}
+	return Check(a.ForInterview(option, kind), s.InterviewRules(*a, option, kind), nuid, kind)
+}
+
+func (s Snapshot) InterviewRules(a Applicant, option string, kind models.StepKind) Rules {
+	return Rules{Blocked: s.Adds.Of(kind, a.RoleID), Limit: s.Limits[kind],
+		Eligible: s.Openings.EligibleForInterview(a.RoleID, a.ApplicationID, option, kind)}
 }
 
 func (s Snapshot) RequireLimit(kind models.StepKind) error {
@@ -122,11 +137,21 @@ func (g *Guard) held(ctx context.Context, tx *gorm.DB, applicationID string) (Sn
 }
 
 func (g *Guard) CheckAdd(ctx context.Context, tx *gorm.DB, applicationID, nuid string, kind models.StepKind) error {
+	return g.checkAdd(ctx, tx, applicationID, nuid, kind, func(snap Snapshot) error { return snap.Check(applicationID, nuid, kind) })
+}
+
+func (g *Guard) CheckAddInterview(ctx context.Context, tx *gorm.DB, applicationID, option, nuid string, kind models.StepKind) error {
+	return g.checkAdd(ctx, tx, applicationID, nuid, kind, func(snap Snapshot) error {
+		return snap.CheckInterview(applicationID, option, nuid, kind)
+	})
+}
+
+func (g *Guard) checkAdd(ctx context.Context, tx *gorm.DB, applicationID, nuid string, kind models.StepKind, check func(Snapshot) error) error {
 	snap, roleID, err := g.held(ctx, tx, applicationID)
 	if err != nil {
 		return err
 	}
-	if err := snap.Check(applicationID, nuid, kind); err != nil {
+	if err := check(snap); err != nil {
 		if !Overridable(kind, err) {
 			return err
 		}
@@ -183,26 +208,37 @@ func loadApplicants(db *gorm.DB, cycleID string, ids []string) (map[string]*Appl
 	}
 	for _, a := range apps {
 		out[a.ID] = &Applicant{ApplicationID: a.ID, CycleID: a.CycleID, RoleID: a.RoleID, ApplicantNUID: a.UserNUID,
-			Stage: a.Stage, Assigned: map[models.StepKind][]string{}}
+			Stage: a.Stage, Assigned: map[models.StepKind][]string{}, Interviews: map[string]map[models.StepKind][]string{}}
 	}
 	var rows []struct {
 		ApplicationID string
 		NUID          string
 		Kind          models.StepKind
+		Option        string
 	}
-	err := db.Raw(`SELECT i.application_id, x.interviewer_nuid AS nuid, 'interviewer' AS kind
+	err := db.Raw(`SELECT i.application_id, x.interviewer_nuid AS nuid, 'interviewer' AS kind, i.route_option AS option
 			FROM interviewers x JOIN interviews i ON i.id = x.interview_id WHERE i.application_id IN ?
-		UNION ALL SELECT i.application_id, r.reviewer_nuid, 'recording_reviewer'
+		UNION ALL SELECT i.application_id, r.reviewer_nuid, 'recording_reviewer', i.route_option
 			FROM interview_reviewers r JOIN interviews i ON i.id = r.interview_id WHERE i.application_id IN ?
-		UNION ALL SELECT l.application_id, l.lead_nuid, 'reviewer'
+		UNION ALL SELECT l.application_id, l.lead_nuid, 'reviewer', ''
 			FROM lead_assignments l WHERE l.application_id IN ?
 		ORDER BY 1, 3, 2`, ids, ids, ids).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
-		if a := out[r.ApplicationID]; a != nil {
+		a := out[r.ApplicationID]
+		if a == nil {
+			continue
+		}
+		if !slices.Contains(a.Assigned[r.Kind], r.NUID) {
 			a.Assigned[r.Kind] = append(a.Assigned[r.Kind], r.NUID)
+		}
+		if r.Kind != models.KindReviewer {
+			if a.Interviews[r.Option] == nil {
+				a.Interviews[r.Option] = map[models.StepKind][]string{}
+			}
+			a.Interviews[r.Option][r.Kind] = append(a.Interviews[r.Option][r.Kind], r.NUID)
 		}
 	}
 	return out, nil

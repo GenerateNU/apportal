@@ -5,7 +5,10 @@ import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { LoadingText } from '@/components/ui/loading-text'
 import type { InterviewScriptQuestion } from '@/lib/api/types'
-import { useInterviewScript } from '@/lib/queries/interview-script'
+import {
+  useInterviewScript,
+  useInterviewScriptById,
+} from '@/lib/queries/interview-script'
 import { cn } from '@/lib/utils'
 
 const listeners = new Set<() => void>()
@@ -174,16 +177,21 @@ function ReadAloud({ text }: { text: string }) {
   )
 }
 
+// scriptId is an interview's assigned script; without one it's the opening's main script.
 export function InterviewScriptContent({
   cycleId,
   role,
+  scriptId,
   checklistKey,
 }: {
   cycleId: string
   role: string
+  scriptId?: string
   checklistKey?: string
 }) {
-  const { data: script, isLoading } = useInterviewScript(cycleId, role)
+  const main = useInterviewScript(scriptId ? '' : cycleId, role)
+  const assigned = useInterviewScriptById(scriptId)
+  const { data: script, isLoading } = scriptId ? assigned : main
   const { checked, toggle, enabled } = useChecklist(checklistKey)
 
   if (isLoading || !script) {

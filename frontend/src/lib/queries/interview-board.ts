@@ -24,8 +24,11 @@ export type Person = {
   done: boolean
 }
 
+// One interview: an applicant interviewing for two disciplines has two entries.
 export type InterviewEntry = {
+  key: string
   applicationId: string
+  option: string
   applicantNuid: string
   name: string
   email: string
@@ -36,6 +39,7 @@ export type InterviewEntry = {
   roleReturner: boolean
   returnerKind: string | null
   scheduledAt?: string
+  scriptId?: string
   started: boolean
   done: boolean
   rating?: InterviewRating
@@ -66,7 +70,9 @@ export function useInterviewBoard(
         ((await getInterviewBoard(cycleId, history ? { history } : undefined))
           ?.rows ?? []) as InterviewBoardRow[]
       ).map((r): InterviewEntry => ({
+        key: interviewKey(r.application_id, r.route_option),
         applicationId: r.application_id,
+        option: r.route_option ?? '',
         applicantNuid: r.applicant_nuid,
         name: r.full_name,
         email: r.email,
@@ -76,6 +82,7 @@ export function useInterviewBoard(
         roleReturner: r.role_returner,
         returnerKind: r.returner_kind ?? null,
         scheduledAt: r.scheduled_at,
+        scriptId: r.script_id,
         started: r.started,
         done: r.done,
         rating: r.rating,
@@ -87,9 +94,26 @@ export function useInterviewBoard(
   })
 }
 
+export const interviewKey = (applicationId: string, option?: string) =>
+  option ? `${applicationId}:${option}` : applicationId
+
+export const interviewLabel = (name: string, option?: string) =>
+  option ? `${name} · ${option}` : name
+
+// Where an interviewer writes up one interview.
+export const conductHref = (applicationId: string, option?: string) =>
+  `/my-interviews/${applicationId}${option ? `?option=${encodeURIComponent(option)}` : ''}`
+
 export type RatingEntry = Pick<
   InterviewEntry,
-  'applicationId' | 'name' | 'roleId' | 'stage' | 'rating' | 'done'
+  | 'key'
+  | 'applicationId'
+  | 'option'
+  | 'name'
+  | 'roleId'
+  | 'stage'
+  | 'rating'
+  | 'done'
 > & { interviewers: { nuid: string; name: string }[] }
 
 // The ratings slice of the board, readable by leads too.
@@ -99,7 +123,9 @@ export function useInterviewRatings(cycleId: string) {
     queryFn: async () =>
       ((await listInterviewRatings(cycleId))?.rows ?? []).map(
         (r): RatingEntry => ({
+          key: interviewKey(r.application_id, r.route_option),
           applicationId: r.application_id,
+          option: r.route_option ?? '',
           name: r.full_name,
           roleId: r.role_id,
           stage: r.stage,
@@ -130,12 +156,20 @@ export function useInterviewBoardMutations(cycleId: string) {
       mutationFn: async (v: {
         kind: Kind
         applicationId: string
+        option?: string
         nuid: string
       }) => {
+        const route_option = v.option || undefined
         if (v.kind === 'interviewers')
-          await addInterviewer(v.applicationId, { interviewer_nuid: v.nuid })
+          await addInterviewer(v.applicationId, {
+            interviewer_nuid: v.nuid,
+            route_option,
+          })
         else
-          await addInterviewReviewer(v.applicationId, { reviewer_nuid: v.nuid })
+          await addInterviewReviewer(v.applicationId, {
+            reviewer_nuid: v.nuid,
+            route_option,
+          })
       },
       onSuccess: refresh,
     }),

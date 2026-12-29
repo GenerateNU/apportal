@@ -32,8 +32,10 @@ type AssignableStaff struct {
 	Reason    AssignableReason `json:"reason,omitempty" enum:"already_assigned,not_on_team,conflicted,assigned_other_kind,full,unavailable" doc:"Why they can't be added; assigned_other_kind means they interview this applicant and so can't review the recording, or the reverse"`
 }
 
+// AssignableApplication is one of the applicant's interviews for interview kinds, the applicant for reviewers.
 type AssignableApplication struct {
 	ApplicationID string            `json:"application_id"`
+	RouteOption   string            `json:"route_option" doc:"The interview's discipline; empty for reviewers and single interviews"`
 	RoleID        string            `json:"role_id"`
 	Locked        string            `json:"locked,omitempty" doc:"Why nobody can be added to this applicant right now"`
 	Staff         []AssignableStaff `json:"staff"`
@@ -95,22 +97,32 @@ func (s *interviewBoardService) assignable(ctx context.Context, in *AssignableIn
 		if a == nil {
 			return nil, huma.Error404NotFound("application " + id + " isn't in this cycle")
 		}
-		row := AssignableApplication{ApplicationID: id, RoleID: a.RoleID, Locked: lockedReason(facts, *a, in.Kind, limit, caller)}
-		rules := staffing.Rules{Limit: limit, Eligible: snap.Openings.EligibleFor(a.RoleID, id, in.Kind)}
-		if limit <= 0 {
-			rules.Limit = len(snap.Openings.Staff) + 1
+		options := []string{""}
+		if in.Kind != models.KindReviewer {
+			options = snap.Openings.InterviewOptions(id)
 		}
-		for _, nuid := range snap.Openings.Staff {
-			p := AssignableStaff{NUID: nuid, FullName: names[nuid]}
-			if p.FullName == "" {
-				p.FullName = nuid
+		for _, option := range options {
+			row := AssignableApplication{ApplicationID: id, RouteOption: option, RoleID: a.RoleID, Locked: lockedReason(facts, *a, in.Kind, limit, caller)}
+			view, rules := *a, staffing.Rules{Limit: limit, Eligible: snap.Openings.EligibleFor(a.RoleID, id, in.Kind)}
+			if in.Kind != models.KindReviewer {
+				view = a.ForInterview(option, in.Kind)
+				rules.Eligible = snap.Openings.EligibleForInterview(a.RoleID, id, option, in.Kind)
 			}
-			p.Reason = reasonFor(staffing.Check(*a, rules, nuid, in.Kind))
-			p.Available = p.Reason == "" && row.Locked == ""
-			row.Staff = append(row.Staff, p)
+			if limit <= 0 {
+				rules.Limit = len(snap.Openings.Staff) + 1
+			}
+			for _, nuid := range snap.Openings.Staff {
+				p := AssignableStaff{NUID: nuid, FullName: names[nuid]}
+				if p.FullName == "" {
+					p.FullName = nuid
+				}
+				p.Reason = reasonFor(staffing.Check(view, rules, nuid, in.Kind))
+				p.Available = p.Reason == "" && row.Locked == ""
+				row.Staff = append(row.Staff, p)
+			}
+			sort.SliceStable(row.Staff, func(i, j int) bool { return row.Staff[i].FullName < row.Staff[j].FullName })
+			out = append(out, row)
 		}
-		sort.SliceStable(row.Staff, func(i, j int) bool { return row.Staff[i].FullName < row.Staff[j].FullName })
-		out = append(out, row)
 	}
 	return &AssignableOutput{Body: out}, nil
 }

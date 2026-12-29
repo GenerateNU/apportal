@@ -28,10 +28,12 @@ import type {
 
 import type {
   ErrorModel,
+  GetInterviewParams,
   InterviewDetail,
   ListInterviewsBulk200,
   ListInterviewsBulkParams,
-  UpsertInterviewInputBody
+  UpsertInterviewInputBody,
+  UpsertInterviewParams
 } from '.././model';
 
 import { customInstance } from '../../lib/api/orval-mutator';
@@ -73,12 +75,14 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
  */
 export const getInterview = (
     id: string,
+    params?: GetInterviewParams,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
       
       
       return customInstance<InterviewDetail>(
-      {url: `/applications/${id}/interview`, method: 'GET', signal
+      {url: `/applications/${id}/interview`, method: 'GET',
+        params, signal
     },
       options);
     }
@@ -86,23 +90,25 @@ export const getInterview = (
 
 
 
-export const getGetInterviewQueryKey = (id?: string,) => {
+export const getGetInterviewQueryKey = (id?: string,
+    params?: GetInterviewParams,) => {
     return [
-    `/applications/${id}/interview`
+    `/applications/${id}/interview`, ...(params ? [params]: [])
     ] as const;
     }
 
     
-export const getGetInterviewQueryOptions = <TData = Awaited<ReturnType<typeof getInterview>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetInterviewQueryOptions = <TData = Awaited<ReturnType<typeof getInterview>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(id: string,
+    params?: GetInterviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetInterviewQueryKey(id);
+  const queryKey =  queryOptions?.queryKey ?? getGetInterviewQueryKey(id,params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInterview>>> = ({ signal }) => getInterview(id, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInterview>>> = ({ signal }) => getInterview(id,params, requestOptions, signal);
 
       
 
@@ -116,7 +122,8 @@ export type GetInterviewQueryError = ErrorModel | ErrorModel | ErrorModel | Erro
 
 
 export function useGetInterview<TData = Awaited<ReturnType<typeof getInterview>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
- id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>> & Pick<
+ id: string,
+    params: undefined |  GetInterviewParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInterview>>,
           TError,
@@ -126,7 +133,8 @@ export function useGetInterview<TData = Awaited<ReturnType<typeof getInterview>>
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetInterview<TData = Awaited<ReturnType<typeof getInterview>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>> & Pick<
+ id: string,
+    params?: GetInterviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getInterview>>,
           TError,
@@ -136,7 +144,8 @@ export function useGetInterview<TData = Awaited<ReturnType<typeof getInterview>>
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetInterview<TData = Awaited<ReturnType<typeof getInterview>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ id: string,
+    params?: GetInterviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -144,11 +153,12 @@ export function useGetInterview<TData = Awaited<ReturnType<typeof getInterview>>
  */
 
 export function useGetInterview<TData = Awaited<ReturnType<typeof getInterview>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
- id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ id: string,
+    params?: GetInterviewParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterview>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetInterviewQueryOptions(id,options)
+  const queryOptions = getGetInterviewQueryOptions(id,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -166,13 +176,15 @@ export function useGetInterview<TData = Awaited<ReturnType<typeof getInterview>>
 export const upsertInterview = (
     id: string,
     upsertInterviewInputBody: NonReadonly<UpsertInterviewInputBody>,
+    params?: UpsertInterviewParams,
  options?: SecondParameter<typeof customInstance>,) => {
       
       
       return customInstance<InterviewDetail>(
       {url: `/applications/${id}/interview`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
-      data: upsertInterviewInputBody
+      data: upsertInterviewInputBody,
+        params
     },
       options);
     }
@@ -180,8 +192,8 @@ export const upsertInterview = (
 
 
 export const getUpsertInterviewMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertInterview>>, TError,{id: string;data: NonReadonly<UpsertInterviewInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof upsertInterview>>, TError,{id: string;data: NonReadonly<UpsertInterviewInputBody>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertInterview>>, TError,{id: string;data: NonReadonly<UpsertInterviewInputBody>;params?: UpsertInterviewParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof upsertInterview>>, TError,{id: string;data: NonReadonly<UpsertInterviewInputBody>;params?: UpsertInterviewParams}, TContext> => {
 
 const mutationKey = ['upsertInterview'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -193,10 +205,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertInterview>>, {id: string;data: NonReadonly<UpsertInterviewInputBody>}> = (props) => {
-          const {id,data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertInterview>>, {id: string;data: NonReadonly<UpsertInterviewInputBody>;params?: UpsertInterviewParams}> = (props) => {
+          const {id,data,params} = props ?? {};
 
-          return  upsertInterview(id,data,requestOptions)
+          return  upsertInterview(id,data,params,requestOptions)
         }
 
         
@@ -212,11 +224,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Update the interview and your write-up
  */
 export const useUpsertInterview = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertInterview>>, TError,{id: string;data: NonReadonly<UpsertInterviewInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertInterview>>, TError,{id: string;data: NonReadonly<UpsertInterviewInputBody>;params?: UpsertInterviewParams}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof upsertInterview>>,
         TError,
-        {id: string;data: NonReadonly<UpsertInterviewInputBody>},
+        {id: string;data: NonReadonly<UpsertInterviewInputBody>;params?: UpsertInterviewParams},
         TContext
       > => {
 

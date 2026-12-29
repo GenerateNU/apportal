@@ -21,9 +21,11 @@ import { InterviewFormAnswers } from './InterviewFormAnswers'
 
 function RatingOverride({
   applicationId,
+  option,
   current,
 }: {
   applicationId: string
+  option?: string
   current?: InterviewRating
 }) {
   const upsert = useUpsertInterview()
@@ -35,7 +37,7 @@ function RatingOverride({
     setSaved(false)
     setSaveError(null)
     try {
-      await upsert.mutateAsync({ applicationId, body: { rating } })
+      await upsert.mutateAsync({ applicationId, option, body: { rating } })
       setSaved(true)
     } catch (err) {
       setSaveError(saveErrorMessage(err))
@@ -196,6 +198,7 @@ export function InterviewSummary({
           <SectionLabel as="h3">Override rating</SectionLabel>
           <RatingOverride
             applicationId={applicationId}
+            option={interview.route_option}
             current={interview.rating}
           />
         </div>

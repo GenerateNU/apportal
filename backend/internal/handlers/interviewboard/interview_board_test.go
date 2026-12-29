@@ -80,7 +80,12 @@ func applicant(id, role string, stage models.ApplicationStage, assigned map[mode
 	if assigned == nil {
 		assigned = map[models.StepKind][]string{}
 	}
-	return &staffing.Applicant{ApplicationID: id, RoleID: role, Stage: stage, Assigned: assigned, Conflicted: map[string]bool{}}
+	single := map[models.StepKind][]string{}
+	for k, v := range assigned {
+		single[k] = slices.Clone(v)
+	}
+	return &staffing.Applicant{ApplicationID: id, RoleID: role, Stage: stage, Assigned: assigned, Conflicted: map[string]bool{},
+		Interviews: map[string]map[models.StepKind][]string{"": single}}
 }
 
 func snapshot(apps ...*staffing.Applicant) staffing.Snapshot {

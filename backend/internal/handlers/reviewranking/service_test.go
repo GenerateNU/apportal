@@ -104,7 +104,7 @@ func (f *fakeStore) ChiefVotesFor(context.Context, string, string) (map[string]i
 func (f *fakeStore) Routing(context.Context, string, string) (Routing, error) {
 	return Routing{}, nil
 }
-func (f *fakeStore) SetInterviewRoutes(context.Context, map[string]string, string) error {
+func (f *fakeStore) SetInterviewRoutes(context.Context, map[string][]string, string) error {
 	f.writes = append(f.writes, "interview-routes")
 	return nil
 }

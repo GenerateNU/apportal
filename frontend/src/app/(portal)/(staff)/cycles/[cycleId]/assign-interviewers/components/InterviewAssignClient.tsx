@@ -68,9 +68,22 @@ import {
   type InterviewEntry,
   type Kind,
   type Person,
+  interviewKey,
   useInterviewBoard,
   useInterviewBoardMutations,
 } from '@/lib/queries/interview-board'
+import {
+  type ScriptSummary,
+  useInterviewScripts,
+  useSetInterviewScript,
+} from '@/lib/queries/interview-script'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   useReviewConflicts,
   useRouting,
@@ -278,6 +291,8 @@ function Board({
   const { data: staffing, isLoading: staffingLoading } = useStaffing(cycleId)
   const { data: conflicts = [] } = useReviewConflicts(cycleId)
   const { data: routing } = useRouting(cycleId)
+  const { data: scripts = [] } = useInterviewScripts(cycleId, roleId)
+  const setScript = useSetInterviewScript(cycleId)
   const [discipline, setDiscipline] = useState('')
   const [useRoutes, setUseRoutes] = useState(true)
   const { data: staff = [] } = useCycleStaff(cycleId)
@@ -325,7 +340,10 @@ function Board({
     for (const p of (kind === 'interviewers'
       ? plan?.interviewers
       : plan?.recording_reviewers) ?? [])
-      map.set(p.application_id, [...(map.get(p.application_id) ?? []), p.nuid])
+      map.set(interviewKey(p.application_id, p.route_option), [
+        ...(map.get(interviewKey(p.application_id, p.route_option)) ?? []),
+        p.nuid,
+      ])
     return map
   }
   const newIv = proposed('interviewers')
@@ -349,17 +367,13 @@ function Board({
       ? 0
       : Math.max(
           0,
-          ivEach -
-            r.interviewers.length -
-            (newIv.get(r.applicationId)?.length ?? 0)
+          ivEach - r.interviewers.length - (newIv.get(r.key)?.length ?? 0)
         )
   const recNeed = (r: InterviewEntry) =>
     withRecording && current(r)
       ? Math.max(
           0,
-          recEach -
-            r.reviewers.length -
-            (newRec.get(r.applicationId)?.length ?? 0)
+          recEach - r.reviewers.length - (newRec.get(r.key)?.length ?? 0)
         )
       : 0
   const short = (r: InterviewEntry) => !r.done && ivNeed(r) + recNeed(r) > 0
@@ -369,11 +383,13 @@ function Board({
   const rows = board.filter((r) => r.roleId === roleId)
   const route = routing?.routes.find((x) => x.roleId === roleId)
   const routedOf = (r: InterviewEntry) => routing?.byApp[r.applicationId]
-  // Once an interview option is chosen, it alone decides who interviews them.
+  // Each discipline's interview draws only from that discipline's groups.
   const interviewRouted = (r: InterviewEntry) => {
     const x = routedOf(r)
-    return x?.interviewOption ? { ...x, options: [x.interviewOption] } : x
+    return x && r.option ? { ...x, options: [r.option] } : x
   }
+  const firstRow = (r: InterviewEntry) =>
+    board.find((b) => b.applicationId === r.applicationId)?.key === r.key
   const setInterviewRoute = useSetInterviewRoute()
   const inRoute = rows.filter((r) =>
     routeMatches(discipline, route, interviewRouted(r))
@@ -532,7 +548,9 @@ function Board({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-2">
             <div className="text-text-muted flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span>
-                {rows.length} applicant{rows.length === 1 ? '' : 's'}
+                {rows.length}{' '}
+                {rows.some((r) => r.option) ? 'interview' : 'applicant'}
+                {rows.length === 1 ? '' : 's'}
               </span>
               {editable && panelMode && (
                 <Tooltip label="Each applicant gets one whole interview panel. Delete the panels to assign people one by one.">
@@ -660,7 +678,7 @@ function Board({
                 const off = new Set(blocked(r))
                 return (
                   <div
-                    key={r.applicationId}
+                    key={r.key}
                     className={cn(
                       'grid items-center gap-4 border-b border-gray-100 px-5 py-1.5 last:border-b-0',
                       withRecording
@@ -668,51 +686,80 @@ function Board({
                         : 'grid-cols-[12rem_1fr_auto]'
                     )}
                   >
-                    <span
-                      className={cn(
-                        'flex min-w-0 items-center gap-1.5 truncate text-sm font-medium',
-                        r.done ? 'text-text-muted' : 'text-ink'
-                      )}
-                      title={interviewStatus(r)}
-                    >
-                      {r.done && (
-                        <Check
-                          size={13}
-                          strokeWidth={3}
-                          className="shrink-0 text-emerald-600"
-                        />
-                      )}
-                      <span className="truncate">{r.name}</span>
-                      {r.returner && (
-                        <ReturnerBadge
-                          kind={r.returnerKind}
-                          sameRole={r.roleReturner}
-                        />
-                      )}
-                      {route && routedOf(r) && (
-                        <InterviewOptionPicker
-                          options={routedOf(r)!.options}
-                          value={routedOf(r)!.interviewOption}
-                          disabled={!canAdd || r.done}
-                          onChange={(option) =>
-                            run(
-                              setInterviewRoute.mutateAsync({
-                                applicationId: r.applicationId,
-                                option,
-                              })
-                            )
-                          }
-                        />
-                      )}
-                      {matching && !r.done && noSharedDay(r) && (
-                        <span className="shrink-0 text-[10px] font-normal text-amber-600">
-                          No shared day
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <span
+                        className={cn(
+                          'flex min-w-0 items-center gap-1.5 text-sm font-medium',
+                          r.done ? 'text-text-muted' : 'text-ink'
+                        )}
+                        title={interviewStatus(r)}
+                      >
+                        {r.done && (
+                          <Check
+                            size={13}
+                            strokeWidth={3}
+                            className="shrink-0 text-emerald-600"
+                          />
+                        )}
+                        <span className="truncate">{r.name}</span>
+                        {r.returner && (
+                          <ReturnerBadge
+                            kind={r.returnerKind}
+                            sameRole={r.roleReturner}
+                          />
+                        )}
+                        {matching && !r.done && noSharedDay(r) && (
+                          <span className="shrink-0 text-[10px] font-normal text-amber-600">
+                            No shared day
+                          </span>
+                        )}
+                      </span>
+                      {(r.option ||
+                        scripts.length > 1 ||
+                        (route && routedOf(r) && firstRow(r))) && (
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {r.option && (
+                            <span className="bg-ink/5 text-ink shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium">
+                              {r.option}
+                            </span>
+                          )}
+                          {route && routedOf(r) && firstRow(r) && (
+                            <DisciplinePicker
+                              options={routedOf(r)!.options}
+                              value={routedOf(r)!.interviewOptions}
+                              disabled={!canAdd}
+                              onChange={(options) =>
+                                run(
+                                  setInterviewRoute.mutateAsync({
+                                    applicationId: r.applicationId,
+                                    options,
+                                  })
+                                )
+                              }
+                            />
+                          )}
+                          {scripts.length > 1 && (
+                            <ScriptPicker
+                              scripts={scripts}
+                              value={r.scriptId}
+                              disabled={r.done}
+                              onChange={(scriptId) =>
+                                run(
+                                  setScript.mutateAsync({
+                                    applicationId: r.applicationId,
+                                    option: r.option,
+                                    scriptId,
+                                  })
+                                )
+                              }
+                            />
+                          )}
                         </span>
                       )}
-                    </span>
+                    </div>
                     <Chips
                       people={r.interviewers}
-                      proposed={newIv.get(r.applicationId) ?? []}
+                      proposed={newIv.get(r.key) ?? []}
                       need={ivNeed(r)}
                       locked={r.done || !current(r)}
                       canAdd={canAdd && current(r) && !r.done}
@@ -758,6 +805,7 @@ function Board({
                               await m.add.mutateAsync({
                                 kind: 'interviewers',
                                 applicationId: r.applicationId,
+                                option: r.option,
                                 nuid,
                               })
                           })()
@@ -778,7 +826,7 @@ function Board({
                     {withRecording ? (
                       <Chips
                         people={r.reviewers}
-                        proposed={newRec.get(r.applicationId) ?? []}
+                        proposed={newRec.get(r.key) ?? []}
                         need={recNeed(r)}
                         locked={!current(r)}
                         canAdd={canAdd && current(r)}
@@ -796,6 +844,7 @@ function Board({
                             m.add.mutateAsync({
                               kind: 'reviewers',
                               applicationId: r.applicationId,
+                              option: r.option,
                               nuid,
                             })
                           )
@@ -1461,45 +1510,102 @@ function ColumnHead({
   )
 }
 
-const ANY_OPTION = '\u0000any'
-
-function InterviewOptionPicker({
+// The disciplines an applicant interviews for, one interview each; applied when the menu closes.
+function DisciplinePicker({
   options,
   value,
   disabled,
   onChange,
 }: {
   options: string[]
-  value?: string
+  value: string[]
   disabled: boolean
-  onChange: (option: string) => void
+  onChange: (options: string[]) => void
 }) {
-  if (options.length === 1 && !value)
+  const [draft, setDraft] = useState<string[] | null>(null)
+  if (options.length === 1 && value.length === 0)
     return (
       <span className="text-text-subtle truncate text-xs font-normal">
         {options[0]}
       </span>
     )
+  const picked = draft ?? value
+  return (
+    <DropdownMenu
+      onOpenChange={(open) => {
+        if (open) return setDraft(value)
+        if (draft && draft.join() !== value.join()) onChange(draft)
+        setDraft(null)
+      }}
+    >
+      <DropdownMenuTrigger
+        disabled={disabled}
+        className="text-text-muted hover:text-ink h-6 max-w-36 shrink-0 truncate rounded border border-gray-200 px-1.5 text-xs font-normal"
+        title="Which disciplines they interview for"
+      >
+        {value.length ? 'Disciplines' : `Any of ${options.join(', ')}`}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuLabel className="text-xs font-normal">
+          A separate interview for each
+        </DropdownMenuLabel>
+        {options.map((o) => (
+          <DropdownMenuCheckboxItem
+            key={o}
+            checked={picked.includes(o)}
+            onSelect={(e) => e.preventDefault()}
+            onCheckedChange={(on) =>
+              setDraft(
+                on
+                  ? options.filter((x) => x === o || picked.includes(x))
+                  : picked.filter((x) => x !== o)
+              )
+            }
+          >
+            {o}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+const MAIN_SCRIPT = '\u0000main'
+
+function ScriptPicker({
+  scripts,
+  value,
+  disabled,
+  onChange,
+}: {
+  scripts: ScriptSummary[]
+  value?: string
+  disabled: boolean
+  onChange: (scriptId: string | null) => void
+}) {
+  const main = scripts.find((s) => !s.name)
   return (
     <Select
-      value={value ?? ANY_OPTION}
-      onValueChange={(v) => onChange(v === ANY_OPTION ? '' : v)}
+      value={value && value !== main?.id ? value : MAIN_SCRIPT}
+      onValueChange={(v) => onChange(v === MAIN_SCRIPT ? null : v)}
       disabled={disabled}
     >
       <SelectTrigger
-        className="h-6 w-auto max-w-32 gap-1 px-1.5 text-xs font-normal"
-        aria-label="Interview for"
-        title="Which discipline they interview for"
+        className="h-6 w-auto max-w-32 shrink-0 gap-1 px-1.5 text-xs font-normal"
+        aria-label="Interview script"
+        title="Which script this interview uses"
       >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={ANY_OPTION}>Any of {options.join(', ')}</SelectItem>
-        {options.map((o) => (
-          <SelectItem key={o} value={o}>
-            {o}
-          </SelectItem>
-        ))}
+        <SelectItem value={MAIN_SCRIPT}>Main script</SelectItem>
+        {scripts
+          .filter((s) => s.name)
+          .map((s) => (
+            <SelectItem key={s.id} value={s.id}>
+              {s.name}
+            </SelectItem>
+          ))}
       </SelectContent>
     </Select>
   )

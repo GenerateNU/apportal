@@ -50,7 +50,11 @@ func (s *interviewBoardService) board(ctx context.Context, in *BoardInput) (*Boa
 		return nil, utils.StoreErr(err)
 	}
 	out := &BoardOutput{}
-	out.Body.Rows, out.Body.NextCursor = rows, next
+	out.Body.NextCursor = next
+	if rows, err = interviewRows(db, rows); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	out.Body.Rows = rows
 	if len(rows) == 0 {
 		return out, nil
 	}
@@ -76,13 +80,14 @@ func (s *interviewBoardService) board(ctx context.Context, in *BoardInput) (*Boa
 	}
 	for i := range rows {
 		r := &rows[i]
-		st := states[r.ApplicationID]
-		r.ScheduledAt, r.Started, r.Done, r.Rating = st.ScheduledAt, st.Started, st.Done, st.Rating
-		r.Interviewers = orEmpty(interviewers[r.ApplicationID])
+		k := unitKey(r.ApplicationID, r.RouteOption)
+		st := states[k]
+		r.ScheduledAt, r.Started, r.Done, r.Rating, r.ScriptID = st.ScheduledAt, st.Started, st.Done, st.Rating, st.ScriptID
+		r.Interviewers = orEmpty(interviewers[k])
 		for j := range r.Interviewers {
 			r.Interviewers[j].Done = st.Done
 		}
-		r.RecordingReviewers = orEmpty(reviewers[r.ApplicationID])
+		r.RecordingReviewers = orEmpty(reviewers[k])
 		r.SlotIDs = slots[r.ApplicationID]
 		if r.SlotIDs == nil {
 			r.SlotIDs = []string{}
@@ -188,13 +193,17 @@ func (s *interviewBoardService) plan(ctx context.Context, db *gorm.DB, cycleID s
 	if err != nil {
 		return InterviewPlan{}, staffing.Snapshot{}, err
 	}
+	interviews := make(map[string][]string, len(ids))
+	for _, id := range ids {
+		interviews[id] = snap.Openings.InterviewOptions(id)
+	}
 	if in.Body.IgnoreRouting {
-		snap.Openings.Routed = nil
+		snap.Openings.Routed, snap.Openings.Routes = nil, nil
 	}
 	if err := snap.RequireLimit(models.KindInterviewer); err != nil {
 		return InterviewPlan{}, staffing.Snapshot{}, staffing.HTTPError(err)
 	}
-	f := facts{roles: roleIDs}
+	f := facts{roles: roleIDs, interviews: interviews}
 	if f.staffSlot, err = staffSlots(db, cycleID); err != nil {
 		return InterviewPlan{}, staffing.Snapshot{}, err
 	}
@@ -233,7 +242,7 @@ func save(ctx context.Context, tx *gorm.DB, plan InterviewPlan, by string) error
 func pairs(in []PlannedAssignment) []interviewassignment.AssignmentPair {
 	out := make([]interviewassignment.AssignmentPair, len(in))
 	for i, p := range in {
-		out[i] = interviewassignment.AssignmentPair{ApplicationID: p.ApplicationID, LeadNUID: p.NUID}
+		out[i] = interviewassignment.AssignmentPair{ApplicationID: p.ApplicationID, RouteOption: p.RouteOption, LeadNUID: p.NUID}
 	}
 	return out
 }

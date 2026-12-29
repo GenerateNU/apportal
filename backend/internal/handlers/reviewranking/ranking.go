@@ -162,7 +162,7 @@ func RankSplit(apps []AppRow, scores []ScoreRow, cutoffs map[string]*models.Revi
 	entries := make([]models.ReviewRankingEntry, len(apps))
 	at := make(map[string]int, len(apps))
 	for i, a := range apps {
-		entries[i] = models.ReviewRankingEntry{ApplicationID: a.ID, Stage: a.Stage, InterviewOption: r.Interview[a.ID]}
+		entries[i] = models.ReviewRankingEntry{ApplicationID: a.ID, Stage: a.Stage, InterviewOptions: r.Interview[a.ID]}
 		at[a.ID] = i
 	}
 	for _, opt := range append(slices.Clone(r.Options), "") {

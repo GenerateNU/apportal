@@ -35,7 +35,7 @@ type RoutedApplication struct {
 	Reviewers          []string `json:"reviewers" doc:"Who may review them: the opening's reviewers in the picked options' groups"`
 	Interviewers       []string `json:"interviewers"`
 	RecordingReviewers []string `json:"recording_reviewers"`
-	InterviewOption    string   `json:"interview_option,omitempty" doc:"The one option they interview for, once chosen; interviewers come only from its groups"`
+	InterviewOptions   []string `json:"interview_options,omitempty" doc:"The options they interview for, one interview each, once chosen"`
 }
 
 type OpeningRoutes struct {
@@ -138,7 +138,7 @@ func (s *staffGroupService) listRoutes(ctx context.Context, in *utils.CycleScope
 			Reviewers:          o.EligibleFor(r.RoleID, id, models.KindReviewer),
 			Interviewers:       o.EligibleFor(r.RoleID, id, models.KindInterviewer),
 			RecordingReviewers: o.EligibleFor(r.RoleID, id, models.KindRecordingReviewer),
-			InterviewOption:    r.Interview,
+			InterviewOptions:   r.Interviews,
 		})
 	}
 	slices.SortFunc(apps, func(a, b RoutedApplication) int { return strings.Compare(a.ApplicationID, b.ApplicationID) })

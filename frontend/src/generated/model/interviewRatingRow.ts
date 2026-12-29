@@ -19,5 +19,7 @@ export interface InterviewRatingRow {
   interviewers: InterviewRatingRowInterviewers;
   rating?: InterviewRatingRowRating;
   role_id: string;
+  /** The discipline this interview is for; empty when the applicant has one interview */
+  route_option: string;
   stage: InterviewRatingRowStage;
 }

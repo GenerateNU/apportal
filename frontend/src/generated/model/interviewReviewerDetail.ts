@@ -19,6 +19,7 @@ export interface InterviewReviewerDetail {
   interview_id: string;
   reviewer_name?: string;
   reviewer_nuid: string;
+  route_option: string;
   step: InterviewReviewerDetailStep;
   step_label: string;
   writeup?: string;

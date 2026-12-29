@@ -9,12 +9,16 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/GenerateNU/apportal/backend/internal/models"
+	"github.com/GenerateNU/apportal/backend/internal/staffing"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
 )
 
 type Check func(tx *gorm.DB) error
 
 type RemoveCheck func(tx *gorm.DB, applicationID string) error
+
+// OptionCheck runs once the interview an add goes to is known.
+type OptionCheck func(tx *gorm.DB, option string) error
 
 type InterviewAssignmentDB struct {
 	db *gorm.DB
@@ -24,36 +28,39 @@ func NewInterviewAssignmentDB(db *gorm.DB) *InterviewAssignmentDB {
 	return &InterviewAssignmentDB{db: db}
 }
 
-func ensureInterviews(tx *gorm.DB, applicationIDs []string) error {
-	rows := make([]models.Interview, len(applicationIDs))
-	for i, id := range applicationIDs {
-		rows[i] = models.Interview{ApplicationID: id}
-	}
-	return tx.Select("application_id").Clauses(clause.OnConflict{DoNothing: true}).Create(&rows).Error
-}
+type interviewKey struct{ app, option string }
 
-func interviewIDs(tx *gorm.DB, applicationIDs []string) (map[string]string, error) {
-	var rows []models.Interview
-	if err := tx.Select("id", "application_id").Where("application_id IN ?", applicationIDs).Find(&rows).Error; err != nil {
+func ensureInterviews(tx *gorm.DB, keys []interviewKey) (map[interviewKey]string, error) {
+	rows := make([]models.Interview, len(keys))
+	apps := make([]string, len(keys))
+	for i, k := range keys {
+		rows[i] = models.Interview{ApplicationID: k.app, RouteOption: k.option}
+		apps[i] = k.app
+	}
+	if err := tx.Select("application_id", "route_option").Clauses(clause.OnConflict{DoNothing: true}).Create(&rows).Error; err != nil {
 		return nil, err
 	}
-	out := make(map[string]string, len(rows))
-	for _, r := range rows {
-		out[r.ApplicationID] = r.ID
+	var have []models.Interview
+	if err := tx.Select("id", "application_id", "route_option").Where("application_id IN ?", apps).Find(&have).Error; err != nil {
+		return nil, err
+	}
+	out := make(map[interviewKey]string, len(have))
+	for _, r := range have {
+		out[interviewKey{r.ApplicationID, r.RouteOption}] = r.ID
 	}
 	return out, nil
 }
 
 func interviewerDetails(db *gorm.DB) *gorm.DB {
 	return db.Table("interviewers x").
-		Select("x.*, i.application_id, u.full_name AS interviewer_name").
+		Select("x.*, i.application_id, i.route_option, u.full_name AS interviewer_name").
 		Joins("JOIN interviews i ON i.id = x.interview_id").
 		Joins("JOIN users u ON u.nuid = x.interviewer_nuid")
 }
 
 func reviewerDetails(db *gorm.DB) *gorm.DB {
 	return db.Table("interview_reviewers r").
-		Select("r.*, i.application_id, u.full_name AS reviewer_name").
+		Select("r.*, i.application_id, i.route_option, u.full_name AS reviewer_name").
 		Joins("JOIN interviews i ON i.id = r.interview_id").
 		Joins("JOIN users u ON u.nuid = r.reviewer_nuid")
 }
@@ -101,28 +108,22 @@ func (d *InterviewAssignmentDB) IsInterviewer(ctx context.Context, applicationID
 	return n > 0, err
 }
 
-func (d *InterviewAssignmentDB) InterviewSubmitted(ctx context.Context, applicationID string) (bool, error) {
-	var n int64
-	err := d.db.WithContext(ctx).Table("interviews").
-		Where("application_id = ? AND submitted_at IS NOT NULL", applicationID).
-		Count(&n).Error
-	return n > 0, err
-}
-
-func (d *InterviewAssignmentDB) AddInterviewer(ctx context.Context, applicationID, nuid, assignedBy string, check Check) (models.InterviewerDetail, error) {
+func (d *InterviewAssignmentDB) AddInterviewer(ctx context.Context, applicationID, asked, nuid, assignedBy string, check OptionCheck) (models.InterviewerDetail, error) {
 	var id string
 	err := d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := check(tx); err != nil {
-			return err
-		}
-		if err := ensureInterviews(tx, []string{applicationID}); err != nil {
-			return err
-		}
-		ids, err := interviewIDs(tx, []string{applicationID})
+		option, err := staffing.InterviewOptionFor(tx, applicationID, asked)
 		if err != nil {
 			return err
 		}
-		row := models.Interviewer{InterviewID: ids[applicationID], InterviewerNUID: nuid, AssignedBy: assignedBy}
+		if err := check(tx, option); err != nil {
+			return err
+		}
+		key := interviewKey{applicationID, option}
+		ids, err := ensureInterviews(tx, []interviewKey{key})
+		if err != nil {
+			return err
+		}
+		row := models.Interviewer{InterviewID: ids[key], InterviewerNUID: nuid, AssignedBy: assignedBy}
 		if err := utils.Insert(tx, &row, "interview_id", "interviewer_nuid", "assigned_by"); err != nil {
 			return err
 		}
@@ -187,7 +188,7 @@ func (d *InterviewAssignmentDB) CreateInterviewers(ctx context.Context, pairs []
 		}
 		rows := make([]models.Interviewer, len(pairs))
 		for n, p := range pairs {
-			rows[n] = models.Interviewer{InterviewID: ids[p.ApplicationID], InterviewerNUID: p.LeadNUID, AssignedBy: assignedBy}
+			rows[n] = models.Interviewer{InterviewID: ids[p.key()], InterviewerNUID: p.LeadNUID, AssignedBy: assignedBy}
 		}
 		res := tx.Select("interview_id", "interviewer_nuid", "assigned_by").
 			Clauses(clause.OnConflict{DoNothing: true}).Create(&rows)
@@ -197,19 +198,16 @@ func (d *InterviewAssignmentDB) CreateInterviewers(ctx context.Context, pairs []
 	return created, err
 }
 
-func ensureInterviewIDs(tx *gorm.DB, pairs []AssignmentPair) (map[string]string, error) {
-	seen := map[string]bool{}
-	apps := make([]string, 0, len(pairs))
+func ensureInterviewIDs(tx *gorm.DB, pairs []AssignmentPair) (map[interviewKey]string, error) {
+	seen := map[interviewKey]bool{}
+	keys := make([]interviewKey, 0, len(pairs))
 	for _, p := range pairs {
-		if !seen[p.ApplicationID] {
-			seen[p.ApplicationID] = true
-			apps = append(apps, p.ApplicationID)
+		if k := p.key(); !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
 		}
 	}
-	if err := ensureInterviews(tx, apps); err != nil {
-		return nil, err
-	}
-	return interviewIDs(tx, apps)
+	return ensureInterviews(tx, keys)
 }
 
 func (d *InterviewAssignmentDB) ListReviewers(ctx context.Context, applicationIDs []string) ([]models.InterviewReviewerDetail, error) {
@@ -257,20 +255,22 @@ func (d *InterviewAssignmentDB) IsReviewer(ctx context.Context, applicationID, n
 	return n > 0, err
 }
 
-func (d *InterviewAssignmentDB) AddReviewer(ctx context.Context, applicationID, nuid, assignedBy string, check Check) (models.InterviewReviewerDetail, error) {
+func (d *InterviewAssignmentDB) AddReviewer(ctx context.Context, applicationID, asked, nuid, assignedBy string, check OptionCheck) (models.InterviewReviewerDetail, error) {
 	var id string
 	err := d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := check(tx); err != nil {
-			return err
-		}
-		if err := ensureInterviews(tx, []string{applicationID}); err != nil {
-			return err
-		}
-		ids, err := interviewIDs(tx, []string{applicationID})
+		option, err := staffing.InterviewOptionFor(tx, applicationID, asked)
 		if err != nil {
 			return err
 		}
-		row := models.InterviewReviewer{InterviewID: ids[applicationID], ReviewerNUID: nuid, AssignedBy: assignedBy}
+		if err := check(tx, option); err != nil {
+			return err
+		}
+		key := interviewKey{applicationID, option}
+		ids, err := ensureInterviews(tx, []interviewKey{key})
+		if err != nil {
+			return err
+		}
+		row := models.InterviewReviewer{InterviewID: ids[key], ReviewerNUID: nuid, AssignedBy: assignedBy}
 		if err := utils.Insert(tx, &row, "interview_id", "reviewer_nuid", "assigned_by"); err != nil {
 			return err
 		}
@@ -326,7 +326,7 @@ func (d *InterviewAssignmentDB) CreateReviewers(ctx context.Context, pairs []Ass
 		}
 		rows := make([]models.InterviewReviewer, len(pairs))
 		for n, p := range pairs {
-			rows[n] = models.InterviewReviewer{InterviewID: ids[p.ApplicationID], ReviewerNUID: p.LeadNUID, AssignedBy: assignedBy}
+			rows[n] = models.InterviewReviewer{InterviewID: ids[p.key()], ReviewerNUID: p.LeadNUID, AssignedBy: assignedBy}
 		}
 		res := tx.Select("interview_id", "reviewer_nuid", "assigned_by").
 			Clauses(clause.OnConflict{DoNothing: true}).Create(&rows)

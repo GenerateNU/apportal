@@ -11,18 +11,34 @@ import (
 
 // Routed is an applicant whose answer to their opening's routing question picked mapped options.
 type Routed struct {
-	RoleID    string
-	Options   []string
-	Interview string
+	RoleID     string
+	Options    []string
+	Interviews []string
 }
 
-// RouteOptions is the options an applicant is staffed by for one kind of work: their interview option for
+// RouteOptions is the options an applicant is staffed by for one kind of work: their interview options for
 // interviews once chosen, else every routed option they picked.
 func (r Routed) RouteOptions(kind models.StepKind) []string {
-	if kind != models.KindReviewer && r.Interview != "" {
-		return []string{r.Interview}
+	if kind != models.KindReviewer && len(r.Interviews) > 0 {
+		return r.Interviews
 	}
 	return r.Options
+}
+
+// InterviewOptions is the interviews an applicant gets, one per chosen option, or one unlabelled interview.
+func (o Openings) InterviewOptions(applicationID string) []string {
+	if r := o.Routed[applicationID]; len(r.Interviews) > 0 {
+		return r.Interviews
+	}
+	return []string{""}
+}
+
+// EligibleForInterview is the pool for one of an applicant's interviews.
+func (o Openings) EligibleForInterview(roleID, applicationID, option string, kind models.StepKind) []string {
+	if option == "" || len(o.Routes[roleID][option]) == 0 {
+		return o.EligibleFor(roleID, applicationID, kind)
+	}
+	return o.EligibleForOption(roleID, option, kind)
 }
 
 func (o Openings) narrow(pool []string, roleID string, options []string) []string {
@@ -112,18 +128,43 @@ func loadRoutes(db *gorm.DB, cycleID string, o *Openings) error {
 	var picks []struct{ ApplicationID, RoleID, Option string }
 	if err := db.Table("interview_routes i").Select("i.application_id, a.role_id, i.option").
 		Joins("JOIN applications a ON a.id = i.application_id").
-		Where("a.cycle_id = ?", cycleID).Scan(&picks).Error; err != nil {
+		Where("a.cycle_id = ?", cycleID).Order("i.application_id, i.option").Scan(&picks).Error; err != nil {
 		return err
 	}
 	for _, p := range picks {
 		r := o.Routed[p.ApplicationID]
-		r.RoleID, r.Interview = p.RoleID, p.Option
+		r.RoleID, r.Interviews = p.RoleID, append(r.Interviews, p.Option)
 		o.Routed[p.ApplicationID] = r
 	}
 	return nil
 }
 
-var ErrUnknownOption = errors.New("that option isn't one this applicant picked")
+var (
+	ErrUnknownOption    = errors.New("that option isn't one this applicant picked")
+	ErrWhichInterview   = errors.New("this applicant has an interview per discipline; say which one")
+	ErrUnknownInterview = errors.New("this applicant has no interview for that option")
+)
+
+// InterviewOptionFor is the interview of an applicant's that asked names; empty asks for their only one.
+func InterviewOptionFor(tx *gorm.DB, applicationID, asked string) (string, error) {
+	var options []string
+	if err := tx.Model(&models.InterviewRoute{}).Where("application_id = ?", applicationID).
+		Order("option").Pluck("option", &options).Error; err != nil {
+		return "", err
+	}
+	if len(options) == 0 {
+		options = []string{""}
+	}
+	switch {
+	case slices.Contains(options, asked):
+		return asked, nil
+	case asked == "" && len(options) == 1:
+		return options[0], nil
+	case asked == "":
+		return "", ErrWhichInterview
+	}
+	return "", ErrUnknownInterview
+}
 
 // RouteOptionFor is the option a new reviewer of a routed applicant scores them for: the one asked for, else
 // whichever of the reviewer's options has the fewest reviewers so far. Empty when the applicant isn't routed.

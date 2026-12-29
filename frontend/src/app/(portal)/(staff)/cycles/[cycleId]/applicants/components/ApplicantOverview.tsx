@@ -3,6 +3,7 @@
 import { scoreOutOf, averageLabel } from '@/lib/scores'
 import { useIsChief } from '@/lib/queries/cycle-staff'
 import { useState } from 'react'
+import { cn } from '@/lib/utils'
 import Link from 'next/link'
 import { recordingEmbed } from '@/lib/recording-embed'
 import {
@@ -32,7 +33,11 @@ import type {
 import { useAnswerTags, useAnswers } from '@/lib/queries/answers'
 import { useApplicant } from '@/lib/queries/applicants'
 import { useInterviewComments } from '@/lib/queries/interview-comments'
-import { useInterview } from '@/lib/queries/interviews'
+import {
+  useApplicationInterviews,
+  useInterview,
+} from '@/lib/queries/interviews'
+import { conductHref } from '@/lib/queries/interview-board'
 import { useWorkflow } from '@/lib/queries/workflow'
 import { useQuestions } from '@/lib/queries/questions'
 import { useRecordingReviews } from '@/lib/queries/recording-reviews'
@@ -183,10 +188,17 @@ export function ApplicantOverview({
   const { data: writtenReviews = [], isLoading: writtenReviewsLoading } =
     useWrittenReviews(applicationId)
 
-  const { data: interview, isLoading: interviewLoading } =
-    useInterview(applicationId)
-  const { data: recordingReviews = [] } = useRecordingReviews(
+  const [pickedOption, setPickedOption] = useState<string>()
+  const { data: interviews = [] } = useApplicationInterviews(applicationId)
+  const { data: interview, isLoading: interviewLoading } = useInterview(
+    applicationId,
+    pickedOption
+  )
+  const { data: allRecordingReviews = [] } = useRecordingReviews(
     interview ? applicationId : ''
+  )
+  const recordingReviews = allRecordingReviews.filter(
+    (r) => r.interview_id === interview?.id
   )
   const { data: comments = [] } = useInterviewComments(applicationId)
   const { data: me } = useCurrentUser()
@@ -310,10 +322,28 @@ export function ApplicantOverview({
       {show('interview') && showInterview && (
         <Card className={SECTION_CLASS}>
           <div className="flex items-center justify-between gap-2">
-            <SectionLabel>Interview review</SectionLabel>
+            <span className="flex items-center gap-2">
+              <SectionLabel>Interview review</SectionLabel>
+              {interviews.length > 1 &&
+                interviews.map((iv) => (
+                  <button
+                    key={iv.id}
+                    type="button"
+                    onClick={() => setPickedOption(iv.route_option)}
+                    className={cn(
+                      'rounded border px-2 py-0.5 text-xs font-medium',
+                      iv.id === interview?.id
+                        ? 'border-ink bg-ink text-white'
+                        : 'text-text-muted hover:text-ink border-gray-200'
+                    )}
+                  >
+                    {iv.route_option || 'Interview'}
+                  </button>
+                ))}
+            </span>
             {canOpenInterview && (
               <Link
-                href={`/my-interviews/${applicationId}`}
+                href={conductHref(applicationId, interview?.route_option)}
                 className="text-ink text-xs hover:underline"
               >
                 Open interview page →

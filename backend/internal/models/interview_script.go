@@ -12,9 +12,11 @@ import (
 // through as json.RawMessage like every other JSONB field in this codebase;
 // the frontend pins their real shape.
 type InterviewScript struct {
-	ID                     string          `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	CycleID                string          `json:"cycle_id" gorm:"type:uuid;not null;uniqueIndex:interview_script_cycle_id_role_id_key,priority:1"`
-	RoleID                 string          `json:"role_id" gorm:"type:uuid;not null;uniqueIndex:interview_script_cycle_id_role_id_key,priority:2"`
+	ID      string `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	CycleID string `json:"cycle_id" gorm:"type:uuid;not null;uniqueIndex:interview_script_cycle_id_role_id_name_key,priority:1"`
+	RoleID  string `json:"role_id" gorm:"type:uuid;not null;uniqueIndex:interview_script_cycle_id_role_id_name_key,priority:2"`
+	// Name is empty for the opening's main script; extra scripts are named and assigned per interview.
+	Name                   string          `json:"name" gorm:"type:text;not null;default:'';uniqueIndex:interview_script_cycle_id_role_id_name_key,priority:3"`
 	IntroSpeech            string          `json:"intro_speech" gorm:"not null"`
 	RecordingReminder      string          `json:"recording_reminder" gorm:"not null"`
 	Questions              json.RawMessage `json:"questions" gorm:"serializer:jsonb;type:jsonb;not null"`

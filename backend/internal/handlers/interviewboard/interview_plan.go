@@ -18,12 +18,13 @@ var (
 )
 
 type facts struct {
-	roles     []string
-	staffSlot map[string]string
-	teamOf    map[string]string
-	appSlots  map[string][]string
-	panels    []models.InterviewPanelDetail
-	names     map[string]string
+	roles      []string
+	interviews map[string][]string
+	staffSlot  map[string]string
+	teamOf     map[string]string
+	appSlots   map[string][]string
+	panels     []models.InterviewPanelDetail
+	names      map[string]string
 }
 
 type options struct {
@@ -108,44 +109,48 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 		byPool[strings.Join(base, ",")] = len(openings)
 		openings = append(openings, interviewplan.Opening{RoleID: r, Units: units(base)})
 		noPanel := byPanel && len(openings[len(openings)-1].Units) == 0
-		for _, id := range sortedKeys(snap.Applicants) {
-			a := snap.Applicants[id]
+		for _, app := range sortedKeys(snap.Applicants) {
+			a := snap.Applicants[app]
 			if a.RoleID != r || !slices.Contains(stages, a.Stage) {
 				continue
 			}
-			eligible := snap.Openings.EligibleFor(r, id, kind)
-			key := strings.Join(eligible, ",")
-			i, ok := byPool[key]
-			if !ok {
-				i = len(openings)
-				byPool[key] = i
-				openings = append(openings, interviewplan.Opening{RoleID: r, Units: units(eligible)})
-				noPanel = noPanel || (byPanel && len(openings[i].Units) == 0)
-			}
-			have := len(a.Assigned[kind])
-			need := max(0, limit-have)
-			if byPanel {
-				need = 0
-				if have == 0 && limit > 0 {
-					need = 1
+			for _, option := range f.interviewsOf(app) {
+				id := unitKey(app, option)
+				assigned := a.Interviews[option][kind]
+				eligible := snap.Openings.EligibleForInterview(r, app, option, kind)
+				key := strings.Join(eligible, ",")
+				i, ok := byPool[key]
+				if !ok {
+					i = len(openings)
+					byPool[key] = i
+					openings = append(openings, interviewplan.Opening{RoleID: r, Units: units(eligible)})
+					noPanel = noPanel || (byPanel && len(openings[i].Units) == 0)
 				}
-			}
-			taken := map[string]bool{}
-			for _, k := range []models.StepKind{models.KindInterviewer, models.KindRecordingReviewer} {
-				for _, n := range a.Assigned[k] {
-					taken[n] = true
+				have := len(assigned)
+				need := max(0, limit-have)
+				if byPanel {
+					need = 0
+					if have == 0 && limit > 0 {
+						need = 1
+					}
 				}
+				taken := map[string]bool{}
+				for _, k := range []models.StepKind{models.KindInterviewer, models.KindRecordingReviewer} {
+					for _, n := range a.Assigned[k] {
+						taken[n] = true
+					}
+				}
+				bare[id] = taken
+				blocked := maps.Clone(taken)
+				for n := range a.Conflicted {
+					blocked[n] = blocked[n] || a.Conflicted[n]
+				}
+				if kind == models.KindRecordingReviewer {
+					loose[id] = maps.Clone(blocked)
+					blockTeammates(blocked, eligible, a.Interviews[option][models.KindInterviewer], f.teamOf)
+				}
+				openings[i].Applicants = append(openings[i].Applicants, interviewplan.Applicant{ID: id, Need: need, Blocked: blocked, Slots: f.appSlots[app], Assigned: assigned})
 			}
-			bare[id] = taken
-			blocked := maps.Clone(taken)
-			for n := range a.Conflicted {
-				blocked[n] = blocked[n] || a.Conflicted[n]
-			}
-			if kind == models.KindRecordingReviewer {
-				loose[id] = maps.Clone(blocked)
-				blockTeammates(blocked, eligible, a.Assigned[models.KindInterviewer], f.teamOf)
-			}
-			openings[i].Applicants = append(openings[i].Applicants, interviewplan.Applicant{ID: id, Need: need, Blocked: blocked, Slots: f.appSlots[id], Assigned: a.Assigned[kind]})
 		}
 		if noPanel {
 			*warnings = append(*warnings, fmt.Sprintf("No panel for opening %s is made only of its interviewers and within the interviewer count.", r))
@@ -178,16 +183,54 @@ func planKind(snap staffing.Snapshot, f facts, roles []string, kind models.StepK
 		if byPanel {
 			panelID = p.Unit.ID
 		}
+		app, option := splitKey(p.ApplicationID)
 		for _, n := range p.Unit.Members {
-			if err := snap.Check(p.ApplicationID, n, kind); err != nil && !staffing.OnlyConflict(err) {
+			if err := snap.CheckInterview(app, option, n, kind); err != nil && !staffing.OnlyConflict(err) {
 				continue
 			}
-			a := snap.Applicants[p.ApplicationID]
-			a.Assigned[kind] = append(a.Assigned[kind], n)
-			planned = append(planned, PlannedAssignment{ApplicationID: p.ApplicationID, Kind: kind, NUID: n, FullName: f.name(n), PanelID: panelID})
+			a := snap.Applicants[app]
+			if !slices.Contains(a.Assigned[kind], n) {
+				a.Assigned[kind] = append(a.Assigned[kind], n)
+			}
+			if a.Interviews[option] == nil {
+				a.Interviews[option] = map[models.StepKind][]string{}
+			}
+			a.Interviews[option][kind] = append(a.Interviews[option][kind], n)
+			planned = append(planned, PlannedAssignment{ApplicationID: app, RouteOption: option, Kind: kind, NUID: n, FullName: f.name(n), PanelID: panelID})
 		}
 	}
+	res.Short, res.NoSlotMatch = applications(res.Short), applications(res.NoSlotMatch)
 	return res, planned
+}
+
+// Each of an applicant's interviews plans as its own unit, keyed app id + option.
+func unitKey(app, option string) string {
+	if option == "" {
+		return app
+	}
+	return app + "|" + option
+}
+
+func splitKey(key string) (app, option string) {
+	app, option, _ = strings.Cut(key, "|")
+	return app, option
+}
+
+func applications(keys []string) []string {
+	out := []string{}
+	for _, k := range keys {
+		if app, _ := splitKey(k); !slices.Contains(out, app) {
+			out = append(out, app)
+		}
+	}
+	return out
+}
+
+func (f facts) interviewsOf(app string) []string {
+	if opts := f.interviews[app]; len(opts) > 0 {
+		return opts
+	}
+	return []string{""}
 }
 
 func panelUnits(f facts, eligible []string, limit int) []interviewplan.Unit {
@@ -216,9 +259,11 @@ func panelUnits(f facts, eligible []string, limit int) []interviewplan.Unit {
 func loads(snap staffing.Snapshot) map[models.StepKind]map[string]int {
 	out := map[models.StepKind]map[string]int{models.KindInterviewer: {}, models.KindRecordingReviewer: {}}
 	for _, a := range snap.Applicants {
-		for kind, m := range out {
-			for _, n := range a.Assigned[kind] {
-				m[n]++
+		for _, iv := range a.Interviews {
+			for kind, m := range out {
+				for _, n := range iv[kind] {
+					m[n]++
+				}
 			}
 		}
 	}

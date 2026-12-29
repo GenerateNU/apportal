@@ -18,7 +18,9 @@ func Route(api huma.API, db *gorm.DB) {
 	interviewAssignmentDB := interviewassignment.NewInterviewAssignmentDB(db)
 	interviewDB := NewInterviewDB(db)
 
-	registerInterviewScript(api, &interviewScriptService{workflow: workflow.NewService(db), access: access.NewChecker(db), interviewDB: interviewDB, roleDB: role.NewRoleDB(db)})
+	scripts := &interviewScriptService{workflow: workflow.NewService(db), access: access.NewChecker(db), interviewDB: interviewDB, roleDB: role.NewRoleDB(db)}
+	registerInterviewScript(api, scripts)
+	registerInterviewScripts(api, scripts)
 	registerInterview(api, &interviewService{access: access.NewChecker(db), applicationDB: applicationDB, interviewDB: interviewDB, interviewAssignmentDB: interviewAssignmentDB, workflow: workflow.NewService(db)})
 }
 

@@ -46,24 +46,57 @@ func boardApplicants(db *gorm.DB, cycleID, roleID string, history bool, limit in
 type boardPersonRow struct {
 	InterviewBoardPerson
 	ApplicationID string
+	RouteOption   string
 }
 
 func boardPeople(db *gorm.DB, table, nuidCol, doneExpr string, ids []string) (map[string][]InterviewBoardPerson, error) {
 	var rows []boardPersonRow
 	err := db.Table(table+" x").
-		Select("x.id AS assignment_id, i.application_id, x."+nuidCol+" AS nuid, COALESCE(u.full_name, x."+nuidCol+") AS full_name, "+doneExpr+" AS done").
+		Select("x.id AS assignment_id, i.application_id, i.route_option, x."+nuidCol+" AS nuid, COALESCE(u.full_name, x."+nuidCol+") AS full_name, "+doneExpr+" AS done").
 		Joins("JOIN interviews i ON i.id = x.interview_id").
 		Joins("LEFT JOIN users u ON u.nuid = x."+nuidCol).
 		Where("i.application_id IN ?", ids).Order("x.assigned_at").Order("x.id").Scan(&rows).Error
 	out := map[string][]InterviewBoardPerson{}
 	for _, r := range rows {
-		out[r.ApplicationID] = append(out[r.ApplicationID], r.InterviewBoardPerson)
+		k := unitKey(r.ApplicationID, r.RouteOption)
+		out[k] = append(out[k], r.InterviewBoardPerson)
 	}
 	return out, err
 }
 
+// interviewRows expands each applicant into a row per interview they get.
+func interviewRows(db *gorm.DB, rows []InterviewBoardRow) ([]InterviewBoardRow, error) {
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ApplicationID
+	}
+	var routes []models.InterviewRoute
+	if err := db.Select("application_id", "option").Where("application_id IN ?", ids).
+		Order("application_id, option").Find(&routes).Error; err != nil {
+		return nil, err
+	}
+	options := map[string][]string{}
+	for _, r := range routes {
+		options[r.ApplicationID] = append(options[r.ApplicationID], r.Option)
+	}
+	out := make([]InterviewBoardRow, 0, len(rows))
+	for _, r := range rows {
+		opts := options[r.ApplicationID]
+		if len(opts) == 0 {
+			opts = []string{""}
+		}
+		for _, opt := range opts {
+			r.RouteOption = opt
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 type interviewState struct {
 	ApplicationID string
+	RouteOption   string
+	ScriptID      *string
 	ScheduledAt   *time.Time
 	Started       bool
 	Done          bool
@@ -73,13 +106,13 @@ type interviewState struct {
 func interviewStates(db *gorm.DB, ids []string) (map[string]interviewState, error) {
 	var rows []interviewState
 	err := db.Table("interviews i").
-		Select(`i.application_id, i.scheduled_at, i.rating,
+		Select(`i.application_id, i.route_option, i.script_id, i.scheduled_at, i.rating,
 			(i.writeup IS NOT NULL OR i.rating IS NOT NULL OR i.notes_url IS NOT NULL) AS started,
 			i.submitted_at IS NOT NULL AS done`).
 		Where("i.application_id IN ?", ids).Scan(&rows).Error
 	out := make(map[string]interviewState, len(rows))
 	for _, r := range rows {
-		out[r.ApplicationID] = r
+		out[unitKey(r.ApplicationID, r.RouteOption)] = r
 	}
 	return out, err
 }
