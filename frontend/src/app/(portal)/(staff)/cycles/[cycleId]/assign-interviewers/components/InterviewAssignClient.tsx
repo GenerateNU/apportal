@@ -963,6 +963,7 @@ export function interviewStatus(r: InterviewEntry) {
   if (r.started) return 'In progress'
   if (r.scheduledAt)
     return `Scheduled ${formatDeadline(new Date(r.scheduledAt))}`
+  if (r.requestedAt) return 'Request sent'
   return 'Not scheduled'
 }
 

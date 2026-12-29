@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type MouseEvent } from 'react'
 import Link from 'next/link'
-import { Check, CheckCircle2, Clock, Mail } from 'lucide-react'
+import { Check, CheckCircle2, Clock, Mail, Send } from 'lucide-react'
 import { Tooltip } from '@/components/Tooltip'
 import { Badge } from '@/components/ui/badge'
 import { TABLE_ROW } from '@/components/ui/table-styles'
@@ -42,6 +42,8 @@ export function InterviewRow({
   email,
   stage,
   scheduledAt,
+  requestedAt,
+  onToggleRequested,
   state,
 }: {
   applicationId: string
@@ -51,6 +53,9 @@ export function InterviewRow({
   email?: string
   stage?: ApplicationStage
   scheduledAt?: string
+  requestedAt?: string
+  // Absent when the viewer can't mark it, e.g. a chief looking at someone else's queue.
+  onToggleRequested?: () => void
   state: ReviewState
 }) {
   const toast = useToast()
@@ -77,6 +82,12 @@ export function InterviewRow({
     }
   }
 
+  function toggleRequested(e: MouseEvent) {
+    e.preventDefault()
+    e.stopPropagation()
+    onToggleRequested?.()
+  }
+
   return (
     <Link
       href={`/my-interviews/${applicationId}`}
@@ -100,7 +111,7 @@ export function InterviewRow({
       )}
 
       <span className="text-text-subtle hidden text-xs sm:flex">
-        {scheduledAt && (
+        {scheduledAt ? (
           <Tooltip
             label={`Interview scheduled ${formatDeadline(new Date(scheduledAt))}`}
           >
@@ -109,6 +120,29 @@ export function InterviewRow({
               {shortDate(scheduledAt)}
             </span>
           </Tooltip>
+        ) : requestedAt ? (
+          <button
+            type="button"
+            onClick={toggleRequested}
+            disabled={!onToggleRequested}
+            title={`Request sent ${formatDeadline(new Date(requestedAt))}${onToggleRequested ? '. Click to undo.' : ''}`}
+            className="flex items-center gap-1 text-amber-700 enabled:hover:underline"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Sent
+          </button>
+        ) : (
+          onToggleRequested &&
+          state !== 'submitted' && (
+            <button
+              type="button"
+              onClick={toggleRequested}
+              title="Mark that you sent the applicant an interview request"
+              className="hover:text-ink underline-offset-2 hover:underline"
+            >
+              Mark sent
+            </button>
+          )
         )}
       </span>
 

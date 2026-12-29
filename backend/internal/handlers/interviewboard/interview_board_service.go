@@ -82,7 +82,7 @@ func (s *interviewBoardService) board(ctx context.Context, in *BoardInput) (*Boa
 		r := &rows[i]
 		k := unitKey(r.ApplicationID, r.RouteOption)
 		st := states[k]
-		r.ScheduledAt, r.Started, r.Done, r.Rating, r.ScriptID = st.ScheduledAt, st.Started, st.Done, st.Rating, st.ScriptID
+		r.RequestedAt, r.ScheduledAt, r.Started, r.Done, r.Rating, r.ScriptID = st.RequestedAt, st.ScheduledAt, st.Started, st.Done, st.Rating, st.ScriptID
 		r.Interviewers = orEmpty(interviewers[k])
 		for j := range r.Interviewers {
 			r.Interviewers[j].Done = st.Done

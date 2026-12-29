@@ -100,8 +100,11 @@ export function ReviewClient({
   )?.route_option
   const others = reviews.filter((r) => r.reviewer_nuid !== currentUser?.nuid)
   const access = useStaffAccess()
+  // A chief may have shared reviews already, so trust what came back.
   const peersHidden =
-    !access.isLoading && peerReviewsHidden(own, managesCycle(access, cycleId))
+    !access.isLoading &&
+    others.length === 0 &&
+    peerReviewsHidden(own, managesCycle(access, cycleId))
 
   // Applicant answers keyed by question id, for the read-only left panel.
   const answersByQuestionId = useMemo(

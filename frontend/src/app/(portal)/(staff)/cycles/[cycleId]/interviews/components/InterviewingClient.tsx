@@ -1,5 +1,6 @@
 'use client'
 
+import { ReviewSharing } from '../../components/ReviewSharing'
 import { ReturnerBadge } from '@/components/ReturnerBadge'
 import { useState } from 'react'
 import Link from 'next/link'
@@ -281,7 +282,9 @@ function Mine({
               ? 'In progress'
               : r.scheduledAt
                 ? interviewStatus(r)
-                : 'To be interviewed',
+                : r.requestedAt
+                  ? 'Request sent'
+                  : 'To be interviewed',
         })),
     })),
     ...roleIds.map((id) => ({
@@ -383,6 +386,7 @@ function Mine({
 
 const STATUS_GROUPS = [
   { label: 'Not scheduled', fill: 'bg-gray-200' },
+  { label: 'Request sent', fill: 'bg-gray-300' },
   { label: 'Scheduled', fill: 'bg-gray-400' },
   { label: 'Interviewed', fill: 'bg-ink' },
   { label: 'Reviewed', fill: 'bg-ink' },
@@ -394,18 +398,20 @@ function statsOf(rows: InterviewEntry[], withRecording: boolean) {
   const rank = (r: InterviewEntry) =>
     !r.done
       ? r.scheduledAt || r.started
-        ? 1
-        : 0
+        ? 2
+        : r.requestedAt
+          ? 1
+          : 0
       : withRecording && watched(r)
-        ? 3
-        : 2
+        ? 4
+        : 3
   const fill = (i: number) =>
-    i === 2 && withRecording ? 'bg-gray-600' : STATUS_GROUPS[i].fill
-  const groups = STATUS_GROUPS.slice(0, withRecording ? 4 : 3)
+    i === 3 && withRecording ? 'bg-gray-600' : STATUS_GROUPS[i].fill
+  const groups = STATUS_GROUPS.slice(0, withRecording ? 5 : 4)
     .map((g, i) => ({
       ...g,
       fill: fill(i),
-      label: i === 2 && withRecording ? 'Waiting on review' : g.label,
+      label: i === 3 && withRecording ? 'Waiting on review' : g.label,
       count: rows.filter((r) => rank(r) === i).length,
     }))
     .reverse()
@@ -414,7 +420,7 @@ function statsOf(rows: InterviewEntry[], withRecording: boolean) {
     fill,
     groups,
     done: rows.filter((r) => r.done).length,
-    unscheduled: rows.filter((r) => rank(r) === 0).length,
+    unscheduled: rows.filter((r) => rank(r) <= 1).length,
     reviews: rows.flatMap((r) => r.reviewers),
     noReviewer: rows.filter((r) => r.reviewers.length === 0).length,
   }
@@ -660,6 +666,9 @@ function RoleDetail({
           foot={<span>By interviewer</span>}
         />
       </div>
+      {withRecording && (
+        <ReviewSharing cycleId={cycleId} roleId={roleId} kind="recording" />
+      )}
 
       {view === 'ratings' ? (
         <RatingsByInterviewer rows={rows} onOpen={onOpen} />
@@ -756,6 +765,15 @@ function InterviewBadge({
         </span>
         <Badge className="bg-blue-50 text-blue-700">Scheduled</Badge>
       </span>
+    )
+  if (r.requestedAt)
+    return (
+      <Badge
+        className="bg-amber-50 text-amber-700"
+        title={`Request sent ${formatDeadline(new Date(r.requestedAt))}`}
+      >
+        Request sent
+      </Badge>
     )
   return <Badge className="text-text-muted">Not scheduled</Badge>
 }

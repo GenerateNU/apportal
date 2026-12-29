@@ -190,6 +190,7 @@ type Interview struct {
 	// RouteOption is the discipline this interview is for; empty when the applicant has one interview.
 	RouteOption  string     `json:"route_option" gorm:"type:text;not null;default:'';uniqueIndex:interviews_application_id_route_option_key,priority:2"`
 	ScriptID     *string    `json:"script_id,omitempty" gorm:"type:uuid" doc:"The script to use; empty means the opening's main script"`
+	RequestedAt  *time.Time `json:"requested_at,omitempty" doc:"When the interviewer sent the applicant an interview request"`
 	ScheduledAt  *time.Time `json:"scheduled_at,omitempty"`
 	ConductedAt  *time.Time `json:"conducted_at,omitempty"`
 	RecordingURL *string    `json:"recording_url,omitempty"`

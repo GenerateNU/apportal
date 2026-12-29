@@ -97,6 +97,7 @@ type interviewState struct {
 	ApplicationID string
 	RouteOption   string
 	ScriptID      *string
+	RequestedAt   *time.Time
 	ScheduledAt   *time.Time
 	Started       bool
 	Done          bool
@@ -106,7 +107,7 @@ type interviewState struct {
 func interviewStates(db *gorm.DB, ids []string) (map[string]interviewState, error) {
 	var rows []interviewState
 	err := db.Table("interviews i").
-		Select(`i.application_id, i.route_option, i.script_id, i.scheduled_at, i.rating,
+		Select(`i.application_id, i.route_option, i.script_id, i.requested_at, i.scheduled_at, i.rating,
 			(i.writeup IS NOT NULL OR i.rating IS NOT NULL OR i.notes_url IS NOT NULL) AS started,
 			i.submitted_at IS NOT NULL AS done`).
 		Where("i.application_id IN ?", ids).Scan(&rows).Error
