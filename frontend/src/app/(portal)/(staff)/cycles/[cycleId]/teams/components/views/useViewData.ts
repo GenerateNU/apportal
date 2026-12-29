@@ -13,6 +13,7 @@ import {
   useApplicationPage,
   type ApplicationListParams,
 } from '@/lib/queries/applications'
+import { CANDIDATE_STAGES } from '../candidateStages'
 
 export function useViewData({
   cycleId,
@@ -33,8 +34,7 @@ export function useViewData({
       ...req,
       cycle_id: cycleId,
       role_id: roleId,
-      // Compare candidates only ever looks at people in Decisions.
-      stages: 'selection',
+      stages: CANDIDATE_STAGES,
       answer_filters: req.answer_filters as AnswerFilterParam[] | undefined,
     }
   }, [config, cycleId, roleId])

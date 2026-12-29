@@ -9,6 +9,7 @@ import {
   type ViewConfig,
 } from '@/lib/candidate-views/config'
 import { useApplicationPage } from '@/lib/queries/applications'
+import { CANDIDATE_STAGES } from '../candidateStages'
 
 const DEBOUNCE_MS = 400
 
@@ -32,7 +33,7 @@ export function useMatchCount(
       answer_filters: filters.answer_filters as AnswerFilterParam[] | undefined,
       cycle_id: cycleId,
       role_id: roleId,
-      stages: 'selection',
+      stages: CANDIDATE_STAGES,
       limit: 1,
     },
     undefined,
