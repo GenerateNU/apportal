@@ -33,6 +33,7 @@ import { useViewData } from '../../components/views/useViewData'
 import { useViewFields } from '../../components/views/useViewFields'
 import { ViewBoard } from '../../components/views/ViewBoard'
 import { ViewTable } from '../../components/views/ViewTable'
+import { CANDIDATE_STAGES } from '../../components/candidateStages'
 
 const BY_INTERVIEW = 'interview'
 const BY_TEAMS = 'teams'
@@ -101,7 +102,7 @@ export function ApplicantExplorer({
   } = useApplicationFilters({ cycleId, defaultRoles, filters, setFilters })
   const filtering = filters.length > 0
   const { data: filtered = [], isLoading: filterLoading } = useApplications(
-    { cycle_id: cycleId, ...filterParams, stages: 'selection' },
+    { cycle_id: cycleId, ...filterParams, stages: CANDIDATE_STAGES },
     undefined,
     { enabled: filtering }
   )

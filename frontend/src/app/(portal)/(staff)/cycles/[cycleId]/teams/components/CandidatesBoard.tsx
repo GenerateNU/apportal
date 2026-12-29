@@ -19,6 +19,7 @@ import { useCycleTags } from '@/lib/queries/tags'
 import { cn } from '@/lib/utils'
 import { ApplicationDetail } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ApplicationDetail'
 import { matchesWanted, type ListAction } from './AddToMyList'
+import { CANDIDATE_STAGES } from './candidateStages'
 
 type Want = { team: string; rank: number }
 
@@ -48,7 +49,7 @@ export function CandidatesBoard({
   fullPageHref?: (applicationId: string) => string
 }) {
   const { data: fetched = [], isLoading } = useApplications(
-    { cycle_id: cycleId, ...filterParams, stages: 'selection' },
+    { cycle_id: cycleId, ...filterParams, stages: CANDIDATE_STAGES },
     undefined,
     { enabled: !!cycleId && !!roleId }
   )

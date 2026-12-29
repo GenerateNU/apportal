@@ -16,6 +16,7 @@ import { ApplicationDetail } from '@/app/(portal)/(staff)/cycles/[cycleId]/appli
 import { matchesWanted, type ListAction } from './AddToMyList'
 import type { ApplicationListParams } from '@/lib/queries/applications'
 import { useCycleHref } from '@/hooks/useCycleHref'
+import { CANDIDATE_STAGES } from './candidateStages'
 
 const RATING_ORDER = ['must_hire', 'great', 'good', 'neutral', 'do_not_hire']
 
@@ -40,7 +41,7 @@ export function CompareTable({
 }) {
   const toCycle = useCycleHref()
   const { data: fetched = [], isLoading } = useApplications(
-    { cycle_id: cycleId, ...filterParams, stages: 'selection' },
+    { cycle_id: cycleId, ...filterParams, stages: CANDIDATE_STAGES },
     undefined,
     { enabled: !!cycleId && !!roleId }
   )

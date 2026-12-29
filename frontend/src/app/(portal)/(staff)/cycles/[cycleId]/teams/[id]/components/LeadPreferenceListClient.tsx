@@ -32,6 +32,7 @@ import { CalendarDays, Clock, Users } from 'lucide-react'
 import { formatDeadline } from '@/lib/deadline'
 
 import { useDraftBoard } from '@/lib/queries/drafts'
+import { CANDIDATE_STAGES } from '../../components/candidateStages'
 export function LeadPreferenceListClient({
   id,
   embedded = false,
@@ -108,13 +109,13 @@ export function LeadPreferenceListClient({
       ? lockReason(roleIds[0])
       : undefined
   const { data: everyone = [] } = useApplications(
-    { cycle_id: cycleId, stages: 'selection' },
+    { cycle_id: cycleId, stages: CANDIDATE_STAGES },
     undefined,
     { enabled: !!cycleId && !role }
   )
 
   const { data: pool = [] } = useApplications(
-    { cycle_id: cycleId, role_id: role, stages: 'selection' },
+    { cycle_id: cycleId, role_id: role, stages: CANDIDATE_STAGES },
     undefined,
     { enabled: !!cycleId && !!role }
   )
