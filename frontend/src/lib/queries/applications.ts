@@ -302,7 +302,7 @@ export function useWithdrawApplication(cycleId: string) {
   })
 }
 
-// The flag lives on the applicant, so every list that shows their badge is stale.
+// The kind lives on this application; every list that shows its badge is stale.
 export function useSetReturner(applicationId: string, applicantNuid: string) {
   const queryClient = useQueryClient()
   return useMutation({
