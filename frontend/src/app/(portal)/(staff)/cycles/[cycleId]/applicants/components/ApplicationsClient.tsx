@@ -16,7 +16,8 @@ import {
 import { useCycleScope } from '@/hooks/useCycleScope'
 import { useMyCycles } from '@/lib/queries/cycle-staff'
 import { useCurrentUser } from '@/lib/queries/users'
-import { PAGE_SIZE } from './constants'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ORDERED_STAGES, PAGE_SIZE } from './constants'
 import {
   availabilityChips,
   availabilityOptionsFor,
@@ -48,6 +49,17 @@ const FILTERS_STORAGE_KEY = 'applications-filters-v3'
 type StoredFilters = {
   search: string
   filters: AnswerFilter[]
+  hideOut?: boolean
+}
+
+const OUT_STAGES = new Set(['rejected', 'withdrawn'])
+
+// A Stage chip that asks only for rejected or withdrawn wins over the toggle.
+function hidingOut(stages?: string): string | undefined {
+  const kept = (stages ? stages.split(',') : ORDERED_STAGES).filter(
+    (s) => !OUT_STAGES.has(s)
+  )
+  return kept.length > 0 ? kept.join(',') : stages
 }
 
 function defaultFilters(roleFilter?: string): AnswerFilter[] {
@@ -84,6 +96,7 @@ export function ApplicationsClient({
   const [filters, setFilters] = useState<AnswerFilter[]>(() =>
     defaultFilters(roleFilter)
   )
+  const [hideOut, setHideOut] = useState(false)
 
   // The search box stays instant while the request it drives waits for a
   // pause in typing.
@@ -125,6 +138,7 @@ export function ApplicationsClient({
       // Both, so a restored term doesn't fire a second query a debounce later.
       setSearch(stored.search ?? '')
       setDebouncedSearch(stored.search ?? '')
+      setHideOut(!!stored.hideOut)
       setSelectedApplicationId(null)
     },
     [roleFilter]
@@ -137,6 +151,7 @@ export function ApplicationsClient({
     {
       search: debouncedSearch,
       filters,
+      hideOut,
     },
     restoreFilters,
     !!activeCycle
@@ -171,10 +186,11 @@ export function ApplicationsClient({
     return {
       cycle_id: activeCycle,
       ...filterParams,
+      ...(hideOut && { stages: hidingOut(filterParams.stages) }),
       ...(debouncedSearch && { search: debouncedSearch }),
       limit: PAGE_SIZE,
     }
-  }, [activeCycle, debouncedSearch, filterParams, defaultRoles])
+  }, [activeCycle, debouncedSearch, filterParams, defaultRoles, hideOut])
 
   const {
     applications,
@@ -322,7 +338,9 @@ export function ApplicationsClient({
         <TableView
           fullPageHref={fullPageHref}
           applicants={filtered}
-          matchCount={filters.length > 0 || debouncedSearch ? total : undefined}
+          matchCount={
+            filters.length > 0 || debouncedSearch || hideOut ? total : undefined
+          }
           columns={columns}
           questionsByCycleRole={questionsByCycleRole}
           answersByApplicationId={answersByApplicationId}
@@ -343,13 +361,22 @@ export function ApplicationsClient({
           loadingMore={isFetchingNextPage}
           onLoadMore={fetchNextPage}
           search={
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder="Search name or NUID..."
-              size="sm"
-              className="sm:w-60"
-            />
+            <div className="flex flex-wrap items-center gap-4">
+              <SearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Search name or NUID..."
+                size="sm"
+                className="sm:w-60"
+              />
+              <label className="text-text-muted flex cursor-pointer items-center gap-2 text-sm whitespace-nowrap">
+                <Checkbox
+                  checked={hideOut}
+                  onCheckedChange={(v) => setHideOut(v === true)}
+                />
+                Hide rejected &amp; withdrawn
+              </label>
+            </div>
           }
         />
       </div>

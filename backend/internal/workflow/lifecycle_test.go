@@ -93,7 +93,7 @@ func TestLifecycleUnlocksForChiefsAndLeads(t *testing.T) {
 	f.SetRelease(swe, models.StepInterviews, past)
 	wantChief(t, stage, f, interviews, PageInterviewProgress, true)
 	wantLead(t, stage, leadTasks(f, counts), leadView{
-		TaskInterview: StatusOpen, TaskRecordingReview: StatusOpen, TaskPreferenceList: StatusLocked,
+		TaskInterview: StatusOpen, TaskRecordingReview: StatusOpen, TaskPreferenceList: StatusOpen,
 	})
 
 	stage = "interviews done"

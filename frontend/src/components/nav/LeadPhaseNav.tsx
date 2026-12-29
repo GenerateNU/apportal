@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Check, Lock, Users } from 'lucide-react'
+import { Check, Lock, Star, Users, type LucideIcon } from 'lucide-react'
 import { Tooltip } from '@/components/Tooltip'
 import { useCycleScope } from '@/hooks/useCycleScope'
 import {
@@ -45,11 +45,13 @@ export function LeadPhaseNav({ collapsed }: { collapsed?: boolean }) {
   }
 
   const applicantsActive = isNavItemActive(pathname, '/cycle/applicants')
+  const ratingsActive = isNavItemActive(pathname, '/cycle/interview-ratings')
 
   // e.g. an admin when no chief cycle exists yet.
   if (!cycleId) return null
   // Open at every phase: applicants can be browsed before reviews start.
   const applicantsHref = cycleHref(cycleId, '/cycle/applicants')
+  const ratingsHref = cycleHref(cycleId, '/cycle/interview-ratings')
 
   if (collapsed) {
     return (
@@ -66,6 +68,20 @@ export function LeadPhaseNav({ collapsed }: { collapsed?: boolean }) {
             )}
           >
             <Users size={18} />
+          </Link>
+        </Tooltip>
+        <Tooltip label="Interview ratings">
+          <Link
+            href={ratingsHref}
+            aria-label="Interview ratings"
+            className={cn(
+              'flex size-9 items-center justify-center',
+              ratingsActive
+                ? 'bg-ink text-white'
+                : 'text-ink/60 hover:bg-gray-100'
+            )}
+          >
+            <Star size={18} />
           </Link>
         </Tooltip>
         {phases.map((p, i) => {
@@ -103,23 +119,18 @@ export function LeadPhaseNav({ collapsed }: { collapsed?: boolean }) {
       <CycleSwitcher mode="lead" />
       <div className="mt-2 flex flex-col">
         <ol className="flex flex-col">
-          <li>
-            <Link href={applicantsHref} className="block">
-              <span
-                className={cn(
-                  'relative flex items-center gap-2.5 px-3 py-1.5 text-sm transition-colors',
-                  applicantsActive
-                    ? 'text-ink before:bg-ink bg-gray-100 font-semibold before:absolute before:inset-y-1 before:left-0 before:w-[3px]'
-                    : 'text-ink/70 hover:text-ink font-medium hover:bg-gray-50'
-                )}
-              >
-                <span className="flex size-5 shrink-0 items-center justify-center">
-                  <Users size={14} className="text-ink/60" />
-                </span>
-                <span className="flex-1 truncate">Applicants</span>
-              </span>
-            </Link>
-          </li>
+          <PageLink
+            href={applicantsHref}
+            active={applicantsActive}
+            icon={Users}
+            label="Applicants"
+          />
+          <PageLink
+            href={ratingsHref}
+            active={ratingsActive}
+            icon={Star}
+            label="Interview ratings"
+          />
           {phases.map((p, i) => {
             const active = isActive(p)
             const locked = p.status === 'locked'
@@ -181,5 +192,37 @@ export function LeadPhaseNav({ collapsed }: { collapsed?: boolean }) {
         </ol>
       </div>
     </div>
+  )
+}
+
+function PageLink({
+  href,
+  active,
+  icon: Icon,
+  label,
+}: {
+  href: string
+  active: boolean
+  icon: LucideIcon
+  label: string
+}) {
+  return (
+    <li>
+      <Link href={href} className="block">
+        <span
+          className={cn(
+            'relative flex items-center gap-2.5 px-3 py-1.5 text-sm transition-colors',
+            active
+              ? 'text-ink before:bg-ink bg-gray-100 font-semibold before:absolute before:inset-y-1 before:left-0 before:w-[3px]'
+              : 'text-ink/70 hover:text-ink font-medium hover:bg-gray-50'
+          )}
+        >
+          <span className="flex size-5 shrink-0 items-center justify-center">
+            <Icon size={14} className="text-ink/60" />
+          </span>
+          <span className="flex-1 truncate">{label}</span>
+        </span>
+      </Link>
+    </li>
   )
 }

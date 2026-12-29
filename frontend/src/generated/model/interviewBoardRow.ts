@@ -8,6 +8,7 @@ A write the workflow flags as an override or destructive answers 409 with an err
  * OpenAPI spec version: 0.1.0
  */
 import type { InterviewBoardRowInterviewers } from './interviewBoardRowInterviewers';
+import type { InterviewBoardRowRating } from './interviewBoardRowRating';
 import type { InterviewBoardRowRecordingReviewers } from './interviewBoardRowRecordingReviewers';
 import type { InterviewBoardRowReturnerKind } from './interviewBoardRowReturnerKind';
 import type { InterviewBoardRowSlotIds } from './interviewBoardRowSlotIds';
@@ -21,6 +22,8 @@ export interface InterviewBoardRow {
   email: string;
   full_name: string;
   interviewers: InterviewBoardRowInterviewers;
+  /** The interview's rating, even before it's submitted */
+  rating?: InterviewBoardRowRating;
   recording_reviewers: InterviewBoardRowRecordingReviewers;
   returner: boolean;
   returner_kind: InterviewBoardRowReturnerKind;

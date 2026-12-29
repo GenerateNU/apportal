@@ -193,7 +193,11 @@ func (f *CycleState) taskOpen(kind TaskKind, role string) (bool, string) {
 	s := taskSteps[kind]
 	switch kind {
 	case TaskPreferenceList:
-		return f.reached(s), "Opens once interviews are done."
+		// Teams build their lists while interviews are still running.
+		if f.Enabled[models.StepInterviews] {
+			return f.reached(s) || f.releasedFor(role, models.StepInterviews), "Opens once interviews are released."
+		}
+		return f.reached(s), "Opens once the step before Decisions is done."
 	case TaskDraft:
 		return true, ""
 	case TaskFeedback:

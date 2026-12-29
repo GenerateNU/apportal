@@ -97,3 +97,35 @@ func TestBoardApplicantsPages(t *testing.T) {
 		t.Fatalf("%d pages covered %d of 5", pages, len(seen))
 	}
 }
+
+func TestInterviewStatesCarryRating(t *testing.T) {
+	db := testutil.TestDB(t)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if err := db.Exec(sql, args...).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	branch, cycle, role := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	exec("INSERT INTO branches (id, name) VALUES (?, ?)", branch, "test-"+branch)
+	exec("INSERT INTO cycles (id, branch_id, name, status, application_type) VALUES (?, ?, 'Test', 'open', 'member')", cycle, branch)
+	exec("INSERT INTO roles (id, cycle_id, name) VALUES (?, ?, 'Engineer')", role, cycle)
+	ids := []string{}
+	for _, rating := range []any{"great", nil} {
+		n, id := "t"+uuid.NewString()[:12], uuid.NewString()
+		exec("INSERT INTO users (nuid, email, full_name) VALUES (?, ?, ?)", n, n+"@test.example", n)
+		exec("INSERT INTO applications (id, cycle_id, user_nuid, role_id, stage) VALUES (?, ?, ?, ?, 'interview')", id, cycle, n, role)
+		exec("INSERT INTO interviews (application_id, rating) VALUES (?, ?)", id, rating)
+		ids = append(ids, id)
+	}
+	states, err := interviewStates(db, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := states[ids[0]].Rating; r == nil || *r != "great" || !states[ids[0]].Started {
+		t.Errorf("rated: %+v", states[ids[0]])
+	}
+	if states[ids[1]].Rating != nil {
+		t.Errorf("unrated: %+v", states[ids[1]])
+	}
+}

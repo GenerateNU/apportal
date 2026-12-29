@@ -34,7 +34,8 @@ import type {
   GetInterviewBoardParams,
   InterviewPlan,
   ListAssignableStaff200,
-  ListAssignableStaffParams
+  ListAssignableStaffParams,
+  RatingsOutputBody
 } from '.././model';
 
 import { customInstance } from '../../lib/api/orval-mutator';
@@ -339,4 +340,95 @@ export const useAutoPlanInterviews = <TError = ErrorModel | ErrorModel | ErrorMo
 
       return useMutation(mutationOptions, queryClient);
     }
+    /**
+ * Any staff on the cycle. Includes applicants who have since moved on, been rejected or withdrawn.
+ * @summary Every interviewed applicant's rating and interviewers
+ */
+export const listInterviewRatings = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<RatingsOutputBody>(
+      {url: `/cycles/${id}/interview-ratings`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListInterviewRatingsQueryKey = (id?: string,) => {
+    return [
+    `/cycles/${id}/interview-ratings`
+    ] as const;
+    }
+
     
+export const getListInterviewRatingsQueryOptions = <TData = Awaited<ReturnType<typeof listInterviewRatings>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewRatings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInterviewRatingsQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInterviewRatings>>> = ({ signal }) => listInterviewRatings(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInterviewRatings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListInterviewRatingsQueryResult = NonNullable<Awaited<ReturnType<typeof listInterviewRatings>>>
+export type ListInterviewRatingsQueryError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+
+export function useListInterviewRatings<TData = Awaited<ReturnType<typeof listInterviewRatings>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewRatings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInterviewRatings>>,
+          TError,
+          Awaited<ReturnType<typeof listInterviewRatings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInterviewRatings<TData = Awaited<ReturnType<typeof listInterviewRatings>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewRatings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInterviewRatings>>,
+          TError,
+          Awaited<ReturnType<typeof listInterviewRatings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInterviewRatings<TData = Awaited<ReturnType<typeof listInterviewRatings>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewRatings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Every interviewed applicant's rating and interviewers
+ */
+
+export function useListInterviewRatings<TData = Awaited<ReturnType<typeof listInterviewRatings>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewRatings>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListInterviewRatingsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+

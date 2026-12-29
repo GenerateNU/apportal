@@ -50,6 +50,7 @@ import {
 import { TruncatedText } from '@/components/ui/truncated-name'
 import { useCycleHref } from '@/hooks/useCycleHref'
 import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { RatingsByInterviewer, ratingBar } from './RatingsByInterviewer'
 import { StopRowClick } from '../../components/PositionList'
 import {
   ListHead,
@@ -503,7 +504,7 @@ function Everyone({
   )
 }
 
-type ProgressView = 'applicants' | 'interviewers' | 'reviewers'
+type ProgressView = 'applicants' | 'interviewers' | 'reviewers' | 'ratings'
 
 function RoleDetail({
   cycleId,
@@ -561,7 +562,7 @@ function RoleDetail({
         role="tablist"
         className={cn(
           'grid border border-gray-200 bg-white',
-          withRecording ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+          withRecording ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
         )}
       >
         <ViewCell
@@ -642,9 +643,25 @@ function RoleDetail({
             }
           />
         )}
+        <ViewCell
+          active={view === 'ratings'}
+          onSelect={() => onView('ratings')}
+          title="Ratings"
+          value={
+            <Ratio
+              done={rows.filter((r) => r.rating).length}
+              total={rows.length}
+              unit="rated"
+            />
+          }
+          bar={ratingBar(rows)}
+          foot={<span>By interviewer</span>}
+        />
       </div>
 
-      {view === 'applicants' ? (
+      {view === 'ratings' ? (
+        <RatingsByInterviewer rows={rows} onOpen={onOpen} />
+      ) : view === 'applicants' ? (
         <Card padding="none">
           <ListHead>
             <span className="w-44">Applicant</span>
