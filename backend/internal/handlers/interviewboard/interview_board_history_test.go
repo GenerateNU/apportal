@@ -31,7 +31,7 @@ func TestBoardHistoryKeepsInterviewedApplicants(t *testing.T) {
 		return id
 	}
 	flagged := app("interview", false)
-	exec("UPDATE users SET returner_kind = 'generate' WHERE nuid = (SELECT user_nuid FROM applications WHERE id = ?)", flagged)
+	exec("UPDATE applications SET returner_kind = 'generate' WHERE id = ?", flagged)
 	app("selection", true)
 	app("rejected", false)
 	withdrawn := app("withdrawn", false)

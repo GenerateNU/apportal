@@ -56,14 +56,14 @@ func (a *ApplicationDB) GetApplication(ctx context.Context, id string) (models.A
 	return app, utils.DBErr(err)
 }
 
-// SetReturner sets the applicant's hand-set kind (nil clears it) and returns the application with its flags rederived.
+// SetReturner sets this application's kind (nil clears it) and returns it with its flags rederived.
 func (a *ApplicationDB) SetReturner(ctx context.Context, id string, kind *models.ReturnerKind) (models.Application, error) {
+	if err := a.db.WithContext(ctx).Model(&models.Application{}).Where("id = ?", id).
+		UpdateColumn("returner_kind", kind).Error; err != nil {
+		return models.Application{}, err
+	}
 	app, err := a.GetApplication(ctx, id)
 	if err != nil {
-		return app, err
-	}
-	if err := a.db.WithContext(ctx).Model(&models.User{}).Where("nuid = ?", app.UserNUID).
-		UpdateColumn("returner_kind", kind).Error; err != nil {
 		return app, err
 	}
 	return app, a.FillReturner(ctx, &app)
@@ -71,8 +71,8 @@ func (a *ApplicationDB) SetReturner(ctx context.Context, id string, kind *models
 
 func (a *ApplicationDB) FillReturner(ctx context.Context, app *models.Application) error {
 	return a.db.WithContext(ctx).Table("applications a").
-		Select(utils.ReturnerSQL("a", "u")+" AS returner, "+utils.RoleReturnerSQL("a")+" AS role_returner, u.returner_kind").
-		Joins("JOIN users u ON u.nuid = a.user_nuid").Where("a.id = ?", app.ID).
+		Select(utils.ReturnerSQL("a")+" AS returner, "+utils.RoleReturnerSQL("a")+" AS role_returner, a.returner_kind").
+		Where("a.id = ?", app.ID).
 		Row().Scan(&app.Returner, &app.RoleReturner, &app.ReturnerKind)
 }
 
@@ -131,7 +131,7 @@ func (a *ApplicationDB) ListApplicationsPage(ctx context.Context, f ApplicationF
 }
 
 var listedColumns = "a.id, a.cycle_id, a.user_nuid, a.role_id, a.stage, a.availability, a.resume_url, a.submitted_at, a.updated_at, a.tag_ids, u.full_name, u.email, " +
-	utils.ReturnerSQL("a", "u") + " AS returner, " + utils.RoleReturnerSQL("a") + " AS role_returner, u.returner_kind"
+	utils.ReturnerSQL("a") + " AS returner, " + utils.RoleReturnerSQL("a") + " AS role_returner, a.returner_kind"
 
 func listApplicationsQuery(db *gorm.DB, f ApplicationFilter) *gorm.DB {
 	if f.Sort != nil {
@@ -238,9 +238,9 @@ func applicationsFrom(db *gorm.DB, f ApplicationFilter, scope applicationFilterS
 	}
 	switch f.Returner {
 	case ReturnerAny:
-		q = q.Where(utils.ReturnerSQL("a", "u"))
+		q = q.Where(utils.ReturnerSQL("a"))
 	case ReturnerNone:
-		q = q.Where("NOT " + utils.ReturnerSQL("a", "u"))
+		q = q.Where("NOT " + utils.ReturnerSQL("a"))
 	case ReturnerSameRole:
 		q = q.Where(utils.RoleReturnerSQL("a"))
 	}

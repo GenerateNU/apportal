@@ -17,7 +17,7 @@ func TestReturnerComesFromHistoryOrTheFlag(t *testing.T) {
 	sameRole, otherRole := "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"
 	f.exec("INSERT INTO applications (id, cycle_id, user_nuid, role_id, stage, submitted_at) VALUES (?, ?, ?, ?, 'submitted', now()), (?, ?, ?, ?, 'submitted', now())",
 		sameRole, f.cycleA, alum, f.roleA, otherRole, f.cycleA, alum, f.roleA2)
-	f.exec("UPDATE users SET returner_kind = 'generate' WHERE nuid = (SELECT user_nuid FROM applications WHERE id = ?)", f.apps[1])
+	f.exec("UPDATE applications SET returner_kind = 'generate' WHERE id = ?", f.apps[1])
 
 	check := func(filter application.ReturnerFilter, want map[string][2]bool) {
 		t.Helper()
@@ -80,4 +80,18 @@ func TestReturnerComesFromHistoryOrTheFlag(t *testing.T) {
 
 	f.exec("UPDATE cycles SET created_at = now() + interval '1 year' WHERE id = ?", f.cycleB)
 	check(application.ReturnerAny, map[string][2]bool{f.apps[1]: all[f.apps[1]]})
+
+	// One person, two applications, two different kinds.
+	gen, sw := models.Returner, models.ReturnerSoftware
+	_, err = appDB.SetReturner(context.Background(), sameRole, &gen)
+	f.must(err)
+	_, err = appDB.SetReturner(context.Background(), otherRole, &sw)
+	f.must(err)
+	for id, want := range map[string]string{sameRole: "generate", otherRole: "software"} {
+		app := models.Application{ID: id}
+		f.must(appDB.FillReturner(context.Background(), &app))
+		if kindOf(app) != want {
+			t.Errorf("app %s: kind %q, want %q (kinds must not leak between one person's applications)", id, kindOf(app), want)
+		}
+	}
 }
