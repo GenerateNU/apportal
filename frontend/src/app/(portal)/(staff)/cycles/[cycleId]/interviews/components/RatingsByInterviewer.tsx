@@ -2,7 +2,7 @@
 
 import { Card } from '@/components/ui/card'
 import type { InterviewRating } from '@/lib/api/types'
-import type { InterviewEntry } from '@/lib/queries/interview-board'
+import type { RatingEntry } from '@/lib/queries/interview-board'
 import { RATING_COLORS, RATING_LABEL } from '@/lib/interview-ratings'
 import { cn } from '@/lib/utils'
 import { ListHead } from '../../components/ProgressCells'
@@ -28,7 +28,7 @@ const GRID =
 
 const OUT = new Set(['rejected', 'withdrawn'])
 
-export function ratingBar(rows: InterviewEntry[]) {
+export function ratingBar(rows: RatingEntry[]) {
   return [
     ...ORDER.map((r) => ({
       label: RATING_LABEL[r],
@@ -47,10 +47,10 @@ export function RatingsByInterviewer({
   rows,
   onOpen,
 }: {
-  rows: InterviewEntry[]
+  rows: RatingEntry[]
   onOpen: (applicationId: string) => void
 }) {
-  const people = new Map<string, { name: string; rows: InterviewEntry[] }>()
+  const people = new Map<string, { name: string; rows: RatingEntry[] }>()
   for (const r of rows)
     for (const x of r.interviewers) {
       const p = people.get(x.nuid) ?? { name: x.name, rows: [] }

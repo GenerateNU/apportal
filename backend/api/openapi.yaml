@@ -3183,6 +3183,55 @@ components:
         - ranked
         - created_at
       type: object
+    InterviewRatingRow:
+      additionalProperties: false
+      properties:
+        application_id:
+          type: string
+        done:
+          description: Interview submitted
+          type: boolean
+        full_name:
+          type: string
+        interviewers:
+          items:
+            $ref: "#/components/schemas/RatingInterviewer"
+          type:
+            - array
+            - "null"
+        rating:
+          enum:
+            - do_not_hire
+            - neutral
+            - good
+            - great
+            - must_hire
+          type: string
+        role_id:
+          type: string
+        stage:
+          enum:
+            - draft
+            - submitted
+            - lead_review
+            - chief_review
+            - interview
+            - interview_scheduled
+            - interview_conducted
+            - interview_review
+            - selection
+            - accepted
+            - rejected
+            - withdrawn
+          type: string
+      required:
+        - application_id
+        - full_name
+        - role_id
+        - stage
+        - done
+        - interviewers
+      type: object
     InterviewReviewerDetail:
       additionalProperties: false
       properties:
@@ -4606,6 +4655,36 @@ components:
         - review_question_id
         - avg_score
         - count
+      type: object
+    RatingInterviewer:
+      additionalProperties: false
+      properties:
+        full_name:
+          type: string
+        nuid:
+          type: string
+      required:
+        - nuid
+        - full_name
+      type: object
+    RatingsOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/RatingsOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        rows:
+          items:
+            $ref: "#/components/schemas/InterviewRatingRow"
+          type:
+            - array
+            - "null"
+      required:
+        - rows
       type: object
     RejectManyInputBody:
       additionalProperties: false
@@ -12354,6 +12433,58 @@ paths:
       summary: Create an interview form question
       tags:
         - Interview forms
+  /cycles/{id}/interview-ratings:
+    get:
+      description: Any staff on the cycle. Includes applicants who have since moved on, been rejected or withdrawn.
+      operationId: list-interview-ratings
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RatingsOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Every interviewed applicant's rating and interviewers
+      tags:
+        - Interview planning
   /cycles/{id}/interview-reviewers:
     delete:
       description: Chief only. Skips reviewers who have already submitted.

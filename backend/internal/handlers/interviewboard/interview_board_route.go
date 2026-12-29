@@ -24,6 +24,12 @@ func register(api huma.API, s *interviewBoardService) {
 		Tags:        tags, Errors: errs,
 	}, s.board)
 	huma.Register(api, huma.Operation{
+		OperationID: "list-interview-ratings", Method: http.MethodGet, Path: "/cycles/{id}/interview-ratings",
+		Summary:     "Every interviewed applicant's rating and interviewers",
+		Description: "Any staff on the cycle. Includes applicants who have since moved on, been rejected or withdrawn.",
+		Tags:        tags, Errors: errs,
+	}, s.ratings)
+	huma.Register(api, huma.Operation{
 		OperationID: "auto-plan-interviews", Method: http.MethodPost, Path: "/cycles/{id}/interview-plan/auto",
 		Summary: "Plan interviewers (and optionally recording reviewers) for the openings",
 		Description: "Chief or admin. Fills each applicant up to the cycle's counts, balanced across openings, from each opening's team, " +

@@ -10,6 +10,7 @@ import {
 import {
   autoPlanInterviews,
   getInterviewBoard,
+  listInterviewRatings,
 } from '@/generated/interview-planning/interview-planning'
 import type { InterviewBoardRow } from '@/generated/model/interviewBoardRow'
 import type { InterviewPlan } from '@/generated/model/interviewPlan'
@@ -82,6 +83,34 @@ export function useInterviewBoard(
         reviewers: people(r.recording_reviewers),
         available: r.slot_ids ?? [],
       })),
+    enabled: !!cycleId,
+  })
+}
+
+export type RatingEntry = Pick<
+  InterviewEntry,
+  'applicationId' | 'name' | 'roleId' | 'stage' | 'rating' | 'done'
+> & { interviewers: { nuid: string; name: string }[] }
+
+// The ratings slice of the board, readable by leads too.
+export function useInterviewRatings(cycleId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.interviewBoard.detail(cycleId), 'ratings'],
+    queryFn: async () =>
+      ((await listInterviewRatings(cycleId))?.rows ?? []).map(
+        (r): RatingEntry => ({
+          applicationId: r.application_id,
+          name: r.full_name,
+          roleId: r.role_id,
+          stage: r.stage,
+          rating: r.rating,
+          done: r.done,
+          interviewers: (r.interviewers ?? []).map((x) => ({
+            nuid: x.nuid,
+            name: x.full_name,
+          })),
+        })
+      ),
     enabled: !!cycleId,
   })
 }

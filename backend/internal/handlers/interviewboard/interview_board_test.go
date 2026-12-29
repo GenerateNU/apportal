@@ -47,6 +47,18 @@ func TestPermissions(t *testing.T) {
 	}
 }
 
+func TestRatingsOpenToLeads(t *testing.T) {
+	want := accesstest.Want{}
+	for k, v := range accesstest.Managers {
+		want[k] = v
+	}
+	want[accesstest.LeadOnCycle.Name] = accesstest.Allow
+	accesstest.Run(t, want, func(ctx context.Context, gate access.Gate) error {
+		_, err := newService(gate, accesstest.DB(t)).ratings(ctx, &RatingsInput{ID: accesstest.CycleID})
+		return err
+	})
+}
+
 func TestMalformedInput(t *testing.T) {
 	ctx := testutil.WithActor(*accesstest.Admin.Actor)
 	s := newService(&accesstest.Recorder{Static: accesstest.Fixture()}, accesstest.DB(t))
