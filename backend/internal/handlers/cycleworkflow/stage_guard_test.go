@@ -59,8 +59,19 @@ func TestInterviewWriteupMove(t *testing.T) {
 	f := newFixture(t)
 	apps := application.NewApplicationDB(f.db)
 	moving := f.application(f.cycleA, f.roleA, models.StageInterviewConducted)
+	f.exec("INSERT INTO interviews (application_id, submitted_at) VALUES (?, now())", moving)
 	f.must(apps.AdvanceApplicationToInterviewReview(f.as(f.leadA), moving))
 	f.wantStage(moving, models.StageInterviewReview)
+
+	// Interviewing for two disciplines, it waits for both write-ups.
+	both := f.application(f.cycleA, f.roleA, models.StageInterviewConducted)
+	f.exec("INSERT INTO interview_routes (application_id, option, set_by) VALUES (?, 'ME', ?), (?, 'ID', ?)", both, f.chiefA.NUID, both, f.chiefA.NUID)
+	f.exec("INSERT INTO interviews (application_id, route_option, submitted_at) VALUES (?, 'ME', now())", both)
+	f.must(apps.AdvanceApplicationToInterviewReview(f.as(f.leadA), both))
+	f.wantStage(both, models.StageInterviewConducted)
+	f.exec("INSERT INTO interviews (application_id, route_option, submitted_at) VALUES (?, 'ID', now())", both)
+	f.must(apps.AdvanceApplicationToInterviewReview(f.as(f.leadA), both))
+	f.wantStage(both, models.StageInterviewReview)
 
 	frozen := f.application(f.cycleA, f.roleA, models.StageInterview)
 	f.freeze(f.roleA, models.StepDecisions)

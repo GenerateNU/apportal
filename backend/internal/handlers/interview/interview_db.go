@@ -13,6 +13,7 @@ import (
 	"github.com/GenerateNU/apportal/backend/internal/handlers/interviewassignment"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/user"
 	"github.com/GenerateNU/apportal/backend/internal/models"
+	"github.com/GenerateNU/apportal/backend/internal/staffing"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
 )
 
@@ -26,8 +27,27 @@ func NewInterviewDB(db *gorm.DB) *InterviewDB {
 	return &InterviewDB{db: db, users: user.NewUserDB(db), assignments: interviewassignment.NewInterviewAssignmentDB(db)}
 }
 
-func (i *InterviewDB) SaveInterview(ctx context.Context, in InterviewUpsert, check func(tx *gorm.DB, current *models.Interview) error, after func(tx *gorm.DB) error) error {
-	return i.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+var errNotYourInterview = errors.New("you aren't an interviewer on this interview")
+
+// interviewOption is the interview a save goes to: the one asked for, else the one the actor interviews on, else the only one.
+func interviewOption(tx *gorm.DB, applicationID, asked, nuid string) (string, error) {
+	if asked == "" {
+		var mine []string
+		if err := tx.Table("interviews i").Joins("JOIN interviewers x ON x.interview_id = i.id").
+			Where("i.application_id = ? AND x.interviewer_nuid = ?", applicationID, nuid).
+			Pluck("i.route_option", &mine).Error; err != nil {
+			return "", err
+		}
+		if len(mine) == 1 {
+			asked = mine[0]
+		}
+	}
+	return staffing.InterviewOptionFor(tx, applicationID, asked)
+}
+
+func (i *InterviewDB) SaveInterview(ctx context.Context, in InterviewUpsert, check func(tx *gorm.DB, current *models.Interview) error, after func(tx *gorm.DB) error) (string, error) {
+	var option string
+	err := i.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var app models.Application
 		if err := tx.Select("id", "cycle_id").Where("id = ?", in.ApplicationID).Take(&app).Error; err != nil {
 			return utils.DBErr(err)
@@ -38,20 +58,36 @@ func (i *InterviewDB) SaveInterview(ctx context.Context, in InterviewUpsert, che
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", app.ID).Take(&app).Error; err != nil {
 			return err
 		}
+		var err error
+		if option, err = interviewOption(tx, in.ApplicationID, in.RouteOption, in.InterviewerNUID); err != nil {
+			return err
+		}
 		var rows []models.Interview
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("application_id = ?", in.ApplicationID).Find(&rows).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("application_id = ? AND route_option = ?", in.ApplicationID, option).Find(&rows).Error; err != nil {
 			return err
 		}
 		var current *models.Interview
 		if len(rows) > 0 {
 			current = &rows[0]
 		}
+		if in.AssignedOnly {
+			var n int64
+			if current != nil {
+				if err := tx.Model(&models.Interviewer{}).
+					Where("interview_id = ? AND interviewer_nuid = ?", current.ID, in.InterviewerNUID).Count(&n).Error; err != nil {
+					return err
+				}
+			}
+			if n == 0 {
+				return errNotYourInterview
+			}
+		}
 		if err := check(tx, current); err != nil {
 			return err
 		}
 		var questions map[string]models.InterviewQuestion
 		if len(in.Answers) > 0 || in.Submit {
-			var err error
 			if questions, err = interviewQuestionsForApplication(tx, in.ApplicationID); err != nil {
 				return err
 			}
@@ -70,7 +106,7 @@ func (i *InterviewDB) SaveInterview(ctx context.Context, in InterviewUpsert, che
 			updates["submitted_at"] = gorm.Expr("COALESCE(submitted_at, NOW())")
 		}
 		if current == nil {
-			current = &models.Interview{ApplicationID: in.ApplicationID}
+			current = &models.Interview{ApplicationID: in.ApplicationID, RouteOption: option}
 			if err := tx.Create(current).Error; err != nil {
 				return err
 			}
@@ -85,12 +121,13 @@ func (i *InterviewDB) SaveInterview(ctx context.Context, in InterviewUpsert, che
 		}
 		if len(updates) > 0 {
 			updates["updated_at"] = gorm.Expr("NOW()")
-			if err := tx.Model(&models.Interview{}).Where("application_id = ?", in.ApplicationID).UpdateColumns(updates).Error; err != nil {
+			if err := tx.Model(&models.Interview{}).Where("id = ?", current.ID).UpdateColumns(updates).Error; err != nil {
 				return err
 			}
 		}
 		return after(tx)
 	})
+	return option, err
 }
 
 func (i *InterviewDB) ListInterviewDetails(ctx context.Context, applicationIDs []string) ([]models.InterviewDetail, error) {
@@ -99,7 +136,7 @@ func (i *InterviewDB) ListInterviewDetails(ctx context.Context, applicationIDs [
 		return out, nil
 	}
 	var interviews []models.Interview
-	err := i.db.WithContext(ctx).Where("application_id IN ?", applicationIDs).Order("application_id").Find(&interviews).Error
+	err := i.db.WithContext(ctx).Where("application_id IN ?", applicationIDs).Order("application_id, route_option").Find(&interviews).Error
 	if err != nil {
 		return nil, err
 	}
@@ -130,13 +167,29 @@ func (i *InterviewDB) ListInterviewDetails(ctx context.Context, applicationIDs [
 	return out, nil
 }
 
-func (i *InterviewDB) GetInterviewDetail(ctx context.Context, applicationID string) (models.InterviewDetail, error) {
+// GetInterviewDetail is one of the applicant's interviews: option's, else nuid's, else the first.
+func (i *InterviewDB) GetInterviewDetail(ctx context.Context, applicationID, option, nuid string) (models.InterviewDetail, error) {
 	list, err := i.ListInterviewDetails(ctx, []string{applicationID})
 	if err != nil {
 		return models.InterviewDetail{}, err
 	}
 	if len(list) == 0 {
 		return models.InterviewDetail{}, utils.ErrNotFound
+	}
+	if option != "" {
+		for _, iv := range list {
+			if iv.RouteOption == option {
+				return iv, nil
+			}
+		}
+		return models.InterviewDetail{}, utils.ErrNotFound
+	}
+	for _, iv := range list {
+		for _, x := range iv.Interviewers {
+			if x.InterviewerNUID == nuid {
+				return iv, nil
+			}
+		}
 	}
 	return list[0], nil
 }
@@ -183,7 +236,7 @@ var defaultPostInterviewChecklist = json.RawMessage(`[
 func (i *InterviewDB) GetOrCreateInterviewScript(ctx context.Context, cycleID string, role string) (models.InterviewScript, error) {
 	db := i.db.WithContext(ctx)
 	var script models.InterviewScript
-	err := db.Where("cycle_id = ? AND role_id = ?", cycleID, role).Take(&script).Error
+	err := db.Where("cycle_id = ? AND role_id = ? AND name = ''", cycleID, role).Take(&script).Error
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return script, err
 	}
@@ -208,13 +261,13 @@ func (i *InterviewDB) GetOrCreateInterviewScript(ctx context.Context, cycleID st
 
 	// Lost a race with a concurrent create; read what the other writer inserted.
 	script = models.InterviewScript{}
-	err = db.Where("cycle_id = ? AND role_id = ?", cycleID, role).Take(&script).Error
+	err = db.Where("cycle_id = ? AND role_id = ? AND name = ''", cycleID, role).Take(&script).Error
 	return script, err
 }
 
-// UpdateInterviewScript replaces a (cycle, role) script's content.
-func (i *InterviewDB) UpdateInterviewScript(ctx context.Context, cycleID string, role string, in InterviewScriptUpdate) (models.InterviewScript, error) {
-	return utils.UpdateReturning[models.InterviewScript](i.db.WithContext(ctx), map[string]any{
+// UpdateInterviewScript replaces the content of the script matching query.
+func (i *InterviewDB) UpdateInterviewScript(ctx context.Context, in InterviewScriptUpdate, query string, args ...any) (models.InterviewScript, error) {
+	updates := map[string]any{
 		"intro_speech":             in.IntroSpeech,
 		"recording_reminder":       in.RecordingReminder,
 		"questions":                models.JSONValue(in.Questions),
@@ -224,5 +277,9 @@ func (i *InterviewDB) UpdateInterviewScript(ctx context.Context, cycleID string,
 		"post_interview_checklist": models.JSONValue(in.PostInterviewChecklist),
 		"updated_by":               in.UpdatedBy,
 		"updated_at":               gorm.Expr("NOW()"),
-	}, "cycle_id = ? AND role_id = ?", cycleID, role)
+	}
+	if in.Name != nil {
+		updates["name"] = *in.Name
+	}
+	return utils.UpdateReturning[models.InterviewScript](i.db.WithContext(ctx), updates, query, args...)
 }

@@ -237,7 +237,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     ? { mode: savedCutoff.mode as CutoffMode, value: savedCutoff.value }
     : { mode: 'none', value: 0 }
   const [draft, setDraft] = useState<CutoffDraft | null>(null)
-  const [interviewFor, setInterviewFor] = useState<Record<string, string>>({})
+  const [interviewFor, setInterviewFor] = useState<Record<string, string[]>>({})
   const current = draft ?? saved
   const dirty =
     !!draft && (draft.mode !== saved.mode || draft.value !== saved.value)
@@ -344,7 +344,7 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
     ? toAdvance.filter((e) => candidates(e).length > 1)
     : []
   const choiceFor = (e: ReviewRankingEntry) =>
-    interviewFor[e.application_id] ?? candidates(e)[0]?.option ?? ''
+    interviewFor[e.application_id] ?? candidates(e).map((o) => o.option)
   const ranked = entries.filter((e) => e.rank != null).length
   const votedIn = laneInReview.filter((e) => e.above_cutoff).length
   const aboveCount = entries.filter((e) => e.above_cutoff).length
@@ -900,8 +900,8 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
         {ambiguous.length > 0 && (
           <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
             <p className="text-text-muted text-sm">
-              These passed more than one discipline. Pick which one each
-              interviews for:
+              These passed more than one discipline. Each gets a separate
+              interview for every discipline ticked:
             </p>
             {ambiguous.map((e) => (
               <div
@@ -911,29 +911,36 @@ function Ranking({ cycleId, roleId }: { cycleId: string; roleId: string }) {
                 <span className="text-ink truncate">
                   {byId.get(e.application_id)?.full_name ?? 'Applicant'}
                 </span>
-                <Select
-                  value={choiceFor(e)}
-                  onValueChange={(v) =>
-                    setInterviewFor((m) => ({ ...m, [e.application_id]: v }))
-                  }
-                >
-                  <SelectTrigger
-                    className="h-8 w-48"
-                    aria-label="Interview discipline"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {candidates(e).map((o) => (
-                      <SelectItem key={o.option} value={o.option}>
+                <div className="flex flex-wrap justify-end gap-3">
+                  {candidates(e).map((o) => {
+                    const picked = choiceFor(e)
+                    return (
+                      <label
+                        key={o.option}
+                        className="flex items-center gap-1.5"
+                      >
+                        <Checkbox
+                          checked={picked.includes(o.option)}
+                          onCheckedChange={(v) =>
+                            setInterviewFor((m) => ({
+                              ...m,
+                              [e.application_id]:
+                                v === true
+                                  ? [...picked, o.option]
+                                  : picked.length > 1
+                                    ? picked.filter((p) => p !== o.option)
+                                    : picked,
+                            }))
+                          }
+                        />
                         {o.option}
                         {o.normalized_score != null
                           ? ` · ${o.normalized_score.toFixed(2)}`
                           : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                      </label>
+                    )
+                  })}
+                </div>
               </div>
             ))}
           </div>

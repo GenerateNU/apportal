@@ -223,7 +223,8 @@ func sortExpr(db *gorm.DB, c ListColumn) any {
 	case ColumnSubmittedAt:
 		return gorm.Expr("a.submitted_at")
 	case ColumnRating:
-		return db.Table("interviews i").Select(ratingOrder).Where("i.application_id = a.id")
+		// An applicant with an interview per discipline sorts by their best rating.
+		return db.Table("interviews i").Select("MAX(" + ratingOrder + ")").Where("i.application_id = a.id")
 	case ColumnTeamsCount:
 		return db.Table("preference_list_entries e").Select("count(*)").
 			Joins("JOIN preference_lists l ON l.id = e.preference_list_id").Where("e.application_id = a.id AND l.cycle_id = a.cycle_id")
@@ -239,7 +240,7 @@ func sortExpr(db *gorm.DB, c ListColumn) any {
 			Joins("JOIN interview_answers ans ON ans.interview_id = i.id AND ans.question_id IN ?", c.QuestionIDs).
 			Where("i.application_id = a.id")
 	case ColumnInterviewAnswer:
-		return db.Table("interviews i").Select(answerSortValue("ans", c.Type)).
+		return db.Table("interviews i").Select("MIN("+answerSortValue("ans", c.Type)+")").
 			Joins("JOIN interview_answers ans ON ans.interview_id = i.id AND ans.question_id = ?", c.Ref).
 			Where("i.application_id = a.id")
 	case ColumnAnswer:
@@ -290,10 +291,14 @@ func (a *ApplicationDB) ColumnValues(ctx context.Context, appIDs []string, cols 
 		if err := db.Table("interviews").Select("application_id, rating").Where("application_id IN ?", appIDs).Scan(&rows).Error; err != nil {
 			return nil, err
 		}
+		best := map[string]models.InterviewRating{}
 		for _, r := range rows {
-			if r.Rating != nil {
-				set(r.ApplicationID, string(ColumnRating), *r.Rating)
+			if r.Rating != nil && (best[r.ApplicationID] == "" || r.Rating.Rank() > best[r.ApplicationID].Rank()) {
+				best[r.ApplicationID] = *r.Rating
 			}
+		}
+		for app, r := range best {
+			set(app, string(ColumnRating), r)
 		}
 	}
 	if len(byKind[ColumnTeamsCount]) > 0 {

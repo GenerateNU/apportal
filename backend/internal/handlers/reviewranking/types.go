@@ -23,7 +23,7 @@ type ScoreRow struct {
 type Routing struct {
 	Options   []string
 	Picked    map[string][]string
-	Interview map[string]string
+	Interview map[string][]string
 }
 
 type OpeningInput struct {
@@ -73,27 +73,27 @@ type AdvanceInput struct {
 }
 
 type AdvanceBody struct {
-	ApplicationIDs   []string          `json:"application_ids,omitempty" maxItems:"200" doc:"Defaults to everyone on the shortlist; each must be on it"`
-	InterviewOptions map[string]string `json:"interview_options,omitempty" doc:"Application ID to the routed option their interview is for. Unset: the one option they passed, if only one"`
-	KeepRest         bool              `json:"keep_rest,omitempty" doc:"Leave everyone not advanced in review instead of rejecting them once reviews are in"`
+	ApplicationIDs   []string            `json:"application_ids,omitempty" maxItems:"200" doc:"Defaults to everyone on the shortlist; each must be on it"`
+	InterviewOptions map[string][]string `json:"interview_options,omitempty" doc:"Application ID to the routed options they interview for, one interview each. Unset: every option they passed"`
+	KeepRest         bool                `json:"keep_rest,omitempty" doc:"Leave everyone not advanced in review instead of rejecting them once reviews are in"`
 }
 
 type SetInterviewRouteInput struct {
 	ID   string `path:"id" doc:"Application ID"`
 	Body struct {
-		Option string `json:"option" doc:"One of the applicant's routed options; empty clears it"`
+		Options []string `json:"options" maxItems:"20" doc:"The applicant's routed options to interview for, one interview each; empty clears them"`
 	}
 }
 
 type InterviewRouteOutput struct {
 	Body struct {
-		Option string `json:"option"`
+		Options []string `json:"options"`
 	}
 }
 
 func (in *AdvanceInput) keepRest() bool { return in.Body != nil && in.Body.KeepRest }
 
-func (in *AdvanceInput) interviewOptions() map[string]string {
+func (in *AdvanceInput) interviewOptions() map[string][]string {
 	if in.Body == nil {
 		return nil
 	}

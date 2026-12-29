@@ -17,8 +17,10 @@ type InterviewBoardPerson struct {
 	Done         bool   `json:"done"`
 }
 
+// InterviewBoardRow is one interview: an applicant interviewing for two disciplines has two rows.
 type InterviewBoardRow struct {
 	ApplicationID      string                  `json:"application_id"`
+	RouteOption        string                  `json:"route_option" gorm:"-" doc:"The discipline this interview is for; empty when the applicant has one interview"`
 	ApplicantNUID      string                  `json:"applicant_nuid"`
 	FullName           string                  `json:"full_name"`
 	Email              string                  `json:"email"`
@@ -27,6 +29,7 @@ type InterviewBoardRow struct {
 	Returner           bool                    `json:"returner"`
 	RoleReturner       bool                    `json:"role_returner"`
 	ReturnerKind       *models.ReturnerKind    `json:"returner_kind" nullable:"true"`
+	ScriptID           *string                 `json:"script_id,omitempty" doc:"The script chosen for this interview; empty uses the opening's main script"`
 	ScheduledAt        *time.Time              `json:"scheduled_at,omitempty"`
 	Started            bool                    `json:"started" doc:"Has notes, a write-up or a rating"`
 	Done               bool                    `json:"done" doc:"Interview submitted"`
@@ -66,6 +69,7 @@ type AutoPlanInput struct {
 
 type PlannedAssignment struct {
 	ApplicationID string          `json:"application_id"`
+	RouteOption   string          `json:"route_option"`
 	Kind          models.StepKind `json:"kind"`
 	NUID          string          `json:"nuid"`
 	FullName      string          `json:"full_name"`

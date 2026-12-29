@@ -32,8 +32,8 @@ func (s *interviewAssignmentService) addInterviewer(ctx context.Context, in *Add
 		return nil, err
 	}
 	nuid := in.Body.InterviewerNUID
-	row, err := s.interviewAssignmentDB.AddInterviewer(ctx, in.ID, nuid, utils.CurrentActor(ctx).NUID, func(tx *gorm.DB) error {
-		return s.guard.CheckAdd(ctx, tx, in.ID, nuid, models.KindInterviewer)
+	row, err := s.interviewAssignmentDB.AddInterviewer(ctx, in.ID, in.Body.RouteOption, nuid, utils.CurrentActor(ctx).NUID, func(tx *gorm.DB, option string) error {
+		return s.guard.CheckAddInterview(ctx, tx, in.ID, option, nuid, models.KindInterviewer)
 	})
 	if err != nil {
 		return nil, staffing.HTTPError(err)
@@ -62,8 +62,8 @@ func (s *interviewAssignmentService) addReviewer(ctx context.Context, in *AddRev
 		return nil, err
 	}
 	nuid := in.Body.ReviewerNUID
-	row, err := s.interviewAssignmentDB.AddReviewer(ctx, in.ID, nuid, utils.CurrentActor(ctx).NUID, func(tx *gorm.DB) error {
-		return s.guard.CheckAdd(ctx, tx, in.ID, nuid, models.KindRecordingReviewer)
+	row, err := s.interviewAssignmentDB.AddReviewer(ctx, in.ID, in.Body.RouteOption, nuid, utils.CurrentActor(ctx).NUID, func(tx *gorm.DB, option string) error {
+		return s.guard.CheckAddInterview(ctx, tx, in.ID, option, nuid, models.KindRecordingReviewer)
 	})
 	if err != nil {
 		return nil, staffing.HTTPError(err)

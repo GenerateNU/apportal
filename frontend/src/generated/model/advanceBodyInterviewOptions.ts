@@ -9,6 +9,6 @@ A write the workflow flags as an override or destructive answers 409 with an err
  */
 
 /**
- * Application ID to the routed option their interview is for. Unset: the one option they passed, if only one
+ * Application ID to the routed options they interview for, one interview each. Unset: every option they passed
  */
-export type AdvanceBodyInterviewOptions = {[key: string]: string};
+export type AdvanceBodyInterviewOptions = {[key: string]: string[] | null};

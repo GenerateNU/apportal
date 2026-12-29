@@ -265,15 +265,19 @@ func shortOfWork(tx *gorm.DB, f *CycleState, s models.Step, ids []string) (*gorm
 		}
 		conds := tx.Where("FALSE")
 		if iv > 0 {
-			conds = conds.Or("NOT EXISTS (SELECT 1 FROM interviews i WHERE i.application_id = a.id AND i.submitted_at IS NOT NULL)")
+			conds = conds.Or("EXISTS (SELECT 1 FROM " + InterviewUnits + " WHERE NOT EXISTS (SELECT 1 FROM interviews i WHERE i.application_id = a.id AND i.route_option = o.option AND i.submitted_at IS NOT NULL))")
 		}
 		if rec > 0 {
-			conds = conds.Or("(SELECT count(*) FROM interview_reviewers r JOIN interviews i ON i.id = r.interview_id WHERE i.application_id = a.id AND r.writeup_submitted_at IS NOT NULL) < ?", rec)
+			conds = conds.Or("EXISTS (SELECT 1 FROM "+InterviewUnits+" WHERE (SELECT count(*) FROM interview_reviewers r JOIN interviews i ON i.id = r.interview_id WHERE i.application_id = a.id AND i.route_option = o.option AND r.writeup_submitted_at IS NOT NULL) < ?)", rec)
 		}
 		return q.Where(conds), true
 	}
 	return nil, false
 }
+
+// InterviewUnits is the interviews applicant a gets as rows of o.option: one per chosen discipline, or one unlabelled.
+const InterviewUnits = `(SELECT option FROM interview_routes WHERE application_id = a.id
+	UNION SELECT '' WHERE NOT EXISTS (SELECT 1 FROM interview_routes WHERE application_id = a.id)) o`
 
 type undoRow struct {
 	ID            string

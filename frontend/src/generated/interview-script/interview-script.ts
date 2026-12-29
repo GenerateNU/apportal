@@ -27,11 +27,18 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CreateInterviewScriptParams,
+  CreateScriptInputBody,
   ErrorModel,
   GetInterviewScriptParams,
   InterviewScript,
-  UpdateInterviewScriptInputBody,
-  UpdateInterviewScriptParams
+  ListInterviewScripts200,
+  ListInterviewScriptsParams,
+  ScriptBody,
+  SetInterviewScriptInputBody,
+  SetInterviewScriptOutputBody,
+  UpdateInterviewScriptParams,
+  UpdateScriptInputBody
 } from '.././model';
 
 import { customInstance } from '../../lib/api/orval-mutator';
@@ -69,6 +76,71 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * Chief only.
+ * @summary Choose the script for one of an applicant's interviews
+ */
+export const setInterviewScript = (
+    id: string,
+    setInterviewScriptInputBody: NonReadonly<SetInterviewScriptInputBody>,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<SetInterviewScriptOutputBody>(
+      {url: `/applications/${id}/interview-script`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setInterviewScriptInputBody
+    },
+      options);
+    }
+  
+
+
+export const getSetInterviewScriptMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setInterviewScript>>, TError,{id: string;data: NonReadonly<SetInterviewScriptInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setInterviewScript>>, TError,{id: string;data: NonReadonly<SetInterviewScriptInputBody>}, TContext> => {
+
+const mutationKey = ['setInterviewScript'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setInterviewScript>>, {id: string;data: NonReadonly<SetInterviewScriptInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setInterviewScript(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetInterviewScriptMutationResult = NonNullable<Awaited<ReturnType<typeof setInterviewScript>>>
+    export type SetInterviewScriptMutationBody = NonReadonly<SetInterviewScriptInputBody>
+    export type SetInterviewScriptMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Choose the script for one of an applicant's interviews
+ */
+export const useSetInterviewScript = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setInterviewScript>>, TError,{id: string;data: NonReadonly<SetInterviewScriptInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setInterviewScript>>,
+        TError,
+        {id: string;data: NonReadonly<SetInterviewScriptInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getSetInterviewScriptMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
  * Reviewer only. ?role_id= selects which role's script to fetch (required). Creates a default-content row on first access.
  * @summary Get a cycle's per-role interview script
  */
@@ -174,7 +246,7 @@ export function useGetInterviewScript<TData = Awaited<ReturnType<typeof getInter
  */
 export const updateInterviewScript = (
     id: string,
-    updateInterviewScriptInputBody: NonReadonly<UpdateInterviewScriptInputBody>,
+    scriptBody: NonReadonly<ScriptBody>,
     params?: UpdateInterviewScriptParams,
  options?: SecondParameter<typeof customInstance>,) => {
       
@@ -182,7 +254,7 @@ export const updateInterviewScript = (
       return customInstance<InterviewScript>(
       {url: `/cycles/${id}/interview-script`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
-      data: updateInterviewScriptInputBody,
+      data: scriptBody,
         params
     },
       options);
@@ -191,8 +263,8 @@ export const updateInterviewScript = (
 
 
 export const getUpdateInterviewScriptMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInterviewScript>>, TError,{id: string;data: NonReadonly<UpdateInterviewScriptInputBody>;params?: UpdateInterviewScriptParams}, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateInterviewScript>>, TError,{id: string;data: NonReadonly<UpdateInterviewScriptInputBody>;params?: UpdateInterviewScriptParams}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInterviewScript>>, TError,{id: string;data: NonReadonly<ScriptBody>;params?: UpdateInterviewScriptParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateInterviewScript>>, TError,{id: string;data: NonReadonly<ScriptBody>;params?: UpdateInterviewScriptParams}, TContext> => {
 
 const mutationKey = ['updateInterviewScript'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -204,7 +276,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateInterviewScript>>, {id: string;data: NonReadonly<UpdateInterviewScriptInputBody>;params?: UpdateInterviewScriptParams}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateInterviewScript>>, {id: string;data: NonReadonly<ScriptBody>;params?: UpdateInterviewScriptParams}> = (props) => {
           const {id,data,params} = props ?? {};
 
           return  updateInterviewScript(id,data,params,requestOptions)
@@ -216,22 +288,408 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type UpdateInterviewScriptMutationResult = NonNullable<Awaited<ReturnType<typeof updateInterviewScript>>>
-    export type UpdateInterviewScriptMutationBody = NonReadonly<UpdateInterviewScriptInputBody>
+    export type UpdateInterviewScriptMutationBody = NonReadonly<ScriptBody>
     export type UpdateInterviewScriptMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
 
     /**
  * @summary Replace a cycle's per-role interview script
  */
 export const useUpdateInterviewScript = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInterviewScript>>, TError,{id: string;data: NonReadonly<UpdateInterviewScriptInputBody>;params?: UpdateInterviewScriptParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInterviewScript>>, TError,{id: string;data: NonReadonly<ScriptBody>;params?: UpdateInterviewScriptParams}, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof updateInterviewScript>>,
         TError,
-        {id: string;data: NonReadonly<UpdateInterviewScriptInputBody>;params?: UpdateInterviewScriptParams},
+        {id: string;data: NonReadonly<ScriptBody>;params?: UpdateInterviewScriptParams},
         TContext
       > => {
 
       const mutationOptions = getUpdateInterviewScriptMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Reviewer only. The main script (no name) first, then named ones that chiefs assign per interview.
+ * @summary List an opening's interview scripts
+ */
+export const listInterviewScripts = (
+    id: string,
+    params?: ListInterviewScriptsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<ListInterviewScripts200>(
+      {url: `/cycles/${id}/interview-scripts`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getListInterviewScriptsQueryKey = (id?: string,
+    params?: ListInterviewScriptsParams,) => {
+    return [
+    `/cycles/${id}/interview-scripts`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getListInterviewScriptsQueryOptions = <TData = Awaited<ReturnType<typeof listInterviewScripts>>, TError = ErrorModel | ErrorModel | ErrorModel>(id: string,
+    params?: ListInterviewScriptsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewScripts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInterviewScriptsQueryKey(id,params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInterviewScripts>>> = ({ signal }) => listInterviewScripts(id,params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInterviewScripts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListInterviewScriptsQueryResult = NonNullable<Awaited<ReturnType<typeof listInterviewScripts>>>
+export type ListInterviewScriptsQueryError = ErrorModel | ErrorModel | ErrorModel
+
+
+export function useListInterviewScripts<TData = Awaited<ReturnType<typeof listInterviewScripts>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params: undefined |  ListInterviewScriptsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewScripts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInterviewScripts>>,
+          TError,
+          Awaited<ReturnType<typeof listInterviewScripts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInterviewScripts<TData = Awaited<ReturnType<typeof listInterviewScripts>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params?: ListInterviewScriptsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewScripts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInterviewScripts>>,
+          TError,
+          Awaited<ReturnType<typeof listInterviewScripts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInterviewScripts<TData = Awaited<ReturnType<typeof listInterviewScripts>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params?: ListInterviewScriptsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewScripts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List an opening's interview scripts
+ */
+
+export function useListInterviewScripts<TData = Awaited<ReturnType<typeof listInterviewScripts>>, TError = ErrorModel | ErrorModel | ErrorModel>(
+ id: string,
+    params?: ListInterviewScriptsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInterviewScripts>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListInterviewScriptsQueryOptions(id,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
+ * Chief only. Starts as a copy of the main script, or of copy_from.
+ * @summary Add a named interview script to an opening
+ */
+export const createInterviewScript = (
+    id: string,
+    createScriptInputBody: NonReadonly<CreateScriptInputBody>,
+    params?: CreateInterviewScriptParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<InterviewScript>(
+      {url: `/cycles/${id}/interview-scripts`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createScriptInputBody,
+        params, signal
+    },
+      options);
+    }
+  
+
+
+export const getCreateInterviewScriptMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInterviewScript>>, TError,{id: string;data: NonReadonly<CreateScriptInputBody>;params?: CreateInterviewScriptParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createInterviewScript>>, TError,{id: string;data: NonReadonly<CreateScriptInputBody>;params?: CreateInterviewScriptParams}, TContext> => {
+
+const mutationKey = ['createInterviewScript'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createInterviewScript>>, {id: string;data: NonReadonly<CreateScriptInputBody>;params?: CreateInterviewScriptParams}> = (props) => {
+          const {id,data,params} = props ?? {};
+
+          return  createInterviewScript(id,data,params,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateInterviewScriptMutationResult = NonNullable<Awaited<ReturnType<typeof createInterviewScript>>>
+    export type CreateInterviewScriptMutationBody = NonReadonly<CreateScriptInputBody>
+    export type CreateInterviewScriptMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Add a named interview script to an opening
+ */
+export const useCreateInterviewScript = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createInterviewScript>>, TError,{id: string;data: NonReadonly<CreateScriptInputBody>;params?: CreateInterviewScriptParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createInterviewScript>>,
+        TError,
+        {id: string;data: NonReadonly<CreateScriptInputBody>;params?: CreateInterviewScriptParams},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateInterviewScriptMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Chief only. Interviews using it go back to the main script; the main script can't be deleted.
+ * @summary Delete a named interview script
+ */
+export const deleteInterviewScript = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<void>(
+      {url: `/interview-scripts/${id}`, method: 'DELETE'
+    },
+      options);
+    }
+  
+
+
+export const getDeleteInterviewScriptMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInterviewScript>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteInterviewScript>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteInterviewScript'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteInterviewScript>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteInterviewScript(id,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteInterviewScriptMutationResult = NonNullable<Awaited<ReturnType<typeof deleteInterviewScript>>>
+    
+    export type DeleteInterviewScriptMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Delete a named interview script
+ */
+export const useDeleteInterviewScript = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteInterviewScript>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteInterviewScript>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+
+      const mutationOptions = getDeleteInterviewScriptMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * @summary Get an interview script
+ */
+export const getInterviewScriptById = (
+    id: string,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<InterviewScript>(
+      {url: `/interview-scripts/${id}`, method: 'GET', signal
+    },
+      options);
+    }
+  
+
+
+
+export const getGetInterviewScriptByIdQueryKey = (id?: string,) => {
+    return [
+    `/interview-scripts/${id}`
+    ] as const;
+    }
+
+    
+export const getGetInterviewScriptByIdQueryOptions = <TData = Awaited<ReturnType<typeof getInterviewScriptById>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewScriptById>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInterviewScriptByIdQueryKey(id);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInterviewScriptById>>> = ({ signal }) => getInterviewScriptById(id, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInterviewScriptById>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetInterviewScriptByIdQueryResult = NonNullable<Awaited<ReturnType<typeof getInterviewScriptById>>>
+export type GetInterviewScriptByIdQueryError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+
+export function useGetInterviewScriptById<TData = Awaited<ReturnType<typeof getInterviewScriptById>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewScriptById>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewScriptById>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewScriptById>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInterviewScriptById<TData = Awaited<ReturnType<typeof getInterviewScriptById>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewScriptById>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getInterviewScriptById>>,
+          TError,
+          Awaited<ReturnType<typeof getInterviewScriptById>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetInterviewScriptById<TData = Awaited<ReturnType<typeof getInterviewScriptById>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewScriptById>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get an interview script
+ */
+
+export function useGetInterviewScriptById<TData = Awaited<ReturnType<typeof getInterviewScriptById>>, TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getInterviewScriptById>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetInterviewScriptByIdQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+/**
+ * Chief only.
+ * @summary Replace an interview script
+ */
+export const updateInterviewScriptById = (
+    id: string,
+    updateScriptInputBody: NonReadonly<UpdateScriptInputBody>,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<InterviewScript>(
+      {url: `/interview-scripts/${id}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateScriptInputBody
+    },
+      options);
+    }
+  
+
+
+export const getUpdateInterviewScriptByIdMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInterviewScriptById>>, TError,{id: string;data: NonReadonly<UpdateScriptInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateInterviewScriptById>>, TError,{id: string;data: NonReadonly<UpdateScriptInputBody>}, TContext> => {
+
+const mutationKey = ['updateInterviewScriptById'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateInterviewScriptById>>, {id: string;data: NonReadonly<UpdateScriptInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateInterviewScriptById(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateInterviewScriptByIdMutationResult = NonNullable<Awaited<ReturnType<typeof updateInterviewScriptById>>>
+    export type UpdateInterviewScriptByIdMutationBody = NonReadonly<UpdateScriptInputBody>
+    export type UpdateInterviewScriptByIdMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Replace an interview script
+ */
+export const useUpdateInterviewScriptById = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateInterviewScriptById>>, TError,{id: string;data: NonReadonly<UpdateScriptInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateInterviewScriptById>>,
+        TError,
+        {id: string;data: NonReadonly<UpdateScriptInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getUpdateInterviewScriptByIdMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }

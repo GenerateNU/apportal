@@ -18,12 +18,14 @@ func TestInterviewStaffingFollowsWorkflow(t *testing.T) {
 	store := interviewassignment.NewInterviewAssignmentDB(f.db)
 	guard := staffing.NewGuard()
 	add := func(ctx context.Context, app string, kind models.StepKind) error {
-		check := func(tx *gorm.DB) error { return guard.CheckAdd(ctx, tx, app, f.leadA.NUID, kind) }
+		check := func(tx *gorm.DB, option string) error {
+			return guard.CheckAddInterview(ctx, tx, app, option, f.leadA.NUID, kind)
+		}
 		var err error
 		if kind == models.KindInterviewer {
-			_, err = store.AddInterviewer(ctx, app, f.leadA.NUID, f.chiefA.NUID, check)
+			_, err = store.AddInterviewer(ctx, app, "", f.leadA.NUID, f.chiefA.NUID, check)
 		} else {
-			_, err = store.AddReviewer(ctx, app, f.leadA.NUID, f.chiefA.NUID, check)
+			_, err = store.AddReviewer(ctx, app, "", f.leadA.NUID, f.chiefA.NUID, check)
 		}
 		return staffing.HTTPError(err)
 	}

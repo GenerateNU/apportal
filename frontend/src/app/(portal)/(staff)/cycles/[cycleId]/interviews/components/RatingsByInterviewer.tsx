@@ -2,7 +2,7 @@
 
 import { Card } from '@/components/ui/card'
 import type { InterviewRating } from '@/lib/api/types'
-import type { RatingEntry } from '@/lib/queries/interview-board'
+import { type RatingEntry, interviewLabel } from '@/lib/queries/interview-board'
 import { RATING_COLORS, RATING_LABEL } from '@/lib/interview-ratings'
 import { cn } from '@/lib/utils'
 import { ListHead } from '../../components/ProgressCells'
@@ -109,15 +109,15 @@ export function RatingsByInterviewer({
                       .sort((x, y) => x.name.localeCompare(y.name))
                       .map((r) => (
                         <button
-                          key={r.applicationId}
+                          key={r.key}
                           type="button"
                           onClick={() => onOpen(r.applicationId)}
                           title={
                             OUT.has(r.stage)
-                              ? `${r.name} (${r.stage})`
+                              ? `${interviewLabel(r.name, r.option)} (${r.stage})`
                               : r.done || !b
-                                ? r.name
-                                : `${r.name} (not submitted)`
+                                ? interviewLabel(r.name, r.option)
+                                : `${interviewLabel(r.name, r.option)} (not submitted)`
                           }
                           className={cn(
                             'w-fit max-w-full truncate px-1.5 py-0.5 text-left text-xs transition-opacity hover:opacity-75',
@@ -130,7 +130,7 @@ export function RatingsByInterviewer({
                               'border border-dashed border-current'
                           )}
                         >
-                          {r.name}
+                          {interviewLabel(r.name, r.option)}
                         </button>
                       ))}
                   </span>

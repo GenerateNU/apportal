@@ -18,4 +18,5 @@ export interface InterviewerDetail {
   interview_id: string;
   interviewer_name?: string;
   interviewer_nuid: string;
+  route_option: string;
 }

@@ -2,6 +2,7 @@ package recordingreview
 
 import (
 	"context"
+	"errors"
 
 	"github.com/GenerateNU/apportal/backend/internal/handlers/interviewassignment"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
@@ -39,22 +40,22 @@ func (s *recordingReviewService) upsert(ctx context.Context, in *UpsertRecording
 	}
 	actor := utils.CurrentActor(ctx)
 
-	submitted, err := s.interviewAssignmentDB.InterviewSubmitted(ctx, in.ID)
-	if err != nil {
-		return nil, utils.StoreErr(err)
-	}
-	if !submitted {
-		return nil, huma.Error409Conflict("the interview write-up hasn't been submitted yet")
-	}
-
 	err = s.recordingReviewDB.SaveRecordingReview(ctx, RecordingReviewUpsert{
 		ApplicationID: in.ID,
+		RouteOption:   in.Body.RouteOption,
 		ReviewerNUID:  actor.NUID,
 		Writeup:       in.Body.Writeup,
 		Rating:        in.Body.Rating,
 		Submit:        in.Body.Submit,
 	})
-	if err != nil {
+	switch {
+	case errors.Is(err, errNotReviewer):
+		return nil, huma.Error403Forbidden(err.Error())
+	case errors.Is(err, errWhich):
+		return nil, huma.Error422UnprocessableEntity(err.Error())
+	case errors.Is(err, errNotWritten):
+		return nil, huma.Error409Conflict(err.Error())
+	case err != nil:
 		return nil, utils.StoreErr(err)
 	}
 	return s.list(ctx, &utils.ApplicationScopedInput{ID: in.ID})

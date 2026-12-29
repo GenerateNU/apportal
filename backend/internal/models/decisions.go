@@ -93,7 +93,8 @@ type DecisionInterviewer struct {
 // caller submits their own).
 type DecisionContext struct {
 	ApplicationID         string                    `json:"application_id"`
-	Interview             *InterviewDetail          `json:"interview,omitempty"`
+	Interview             *InterviewDetail          `json:"interview,omitempty" doc:"The first of interviews"`
+	Interviews            []InterviewDetail         `json:"interviews" doc:"One per discipline the applicant interviewed for"`
 	RecordingReviews      []InterviewReviewerDetail `json:"recording_reviews"`
 	WrittenReviews        []WrittenReviewDetail     `json:"written_reviews"`
 	WrittenReviewsBlind   bool                      `json:"written_reviews_blind"`

@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  createInterviewScript,
+  deleteInterviewScript,
   getInterviewScript,
+  getInterviewScriptById,
+  listInterviewScripts,
+  setInterviewScript,
   updateInterviewScript,
+  updateInterviewScriptById,
 } from '@/generated/interview-script/interview-script'
 import type { RequestOptions } from '@/lib/api/orval-mutator'
 import type {
@@ -75,6 +81,89 @@ export function useUpdateInterviewScript() {
         queryKeys.interviewScript.detail(vars.cycleId, vars.roleId),
         normalizeScript(data as InterviewScript)
       )
+    },
+  })
+}
+
+export type ScriptSummary = { id: string; name: string }
+
+// The main script (no name) first, then the named ones chiefs assign per interview.
+export function useInterviewScripts(cycleId: string, roleId: string) {
+  return useQuery({
+    queryKey: queryKeys.interviewScript.list(cycleId, roleId),
+    queryFn: async () =>
+      ((await listInterviewScripts(cycleId, { role_id: roleId })) ?? []).map(
+        (s): ScriptSummary => ({ id: s.id, name: s.name })
+      ),
+    enabled: !!cycleId && !!roleId,
+  })
+}
+
+export function useInterviewScriptById(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.interviewScript.byId(id ?? ''),
+    queryFn: async () =>
+      normalizeScript((await getInterviewScriptById(id!)) as InterviewScript),
+    enabled: !!id,
+  })
+}
+
+export function useInterviewScriptMutations(cycleId: string, roleId: string) {
+  const queryClient = useQueryClient()
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.interviewScript.all })
+  return {
+    create: useMutation({
+      mutationFn: (v: { name: string; copyFrom?: string }) =>
+        createInterviewScript(
+          cycleId,
+          { name: v.name, copy_from: v.copyFrom },
+          { role_id: roleId }
+        ) as Promise<InterviewScript>,
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: (v: {
+        id: string
+        body: Parameters<typeof updateInterviewScriptById>[1]
+      }) => updateInterviewScriptById(v.id, v.body) as Promise<InterviewScript>,
+      onSuccess: (data, v) => {
+        queryClient.setQueryData(
+          queryKeys.interviewScript.byId(v.id),
+          normalizeScript(data)
+        )
+        refresh()
+      },
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => deleteInterviewScript(id),
+      onSuccess: () => {
+        refresh()
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.interviewBoard.all,
+        })
+      },
+    }),
+  }
+}
+
+export function useSetInterviewScript(cycleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (v: {
+      applicationId: string
+      option?: string
+      scriptId: string | null
+    }) =>
+      setInterviewScript(v.applicationId, {
+        route_option: v.option || undefined,
+        script_id: v.scriptId,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.interviewBoard.detail(cycleId),
+      })
+      queryClient.invalidateQueries({ queryKey: queryKeys.interviews.all })
     },
   })
 }

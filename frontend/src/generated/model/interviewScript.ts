@@ -18,6 +18,7 @@ export interface InterviewScript {
   cycle_id: string;
   id: string;
   intro_speech: string;
+  name: string;
   post_interview_checklist: unknown;
   questions: unknown;
   recording_reminder: string;

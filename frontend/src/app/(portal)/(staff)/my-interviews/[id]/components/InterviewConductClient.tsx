@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+
 import { myWorkHref } from '@/app/(portal)/(staff)/my-work/crumbs'
 import { scoreOutOf } from '@/lib/scores'
 import { useIsChief } from '@/lib/queries/cycle-staff'
@@ -43,9 +45,11 @@ import {
 } from '@/lib/queries/interview-comments'
 import {
   interviewSubmitted,
+  useApplicationInterviews,
   useInterview,
   useUpsertInterview,
 } from '@/lib/queries/interviews'
+import { conductHref } from '@/lib/queries/interview-board'
 import { useQueryClient } from '@tanstack/react-query'
 import { DateTimePicker } from '@/components/ui/datetime-picker'
 import { useToast } from '@/components/ui/toast'
@@ -102,6 +106,7 @@ export function InterviewConductClient({
     label: 'Interviews & progress',
   }
   const queueQuery = from ? `?from=${encodeURIComponent(from)}` : ''
+  const askedOption = searchParams.get('option') ?? undefined
   const { data: currentUser } = useCurrentUser()
   const { data: applicant } = useApplicant(applicantNuid)
   const { data: application } = useApplication(applicationId)
@@ -123,14 +128,21 @@ export function InterviewConductClient({
     (nuid: string) => nameByNuid.get(nuid) ?? nuid,
     [nameByNuid]
   )
-  const { data: interview, isLoading: interviewLoading } =
-    useInterview(applicationId)
+  const { data: interview, isLoading: interviewLoading } = useInterview(
+    applicationId,
+    askedOption
+  )
+  const { data: allInterviews = [] } = useApplicationInterviews(applicationId)
+  const option = interview?.route_option || askedOption
   const interviewers = interview?.interviewers ?? []
   const interviewerNames = interviewers
     .map((iv) => iv.interviewer_name ?? nameFor(iv.interviewer_nuid))
     .join(', ')
-  const { data: recordingReviews = [], isFetched: recordingFetched } =
+  const { data: allRecordingReviews = [], isFetched: recordingFetched } =
     useRecordingReviews(interview ? applicationId : '')
+  const recordingReviews = allRecordingReviews.filter(
+    (r) => r.interview_id === interview?.id
+  )
 
   const isInterviewer = interviewers.some(
     (iv) => iv.interviewer_nuid === currentUser?.nuid
@@ -329,12 +341,35 @@ export function InterviewConductClient({
                   showLabel
                 />
               )}
+              {allInterviews.length > 1 && (
+                <span
+                  className="flex items-center gap-1"
+                  aria-label="Interviews"
+                >
+                  {allInterviews.map((iv) => (
+                    <Link
+                      key={iv.id}
+                      href={`${conductHref(applicationId, iv.route_option)}${from ? `${iv.route_option ? '&' : '?'}from=${encodeURIComponent(from)}` : ''}`}
+                      className={cn(
+                        'rounded border px-2 py-0.5 text-xs font-medium',
+                        iv.id === interview?.id
+                          ? 'border-ink bg-ink text-white'
+                          : 'text-text-muted hover:text-ink border-gray-200'
+                      )}
+                    >
+                      {iv.route_option || 'Interview'}
+                      {iv.submitted_at ? ' ✓' : ''}
+                    </Link>
+                  ))}
+                </span>
+              )}
             </span>
           }
           actions={
             <>
               <InterviewTime
                 applicationId={applicationId}
+                option={option}
                 value={interview?.scheduled_at}
                 canEdit={(isInterviewer || isChief) && !writeupSubmitted}
               />
@@ -483,7 +518,10 @@ export function InterviewConductClient({
                   <InterviewScriptContent
                     cycleId={cycleId}
                     role={role}
-                    checklistKey={applicationId}
+                    scriptId={interview?.script_id}
+                    checklistKey={
+                      option ? `${applicationId}:${option}` : applicationId
+                    }
                   />
                 </div>
               )}
@@ -565,6 +603,7 @@ export function InterviewConductClient({
                         )?.id ?? 'none'
                       }
                       applicationId={applicationId}
+                      option={option}
                       reviews={recordingReviews}
                       currentNuid={currentUser?.nuid}
                       nameFor={nameFor}
@@ -694,10 +733,12 @@ export function InterviewConductClient({
 
 function InterviewTime({
   applicationId,
+  option,
   value,
   canEdit,
 }: {
   applicationId: string
+  option?: string
   value?: string
   canEdit: boolean
 }) {
@@ -720,6 +761,7 @@ function InterviewTime({
         upsert
           .mutateAsync({
             applicationId,
+            option,
             body: { scheduled_at: date.toISOString() },
           })
           .then(() =>

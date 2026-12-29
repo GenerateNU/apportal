@@ -7,19 +7,11 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
+import type { SetInterviewScriptOutputBodyScriptId } from './setInterviewScriptOutputBodyScriptId';
 
-export interface UpdateInterviewScriptInputBody {
+export interface SetInterviewScriptOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** @minLength 1 */
-  challenge_intro: string;
-  challenge_tracks: unknown;
-  /** @minLength 1 */
-  closing_note: string;
-  /** @minLength 1 */
-  intro_speech: string;
-  post_interview_checklist: unknown;
-  questions: unknown;
-  /** @minLength 1 */
-  recording_reminder: string;
+  route_option: string;
+  script_id: SetInterviewScriptOutputBodyScriptId;
 }

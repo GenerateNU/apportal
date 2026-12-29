@@ -14,12 +14,14 @@ const TEXTAREA_CLASS =
 
 export function RecordingReviewThread({
   applicationId,
+  option,
   reviews,
   currentNuid,
   nameFor,
   recordingUrl,
 }: {
   applicationId: string
+  option?: string
   reviews: InterviewReviewer[]
   currentNuid?: string
   nameFor: (nuid: string) => string
@@ -41,7 +43,7 @@ export function RecordingReviewThread({
     try {
       await upsert.mutateAsync({
         applicationId,
-        body: { writeup, submit },
+        body: { writeup, submit, route_option: option || undefined },
       })
       setEditing(false)
     } catch (err) {

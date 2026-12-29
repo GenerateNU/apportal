@@ -46,28 +46,35 @@ func (s *interviewScriptService) update(ctx context.Context, in *UpdateInterview
 	if err := s.workflow.RequireSetupEditable(ctx, in.ID, in.RoleID, workflow.SetupInterviewScript); err != nil {
 		return nil, err
 	}
-	if !json.Valid(in.Body.Questions) {
-		return nil, huma.Error422UnprocessableEntity("questions must be valid JSON")
+	upd, err := scriptUpdate(ctx, in.Body)
+	if err != nil {
+		return nil, err
 	}
-	if !json.Valid(in.Body.ChallengeTracks) {
-		return nil, huma.Error422UnprocessableEntity("challenge_tracks must be valid JSON")
-	}
-	if !json.Valid(in.Body.PostInterviewChecklist) {
-		return nil, huma.Error422UnprocessableEntity("post_interview_checklist must be valid JSON")
-	}
-
-	script, err := s.interviewDB.UpdateInterviewScript(ctx, in.ID, in.RoleID, InterviewScriptUpdate{
-		IntroSpeech:            in.Body.IntroSpeech,
-		RecordingReminder:      in.Body.RecordingReminder,
-		Questions:              in.Body.Questions,
-		ClosingNote:            in.Body.ClosingNote,
-		ChallengeIntro:         in.Body.ChallengeIntro,
-		ChallengeTracks:        in.Body.ChallengeTracks,
-		PostInterviewChecklist: in.Body.PostInterviewChecklist,
-		UpdatedBy:              utils.CurrentActor(ctx).NUID,
-	})
+	script, err := s.interviewDB.UpdateInterviewScript(ctx, upd, "cycle_id = ? AND role_id = ? AND name = ''", in.ID, in.RoleID)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
 	return &InterviewScriptOutput{Body: script}, nil
+}
+
+func scriptUpdate(ctx context.Context, b ScriptBody) (InterviewScriptUpdate, error) {
+	if !json.Valid(b.Questions) {
+		return InterviewScriptUpdate{}, huma.Error422UnprocessableEntity("questions must be valid JSON")
+	}
+	if !json.Valid(b.ChallengeTracks) {
+		return InterviewScriptUpdate{}, huma.Error422UnprocessableEntity("challenge_tracks must be valid JSON")
+	}
+	if !json.Valid(b.PostInterviewChecklist) {
+		return InterviewScriptUpdate{}, huma.Error422UnprocessableEntity("post_interview_checklist must be valid JSON")
+	}
+	return InterviewScriptUpdate{
+		IntroSpeech:            b.IntroSpeech,
+		RecordingReminder:      b.RecordingReminder,
+		Questions:              b.Questions,
+		ClosingNote:            b.ClosingNote,
+		ChallengeIntro:         b.ChallengeIntro,
+		ChallengeTracks:        b.ChallengeTracks,
+		PostInterviewChecklist: b.PostInterviewChecklist,
+		UpdatedBy:              utils.CurrentActor(ctx).NUID,
+	}, nil
 }

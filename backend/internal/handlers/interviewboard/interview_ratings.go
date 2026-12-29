@@ -15,6 +15,7 @@ type RatingInterviewer struct {
 
 type InterviewRatingRow struct {
 	ApplicationID string                  `json:"application_id"`
+	RouteOption   string                  `json:"route_option" doc:"The discipline this interview is for; empty when the applicant has one interview"`
 	FullName      string                  `json:"full_name"`
 	RoleID        string                  `json:"role_id"`
 	Stage         models.ApplicationStage `json:"stage"`
@@ -45,6 +46,9 @@ func (s *interviewBoardService) ratings(ctx context.Context, in *RatingsInput) (
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
+	if rows, err = interviewRows(db, rows); err != nil {
+		return nil, utils.StoreErr(err)
+	}
 	out := &RatingsOutput{}
 	out.Body.Rows = make([]InterviewRatingRow, 0, len(rows))
 	if len(rows) == 0 {
@@ -63,12 +67,13 @@ func (s *interviewBoardService) ratings(ctx context.Context, in *RatingsInput) (
 		return nil, utils.StoreErr(err)
 	}
 	for _, r := range rows {
-		st := states[r.ApplicationID]
+		k := unitKey(r.ApplicationID, r.RouteOption)
+		st := states[k]
 		row := InterviewRatingRow{
-			ApplicationID: r.ApplicationID, FullName: r.FullName, RoleID: r.RoleID, Stage: r.Stage,
+			ApplicationID: r.ApplicationID, RouteOption: r.RouteOption, FullName: r.FullName, RoleID: r.RoleID, Stage: r.Stage,
 			Rating: st.Rating, Done: st.Done, Interviewers: []RatingInterviewer{},
 		}
-		for _, p := range interviewers[r.ApplicationID] {
+		for _, p := range interviewers[k] {
 			row.Interviewers = append(row.Interviewers, RatingInterviewer{NUID: p.NUID, FullName: p.FullName})
 		}
 		out.Body.Rows = append(out.Body.Rows, row)

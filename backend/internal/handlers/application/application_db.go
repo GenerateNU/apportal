@@ -321,9 +321,20 @@ func AdvanceToInterviewReview(ctx context.Context, tx *gorm.DB, applicationID st
 	if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: applicationID, To: models.StageInterviewReview}); err != nil {
 		return err
 	}
+	var pending int64
+	if err := tx.Raw(pendingInterviews, applicationID).Scan(&pending).Error; err != nil {
+		return err
+	}
+	if pending > 0 {
+		return nil
+	}
 	return tx.Model(&models.Application{}).Where("id = ? AND stage IN ?", applicationID, preInterviewReview).
 		Update("stage", models.StageInterviewReview).Error
 }
+
+const pendingInterviews = `SELECT count(*) FROM applications a, LATERAL ` + workflow.InterviewUnits + `
+	WHERE a.id = ? AND NOT EXISTS (SELECT 1 FROM interviews i
+		WHERE i.application_id = a.id AND i.route_option = o.option AND i.submitted_at IS NOT NULL)`
 
 var preInterviewReview = []models.ApplicationStage{models.StageInterview, models.StageInterviewScheduled, models.StageInterviewConducted}
 

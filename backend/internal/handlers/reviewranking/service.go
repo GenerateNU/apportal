@@ -32,7 +32,7 @@ type rankingStore interface {
 	UpsertCutoff(ctx context.Context, c models.ReviewCutoff) (models.ReviewCutoff, error)
 	DeleteCutoff(ctx context.Context, cycleID, roleID, option string) error
 	Routing(ctx context.Context, cycleID, roleID string) (Routing, error)
-	SetInterviewRoutes(ctx context.Context, routes map[string]string, setBy string) error
+	SetInterviewRoutes(ctx context.Context, routes map[string][]string, setBy string) error
 	ApplicationOpening(ctx context.Context, applicationID string) (cycleID, roleID string, err error)
 	UpsertOverride(ctx context.Context, o models.ReviewCutoffOverride) (models.ReviewCutoffOverride, error)
 	DeleteOverride(ctx context.Context, applicationID string) error
@@ -340,9 +340,11 @@ func (s *rankingService) advance(ctx context.Context, in *AdvanceInput) (*Advanc
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
-	for id, opt := range in.interviewOptions() {
-		if opt != "" && !slices.Contains(routing.Picked[id], opt) {
-			return nil, huma.Error422UnprocessableEntity("interview option " + opt + " isn't one application " + id + " picked")
+	for id, opts := range in.interviewOptions() {
+		for _, opt := range opts {
+			if !slices.Contains(routing.Picked[id], opt) {
+				return nil, huma.Error422UnprocessableEntity("interview option " + opt + " isn't one application " + id + " picked")
+			}
 		}
 	}
 	// Mid-review, only applicants with every review in move on; the rest wait for theirs.
@@ -379,16 +381,16 @@ func (s *rankingService) advance(ctx context.Context, in *AdvanceInput) (*Advanc
 	return out, nil
 }
 
-// interviewRoutes is the option each moved applicant interviews for: the one asked for, else the only option they
+// interviewRoutes is the options each moved applicant interviews for: the ones asked for, else every option they
 // passed, else their only option.
-func interviewRoutes(entries []models.ReviewRankingEntry, moved []string, r Routing, asked map[string]string) map[string]string {
-	out := map[string]string{}
+func interviewRoutes(entries []models.ReviewRankingEntry, moved []string, r Routing, asked map[string][]string) map[string][]string {
+	out := map[string][]string{}
 	for _, e := range entries {
 		if !slices.Contains(moved, e.ApplicationID) || len(r.Picked[e.ApplicationID]) == 0 {
 			continue
 		}
-		if opt := asked[e.ApplicationID]; opt != "" {
-			out[e.ApplicationID] = opt
+		if opts := asked[e.ApplicationID]; len(opts) > 0 {
+			out[e.ApplicationID] = opts
 			continue
 		}
 		var passed []string
@@ -398,36 +400,46 @@ func interviewRoutes(entries []models.ReviewRankingEntry, moved []string, r Rout
 			}
 		}
 		switch picked := r.Picked[e.ApplicationID]; {
-		case len(passed) == 1:
-			out[e.ApplicationID] = passed[0]
+		case len(passed) > 0:
+			out[e.ApplicationID] = passed
 		case len(picked) == 1:
-			out[e.ApplicationID] = picked[0]
+			out[e.ApplicationID] = picked
 		}
 	}
 	return out
 }
 
-// setInterviewRoute picks or clears the option an applicant interviews for.
+// setInterviewRoute sets the options an applicant interviews for, one interview each.
 func (s *rankingService) setInterviewRoute(ctx context.Context, in *SetInterviewRouteInput) (*InterviewRouteOutput, error) {
 	cycleID, roleID, err := s.manageApplication(ctx, in.ID)
 	if err != nil {
 		return nil, err
 	}
-	option := strings.TrimSpace(in.Body.Option)
-	if option != "" {
+	options := []string{}
+	for _, opt := range in.Body.Options {
+		if opt = strings.TrimSpace(opt); opt != "" && !slices.Contains(options, opt) {
+			options = append(options, opt)
+		}
+	}
+	if len(options) > 0 {
 		r, err := s.store.Routing(ctx, cycleID, roleID)
 		if err != nil {
 			return nil, utils.StoreErr(err)
 		}
-		if !slices.Contains(r.Picked[in.ID], option) {
-			return nil, huma.Error422UnprocessableEntity("option isn't one this applicant picked")
+		for _, opt := range options {
+			if !slices.Contains(r.Picked[in.ID], opt) {
+				return nil, huma.Error422UnprocessableEntity("option " + opt + " isn't one this applicant picked")
+			}
 		}
 	}
-	if err := s.store.SetInterviewRoutes(ctx, map[string]string{in.ID: option}, utils.CurrentActor(ctx).NUID); err != nil {
+	if err := s.store.SetInterviewRoutes(ctx, map[string][]string{in.ID: options}, utils.CurrentActor(ctx).NUID); err != nil {
+		if errors.Is(err, ErrInterviewInUse) {
+			return nil, huma.Error409Conflict("That discipline's interview already has interviewers or notes. Remove them first.")
+		}
 		return nil, utils.StoreErr(err)
 	}
 	out := &InterviewRouteOutput{}
-	out.Body.Option = option
+	out.Body.Options = options
 	return out, nil
 }
 

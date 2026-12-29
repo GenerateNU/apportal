@@ -20,21 +20,56 @@ import { queryKeys } from './keys'
 // undefined: TanStack rejects a queryFn that resolves to undefined (it can't
 // tell that apart from "still loading"), which would otherwise throw on every
 // application that hasn't been interviewed yet.
-async function fetchInterview(applicationId: string, opts?: RequestOptions) {
+async function fetchInterview(
+  applicationId: string,
+  option?: string,
+  opts?: RequestOptions
+) {
   try {
-    return (await getInterview(applicationId, opts)) as Interview
+    return (await getInterview(
+      applicationId,
+      option ? { option } : undefined,
+      opts
+    )) as Interview
   } catch (err) {
     if (err instanceof APIError && err.status === 404) return null
     throw err
   }
 }
 
-export function useInterview(applicationId: string, opts?: RequestOptions) {
+// option picks one of an applicant's per-discipline interviews; omitted, the
+// backend returns yours, else the first.
+export function useInterview(
+  applicationId: string,
+  option?: string,
+  opts?: RequestOptions
+) {
   return useQuery({
-    queryKey: queryKeys.interviews.detail(applicationId),
-    queryFn: () => fetchInterview(applicationId, opts),
+    queryKey: queryKeys.interviews.detail(applicationId, option),
+    queryFn: () => fetchInterview(applicationId, option, opts),
     enabled: !!applicationId,
   })
+}
+
+export function useApplicationInterviews(applicationId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.interviews.details(), applicationId, 'all'],
+    queryFn: async () =>
+      ((await listInterviewsBulk({ application_ids: applicationId })) ??
+        []) as Interview[],
+    enabled: !!applicationId,
+  })
+}
+
+const RATING_RANK = ['do_not_hire', 'neutral', 'good', 'great', 'must_hire']
+
+// With an interview per discipline, an applicant's summary is their best-rated one.
+function better(a: Interview | null | undefined, b: Interview) {
+  if (!a) return b
+  return RATING_RANK.indexOf(b.rating ?? '') >
+    RATING_RANK.indexOf(a.rating ?? '')
+    ? b
+    : a
 }
 
 // Fetches interviews for several batches of applications — one request per
@@ -63,10 +98,12 @@ export function useInterviewsByApplicationIdBatches(
         // entries never actually seeded.
         for (const id of applicationIds) byApplicationId[id] = null
         for (const interview of interviews) {
-          byApplicationId[interview.application_id] = interview
-        }
-        for (const [id, interview] of Object.entries(byApplicationId)) {
-          queryClient.setQueryData(queryKeys.interviews.detail(id), interview)
+          const id = interview.application_id
+          byApplicationId[id] = better(byApplicationId[id], interview)
+          queryClient.setQueryData(
+            queryKeys.interviews.detail(id, interview.route_option),
+            interview
+          )
         }
         return byApplicationId
       },
@@ -80,14 +117,24 @@ export function useUpsertInterview() {
   return useMutation({
     mutationFn: (vars: {
       applicationId: string
+      option?: string
       body: Parameters<typeof upsertInterview>[1]
       opts?: RequestOptions
-    }) => upsertInterview(vars.applicationId, vars.body, vars.opts),
+    }) =>
+      upsertInterview(
+        vars.applicationId,
+        vars.body,
+        vars.option ? { option: vars.option } : undefined,
+        vars.opts
+      ),
     onSuccess: (data, vars) => {
       queryClient.setQueryData(
-        queryKeys.interviews.detail(vars.applicationId),
+        queryKeys.interviews.detail(vars.applicationId, vars.option),
         data
       )
+      queryClient.invalidateQueries({
+        queryKey: [...queryKeys.interviews.details(), vars.applicationId],
+      })
       // Submitting may have advanced the application's stage, so the lists
       // (e.g. the chief-review queue) need to catch up too.
       queryClient.invalidateQueries({

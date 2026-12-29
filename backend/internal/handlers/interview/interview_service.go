@@ -2,6 +2,7 @@ package interview
 
 import (
 	"context"
+	"errors"
 
 	"gorm.io/gorm"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/GenerateNU/apportal/backend/internal/handlers/application"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/interviewassignment"
 	"github.com/GenerateNU/apportal/backend/internal/models"
+	"github.com/GenerateNU/apportal/backend/internal/staffing"
 	"github.com/GenerateNU/apportal/backend/internal/utils"
 	"github.com/GenerateNU/apportal/backend/internal/workflow"
 
@@ -56,7 +58,8 @@ func (s *interviewService) upsert(ctx context.Context, in *UpsertInterviewInput)
 			return nil, err
 		}
 	}
-	if in.Body.Writeup != nil || in.Body.RecordingURL != nil || in.Body.NotesURL != nil || in.Body.Submit || len(in.Body.Answers) > 0 {
+	notes := in.Body.Writeup != nil || in.Body.RecordingURL != nil || in.Body.NotesURL != nil || in.Body.Submit || len(in.Body.Answers) > 0
+	if notes {
 		if err := app.Can(access.WriteInterviewNotes); err != nil {
 			return nil, err
 		}
@@ -66,9 +69,11 @@ func (s *interviewService) upsert(ctx context.Context, in *UpsertInterviewInput)
 		work = workflow.WorkInterview
 	}
 	actor := utils.CurrentActor(ctx)
-	err = s.interviewDB.SaveInterview(ctx, InterviewUpsert{
+	option, err := s.interviewDB.SaveInterview(ctx, InterviewUpsert{
 		ApplicationID:   in.ID,
+		RouteOption:     in.Option,
 		InterviewerNUID: actor.NUID,
+		AssignedOnly:    notes || !app.Allows(access.ManageApplication),
 		ScheduledAt:     in.Body.ScheduledAt,
 		ConductedAt:     in.Body.ConductedAt,
 		RecordingURL:    in.Body.RecordingURL,
@@ -91,18 +96,21 @@ func (s *interviewService) upsert(ctx context.Context, in *UpsertInterviewInput)
 		}
 		return application.AdvanceToInterviewReview(ctx, tx, in.ID)
 	})
+	if errors.Is(err, errNotYourInterview) {
+		return nil, huma.Error403Forbidden(err.Error())
+	}
 	if err != nil {
-		return nil, utils.StoreErr(err)
+		return nil, staffing.HTTPError(err)
 	}
 
-	iv, err := s.interviewDB.GetInterviewDetail(ctx, in.ID)
+	iv, err := s.interviewDB.GetInterviewDetail(ctx, in.ID, option, actor.NUID)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
 	return &InterviewOutput{Body: iv}, nil
 }
 
-func (s *interviewService) get(ctx context.Context, in *utils.ApplicationScopedInput) (*InterviewOutput, error) {
+func (s *interviewService) get(ctx context.Context, in *InterviewInput) (*InterviewOutput, error) {
 	r, err := s.access.CanRead(ctx, in.ID, access.ReviewApplication, access.Review, workflow.WorkInterview)
 	if err != nil {
 		return nil, err
@@ -110,7 +118,7 @@ func (s *interviewService) get(ctx context.Context, in *utils.ApplicationScopedI
 	if !r.Has(in.ID) {
 		return nil, huma.Error404NotFound("this cycle doesn't run interviews")
 	}
-	iv, err := s.interviewDB.GetInterviewDetail(ctx, in.ID)
+	iv, err := s.interviewDB.GetInterviewDetail(ctx, in.ID, in.Option, utils.CurrentActor(ctx).NUID)
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}

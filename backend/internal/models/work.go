@@ -185,11 +185,14 @@ type ChiefReviewCommentDetail struct {
 
 // Interview: filled out by the interviewer after conducting the interview.
 type Interview struct {
-	ID            string     `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	ApplicationID string     `json:"application_id" gorm:"type:uuid;not null;index:idx_interviews_app;uniqueIndex:interviews_application_id_key"`
-	ScheduledAt   *time.Time `json:"scheduled_at,omitempty"`
-	ConductedAt   *time.Time `json:"conducted_at,omitempty"`
-	RecordingURL  *string    `json:"recording_url,omitempty"`
+	ID            string `json:"id" gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	ApplicationID string `json:"application_id" gorm:"type:uuid;not null;index:idx_interviews_app;uniqueIndex:interviews_application_id_route_option_key,priority:1"`
+	// RouteOption is the discipline this interview is for; empty when the applicant has one interview.
+	RouteOption  string     `json:"route_option" gorm:"type:text;not null;default:'';uniqueIndex:interviews_application_id_route_option_key,priority:2"`
+	ScriptID     *string    `json:"script_id,omitempty" gorm:"type:uuid" doc:"The script to use; empty means the opening's main script"`
+	ScheduledAt  *time.Time `json:"scheduled_at,omitempty"`
+	ConductedAt  *time.Time `json:"conducted_at,omitempty"`
+	RecordingURL *string    `json:"recording_url,omitempty"`
 	// NotesURL links to the interviewer's notes doc (e.g. a Granola summary),
 	// alongside RecordingURL.
 	NotesURL    *string          `json:"notes_url,omitempty" gorm:"comment:link to the interviewer's notes doc (e.g. Granola)"`
@@ -199,6 +202,7 @@ type Interview struct {
 	CreatedAt   time.Time        `json:"created_at" gorm:"not null;default:now()"`
 	UpdatedAt   time.Time        `json:"updated_at" gorm:"not null;default:now()"`
 	Application Application      `json:"-" gorm:"foreignKey:ApplicationID;references:ID;constraint:OnDelete:CASCADE"`
+	Script      *InterviewScript `json:"-" gorm:"foreignKey:ScriptID;references:ID;constraint:OnDelete:SET NULL"`
 }
 
 type Interviewer struct {
@@ -228,6 +232,7 @@ type InterviewReviewer struct {
 type InterviewerDetail struct {
 	Interviewer
 	ApplicationID   string `json:"application_id"`
+	RouteOption     string `json:"route_option"`
 	InterviewerName string `json:"interviewer_name,omitempty"`
 }
 
@@ -235,6 +240,7 @@ type InterviewReviewerDetail struct {
 	InterviewReviewer
 	StepRef
 	ApplicationID string `json:"application_id"`
+	RouteOption   string `json:"route_option"`
 	ReviewerName  string `json:"reviewer_name,omitempty"`
 }
 
@@ -352,10 +358,10 @@ type ReviewCutoffOverride struct {
 	Setter        User        `json:"-" gorm:"foreignKey:SetBy;references:NUID"`
 }
 
-// InterviewRoute narrows an applicant's interview routing to one of their routed options.
+// InterviewRoute is one routed option an applicant interviews for; each gets its own interview.
 type InterviewRoute struct {
 	ApplicationID string      `json:"application_id" gorm:"primaryKey;type:uuid"`
-	Option        string      `json:"option" gorm:"type:text;not null"`
+	Option        string      `json:"option" gorm:"primaryKey;type:text;not null"`
 	SetBy         string      `json:"set_by" gorm:"not null"`
 	UpdatedAt     time.Time   `json:"updated_at" gorm:"not null;default:now()"`
 	Application   Application `json:"-" gorm:"foreignKey:ApplicationID;references:ID;constraint:OnDelete:CASCADE"`
@@ -371,19 +377,19 @@ type ReviewRanking struct {
 }
 
 type ReviewRankingEntry struct {
-	ApplicationID   string           `json:"application_id"`
-	Stage           ApplicationStage `json:"stage"`
-	ReviewCount     int              `json:"review_count" doc:"Submitted written reviews with at least one ranked score"`
-	NormalizedScore *float64         `json:"normalized_score,omitempty" doc:"Mean of per-reviewer z-scores; 0 is an average review"`
-	ScaledAverage   *float64         `json:"scaled_average,omitempty" doc:"Raw scores mapped onto 0-1 by each question's scale, then averaged"`
-	Rank            *int             `json:"rank,omitempty" doc:"1-based; omitted until the application has a score"`
-	AboveCutoff     bool             `json:"above_cutoff"`
-	Override        *bool            `json:"override,omitempty" doc:"A manual include (true) or exclude (false)"`
-	Included        bool             `json:"included" doc:"The override if set, otherwise above_cutoff"`
-	ReviewsComplete bool             `json:"reviews_complete" doc:"Every review it needs is in, or reviews are over for the opening; only these can advance"`
-	OptionScores    []OptionScore    `json:"option_scores,omitempty" doc:"When split: a score per routed option the applicant picked, from that option's reviews; option \"\" for applicants with none"`
-	InterviewOption string           `json:"interview_option,omitempty" doc:"The option their interview is for, once chosen"`
-	ChiefVotesFor   int              `json:"chief_votes_for" doc:"Chief votes for an interview or a strong interview"`
+	ApplicationID    string           `json:"application_id"`
+	Stage            ApplicationStage `json:"stage"`
+	ReviewCount      int              `json:"review_count" doc:"Submitted written reviews with at least one ranked score"`
+	NormalizedScore  *float64         `json:"normalized_score,omitempty" doc:"Mean of per-reviewer z-scores; 0 is an average review"`
+	ScaledAverage    *float64         `json:"scaled_average,omitempty" doc:"Raw scores mapped onto 0-1 by each question's scale, then averaged"`
+	Rank             *int             `json:"rank,omitempty" doc:"1-based; omitted until the application has a score"`
+	AboveCutoff      bool             `json:"above_cutoff"`
+	Override         *bool            `json:"override,omitempty" doc:"A manual include (true) or exclude (false)"`
+	Included         bool             `json:"included" doc:"The override if set, otherwise above_cutoff"`
+	ReviewsComplete  bool             `json:"reviews_complete" doc:"Every review it needs is in, or reviews are over for the opening; only these can advance"`
+	OptionScores     []OptionScore    `json:"option_scores,omitempty" doc:"When split: a score per routed option the applicant picked, from that option's reviews; option \"\" for applicants with none"`
+	InterviewOptions []string         `json:"interview_options,omitempty" doc:"The options they interview for, one interview each, once chosen"`
+	ChiefVotesFor    int              `json:"chief_votes_for" doc:"Chief votes for an interview or a strong interview"`
 }
 
 type OptionScore struct {

@@ -24,7 +24,10 @@ export interface InterviewDetail {
   notes_url?: string;
   rating?: InterviewDetailRating;
   recording_url?: string;
+  route_option: string;
   scheduled_at?: string;
+  /** The script to use; empty means the opening's main script */
+  script_id?: string;
   step: InterviewDetailStep;
   step_label: string;
   submitted_at?: string;

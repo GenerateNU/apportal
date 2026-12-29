@@ -7,10 +7,14 @@
 A write the workflow flags as an override or destructive answers 409 with an error at `query.confirm_override`; chiefs and admins repeat it with `?confirm_override=true` to go ahead, and it is recorded.
  * OpenAPI spec version: 0.1.0
  */
+import type { SetInterviewRouteInputBodyOptions } from './setInterviewRouteInputBodyOptions';
 
 export interface SetInterviewRouteInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** One of the applicant's routed options; empty clears it */
-  option: string;
+  /**
+   * The applicant's routed options to interview for, one interview each; empty clears them
+   * @maxItems 20
+   */
+  options: SetInterviewRouteInputBodyOptions;
 }

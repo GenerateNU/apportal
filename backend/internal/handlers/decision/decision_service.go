@@ -221,9 +221,9 @@ func (s *decisionService) context(ctx context.Context, in *ListDecisionContextIn
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
-	interviewByApplication := make(map[string]models.InterviewDetail, len(interviews))
+	interviewsByApplication := make(map[string][]models.InterviewDetail, len(interviews))
 	for _, iv := range interviews {
-		interviewByApplication[iv.ApplicationID] = iv
+		interviewsByApplication[iv.ApplicationID] = append(interviewsByApplication[iv.ApplicationID], iv)
 	}
 
 	reviewers, err := s.interviewAssignmentDB.ListReviewers(ctx, recordingReads.IDs)
@@ -250,8 +250,9 @@ func (s *decisionService) context(ctx context.Context, in *ListDecisionContextIn
 			ApplicationID:  applicationID,
 			WrittenReviews: writtenReviews[applicationID],
 		}
-		if iv, ok := interviewByApplication[applicationID]; ok {
-			entry.Interview = &iv
+		entry.Interviews = utils.NonNil(interviewsByApplication[applicationID])
+		if len(entry.Interviews) > 0 {
+			entry.Interview = &entry.Interviews[0]
 			entry.RecordingReviews = recordingReviews[applicationID]
 		}
 

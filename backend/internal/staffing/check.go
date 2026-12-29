@@ -19,7 +19,21 @@ type Applicant struct {
 	ApplicantNUID string
 	Stage         models.ApplicationStage
 	Assigned      map[models.StepKind][]string
-	Conflicted    map[string]bool
+	// Interviews is Assigned for interview kinds, split by the interview's option.
+	Interviews map[string]map[models.StepKind][]string
+	Conflicted map[string]bool
+}
+
+// ForInterview counts kind against one of the applicant's interviews; the other kind stays applicant-wide,
+// so nobody both interviews and reviews the recording of the same person.
+func (a Applicant) ForInterview(option string, kind models.StepKind) Applicant {
+	assigned := make(map[models.StepKind][]string, len(a.Assigned))
+	for k, v := range a.Assigned {
+		assigned[k] = v
+	}
+	assigned[kind] = a.Interviews[option][kind]
+	a.Assigned = assigned
+	return a
 }
 
 func (a Applicant) Has(kind models.StepKind, nuid string) bool {
@@ -150,7 +164,8 @@ func HTTPError(err error) error {
 		return err
 	case errors.Is(err, ErrUnset):
 		return huma.Error409Conflict(err.Error())
-	case errors.Is(err, ErrOff), errors.Is(err, ErrNotEligible), errors.Is(err, ErrNotStaffKind):
+	case errors.Is(err, ErrOff), errors.Is(err, ErrNotEligible), errors.Is(err, ErrNotStaffKind),
+		errors.Is(err, ErrWhichInterview), errors.Is(err, ErrUnknownInterview):
 		return huma.Error422UnprocessableEntity(err.Error())
 	case errors.Is(err, ErrConflicted), errors.Is(err, ErrSamePerson), errors.Is(err, ErrNotInReview),
 		errors.Is(err, ErrFull), errors.Is(err, ErrAlready):

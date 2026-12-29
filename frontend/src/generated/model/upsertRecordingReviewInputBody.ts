@@ -14,6 +14,8 @@ export interface UpsertRecordingReviewInputBody {
   readonly $schema?: string;
   /** Sets the interview's shared rating */
   rating?: UpsertRecordingReviewInputBodyRating;
+  /** Which interview's recording; needed only if you review more than one of the applicant's */
+  route_option?: string;
   /** When true, submits your review */
   submit?: boolean;
   writeup?: string;

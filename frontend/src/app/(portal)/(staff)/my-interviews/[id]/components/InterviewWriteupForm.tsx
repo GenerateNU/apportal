@@ -154,6 +154,7 @@ export function InterviewWriteupForm({
     try {
       await upsert.mutateAsync({
         applicationId,
+        option: interview.route_option,
         body: {
           recording_url: normalizeUrl(values.recordingUrl) || undefined,
           notes_url: normalizeUrl(values.notesUrl) || undefined,

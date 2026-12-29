@@ -206,8 +206,8 @@ export const queryKeys = {
   interviews: {
     all: ['interviews'] as const,
     details: () => [...queryKeys.interviews.all, 'detail'] as const,
-    detail: (applicationId: string) =>
-      [...queryKeys.interviews.details(), applicationId] as const,
+    detail: (applicationId: string, option = '') =>
+      [...queryKeys.interviews.details(), applicationId, option] as const,
     // One entry per batch of applications fetched together. Keyed by the exact
     // id list so a batch stays cached as more are loaded alongside it.
     bulk: (applicationIds: string[]) =>
@@ -234,6 +234,9 @@ export const queryKeys = {
     details: () => [...queryKeys.interviewScript.all, 'detail'] as const,
     detail: (cycleId: string, roleId: string) =>
       [...queryKeys.interviewScript.details(), cycleId, roleId] as const,
+    list: (cycleId: string, roleId: string) =>
+      [...queryKeys.interviewScript.all, 'list', cycleId, roleId] as const,
+    byId: (id: string) => [...queryKeys.interviewScript.all, 'id', id] as const,
   },
 
   recordingReviews: {

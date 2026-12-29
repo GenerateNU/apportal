@@ -104,7 +104,7 @@ export type OpeningRoute = {
 }
 export type RoutedApplication = {
   options: string[]
-  interviewOption?: string
+  interviewOptions: string[]
   reviewers: string[]
   interviewers: string[]
   recordingReviewers: string[]
@@ -124,7 +124,7 @@ export function useRouting(cycleId: string) {
       for (const a of r.applications ?? [])
         byApp[a.application_id] = {
           options: a.options ?? [],
-          interviewOption: a.interview_option || undefined,
+          interviewOptions: a.interview_options ?? [],
           reviewers: a.reviewers ?? [],
           interviewers: a.interviewers ?? [],
           recordingReviewers: a.recording_reviewers ?? [],

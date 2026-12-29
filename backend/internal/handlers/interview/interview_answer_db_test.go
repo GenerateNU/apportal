@@ -49,9 +49,10 @@ func newAnswerFixture(t *testing.T) answerFixture {
 
 func (f answerFixture) save(t *testing.T, by string, submit bool, answers ...InterviewAnswerSubmission) error {
 	t.Helper()
-	return f.store.SaveInterview(context.Background(), InterviewUpsert{
+	_, err := f.store.SaveInterview(context.Background(), InterviewUpsert{
 		ApplicationID: f.app, InterviewerNUID: by, Submit: submit, Answers: answers,
 	}, func(*gorm.DB, *models.Interview) error { return nil }, func(*gorm.DB) error { return nil })
+	return err
 }
 
 func (f answerFixture) answers(t *testing.T) map[string]models.InterviewAnswer {

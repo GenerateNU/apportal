@@ -19,9 +19,15 @@ type ListInterviewsBulkInput struct {
 	ApplicationIDs string `query:"application_ids" doc:"Comma-separated application IDs"`
 }
 
+type InterviewInput struct {
+	ID     string `path:"id" doc:"Application ID"`
+	Option string `query:"option" doc:"Which interview, when the applicant has one per discipline. Default: yours, else the first"`
+}
+
 type UpsertInterviewInput struct {
-	ID   string `path:"id" doc:"Application ID"`
-	Body struct {
+	ID     string `path:"id" doc:"Application ID"`
+	Option string `query:"option" doc:"Which interview, when the applicant has one per discipline. Default: the one you interview on"`
+	Body   struct {
 		ScheduledAt  *time.Time                  `json:"scheduled_at,omitempty"`
 		ConductedAt  *time.Time                  `json:"conducted_at,omitempty"`
 		RecordingURL *string                     `json:"recording_url,omitempty"`
@@ -42,20 +48,24 @@ type InterviewAnswerSubmission struct {
 
 type InterviewUpsert struct {
 	ApplicationID   string
+	RouteOption     string
 	InterviewerNUID string
-	ScheduledAt     *time.Time
-	ConductedAt     *time.Time
-	RecordingURL    *string
-	NotesURL        *string
-	Rating          *models.InterviewRating
-	Writeup         *string
-	Submit          bool
-	Answers         []InterviewAnswerSubmission
+	// AssignedOnly requires the actor to interview on this very interview, not just one of the applicant's.
+	AssignedOnly bool
+	ScheduledAt  *time.Time
+	ConductedAt  *time.Time
+	RecordingURL *string
+	NotesURL     *string
+	Rating       *models.InterviewRating
+	Writeup      *string
+	Submit       bool
+	Answers      []InterviewAnswerSubmission
 }
 
 // InterviewScriptUpdate replaces a whole (cycle, role) script; chiefs edit it
 // as one form.
 type InterviewScriptUpdate struct {
+	Name                   *string
 	IntroSpeech            string
 	RecordingReminder      string
 	Questions              json.RawMessage

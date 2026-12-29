@@ -20,6 +20,8 @@ import { useCycleScope } from '@/hooks/useCycleScope'
 import {
   type InterviewEntry,
   useInterviewBoard,
+  conductHref,
+  interviewLabel,
 } from '@/lib/queries/interview-board'
 import { useCurrentUser } from '@/lib/queries/users'
 import { cn } from '@/lib/utils'
@@ -359,15 +361,15 @@ function Mine({
             <div className={TABLE_FRAME}>
               {s.tasks.map(({ row, state, label }) => (
                 <Link
-                  key={row.applicationId}
-                  href={`/my-interviews/${row.applicationId}`}
+                  key={row.key}
+                  href={conductHref(row.applicationId, row.option)}
                   className={cn(
                     'group flex flex-wrap items-center gap-x-6 gap-y-2',
                     TABLE_ROW
                   )}
                 >
                   <span className="text-ink min-w-0 flex-1 truncate font-semibold">
-                    {row.name}
+                    {interviewLabel(row.name, row.option)}
                   </span>
                   <Badge className={TASK_STATE[state].className}>{label}</Badge>
                 </Link>
@@ -671,13 +673,15 @@ function RoleDetail({
           <div className="max-h-[45vh] overflow-y-auto">
             {applicants.map((r) => (
               <button
-                key={r.applicationId}
+                key={r.key}
                 type="button"
                 onClick={() => onOpen(r.applicationId)}
                 className="flex w-full items-center gap-4 border-b border-gray-100 px-5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-gray-50"
               >
                 <span className="text-ink flex w-44 shrink-0 items-center gap-1.5 text-sm font-medium">
-                  <span className="truncate">{r.name}</span>
+                  <span className="truncate">
+                    {interviewLabel(r.name, r.option)}
+                  </span>
                   {r.returner && (
                     <ReturnerBadge
                       kind={r.returnerKind}
@@ -863,8 +867,11 @@ function MoveOn({
   async function go() {
     try {
       const byRole = new Map<string, string[]>()
-      for (const r of rows)
-        byRole.set(r.roleId, [...(byRole.get(r.roleId) ?? []), r.applicationId])
+      for (const r of rows) {
+        const ids = byRole.get(r.roleId) ?? []
+        if (!ids.includes(r.applicationId))
+          byRole.set(r.roleId, [...ids, r.applicationId])
+      }
       for (const [roleId, applicationIds] of byRole)
         await advance.mutateAsync({
           step: 'interviews',
