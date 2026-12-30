@@ -11726,7 +11726,7 @@ paths:
         - Decisions
   /cycles/{id}/decisions:
     get:
-      description: Reviewer only. Excludes accepted, withdrawn, and unsubmitted applications. Each row carries the applicant, which letter applies, who owes the feedback, and whatever has been written — the page needs no per-applicant follow-up.
+      description: Reviewer only. Excludes accepted and unsubmitted applications. Each row carries the applicant, which letter applies, who owes the feedback, and whatever has been written — the page needs no per-applicant follow-up.
       operationId: list-decisions
       parameters:
         - description: Cycle ID

@@ -109,11 +109,12 @@ func (d *DecisionDB) UpdateDecisionTemplate(ctx context.Context, cycleID string,
 		"cycle_id = ? AND role_id = ? AND kind = ?", cycleID, role, kind)
 }
 
-const decisionKindExpr = `COALESCE(dd.kind, CASE
+// Withdrawn applicants get the plain letter: no one owes them feedback.
+const decisionKindExpr = `CASE WHEN a.stage = 'withdrawn' THEN 'rejection_generic'::decision_kind ELSE COALESCE(dd.kind, CASE
 		WHEN ivs.nuids IS NOT NULL
 		THEN 'rejection_post_interview'::decision_kind
 		ELSE 'rejection_generic'::decision_kind
-	END)`
+	END) END`
 
 // decisionStatusExpr: a generic rejection is ready as soon as it exists; a post-interview one waits on both paragraphs unless a chief rewrote it.
 const decisionStatusExpr = `CASE
@@ -151,7 +152,7 @@ func decisionsFrom(db *gorm.DB, f DecisionFilter, applicationID string) *gorm.DB
 		Joins("LEFT JOIN users au ON au.nuid = dd.author_nuid").
 		// Acceptances are handwritten, withdrawals get nothing, and drafts were
 		// never submitted, so none of them belong on this page.
-		Where("a.stage NOT IN ?", []models.ApplicationStage{models.StageDraft, models.StageAccepted, models.StageWithdrawn})
+		Where("a.stage NOT IN ?", []models.ApplicationStage{models.StageDraft, models.StageAccepted})
 
 	if applicationID != "" {
 		q = q.Where("a.id = ?", applicationID)
@@ -169,7 +170,7 @@ func decisionsFrom(db *gorm.DB, f DecisionFilter, applicationID string) *gorm.DB
 		q = q.Where(decisionKindExpr+" = ?", *f.Kind)
 	}
 	if f.InterviewerNUID != "" {
-		q = q.Where("? = ANY(ivs.nuids)", f.InterviewerNUID)
+		q = q.Where("? = ANY(ivs.nuids) AND a.stage <> 'withdrawn'", f.InterviewerNUID)
 	}
 	if f.Search != "" {
 		q = q.Where(`u.full_name ILIKE @p ESCAPE '\' OR a.user_nuid ILIKE @p ESCAPE '\' OR u.email ILIKE @p ESCAPE '\'`,
@@ -262,7 +263,7 @@ func (d *DecisionDB) UpsertDecisionDraft(ctx context.Context, applicationID stri
 				return utils.DBErr(err)
 			}
 			// Re-marking must not stamp 'rejected', or unmarking becomes a no-op.
-			if app.Stage != models.StageRejected {
+			if !outOfProcess(app.Stage) {
 				in.PreviousStage = &app.Stage
 			}
 		}
@@ -325,6 +326,13 @@ func (d *DecisionDB) UpsertDecisionDraft(ctx context.Context, applicationID stri
 func applyDecisionStage(ctx context.Context, tx *gorm.DB, applicationID string, sent bool) error {
 	apps := tx.Model(&models.Application{}).Where("id = ?", applicationID)
 	if sent {
+		var app models.Application
+		if err := tx.Select("stage").Where("id = ?", applicationID).Take(&app).Error; err != nil {
+			return utils.DBErr(err)
+		}
+		if outOfProcess(app.Stage) {
+			return nil
+		}
 		if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: applicationID, To: models.StageRejected}); err != nil {
 			return err
 		}
@@ -383,6 +391,11 @@ func interviewersOf(r decisionRow) []models.DecisionInterviewer {
 	return out
 }
 
+// outOfProcess stages keep their stage when a letter is marked sent; anyone else is rejected by it.
+func outOfProcess(s models.ApplicationStage) bool {
+	return s == models.StageRejected || s == models.StageWithdrawn
+}
+
 // MarkGenericSent marks unsent no-interview letters sent and rejects their applicants.
 func (d *DecisionDB) MarkGenericSent(ctx context.Context, cycleID string, applicationIDs []string, sentBy string) (int, error) {
 	generic := models.DecisionRejectionGeneric
@@ -404,7 +417,7 @@ func (d *DecisionDB) MarkGenericSent(ctx context.Context, cycleID string, applic
 		for i, r := range rows {
 			ids[i] = r.ApplicationID
 			var prev any
-			if r.Stage != models.StageRejected {
+			if !outOfProcess(r.Stage) {
 				moves = append(moves, workflow.Move{ApplicationID: r.ApplicationID, To: models.StageRejected})
 				prev = r.Stage
 			}
@@ -429,7 +442,7 @@ func (d *DecisionDB) MarkGenericSent(ctx context.Context, cycleID string, applic
 		}).Create(drafts).Error; err != nil {
 			return err
 		}
-		return tx.Model(&models.Application{}).Where("id IN ? AND stage <> ?", ids, models.StageRejected).
+		return tx.Model(&models.Application{}).Where("id IN ? AND stage NOT IN ?", ids, []models.ApplicationStage{models.StageRejected, models.StageWithdrawn}).
 			UpdateColumn("stage", models.StageRejected).Error
 	})
 	return len(rows), err
@@ -474,7 +487,6 @@ func rejectIn(ctx context.Context, tx *gorm.DB, ids []string) error {
 	if err := workflow.DropUnfinishedWork(tx, ids...); err != nil {
 		return err
 	}
-	// Before the letter lookup, which skips withdrawn applicants.
 	if err := tx.Model(&models.Application{}).Where("id IN ?", ids).UpdateColumn("stage", models.StageRejected).Error; err != nil {
 		return err
 	}

@@ -42,6 +42,11 @@ export function DecisionListRow({
                 Not decided
               </Badge>
             )}
+            {row.stage === 'withdrawn' && (
+              <Badge size="sm" className="bg-gray-100 text-gray-500">
+                Withdrawn
+              </Badge>
+            )}
           </div>
           <p className="text-text-faint truncate text-xs">{row.email}</p>
         </div>

@@ -26,7 +26,7 @@ func decisionsSQL(t *testing.T, f DecisionFilter, applicationID string) (string,
 }
 
 func withExcludedStages(args ...any) []any {
-	return append([]any{models.StageDraft, models.StageAccepted, models.StageWithdrawn}, args...)
+	return append([]any{models.StageDraft, models.StageAccepted}, args...)
 }
 
 func TestDecisionsFromFilters(t *testing.T) {
@@ -44,8 +44,8 @@ func TestDecisionsFromFilters(t *testing.T) {
 			name:   "cycle only",
 			filter: DecisionFilter{CycleID: "c1"},
 			wantSQL: []string{
-				`a.stage NOT IN ($1,$2,$3)`,
-				`a.cycle_id = $4`,
+				`a.stage NOT IN ($1,$2)`,
+				`a.cycle_id = $3`,
 			},
 			wantArgs: withExcludedStages("c1"),
 		},
@@ -53,18 +53,18 @@ func TestDecisionsFromFilters(t *testing.T) {
 			name:   "every filter",
 			filter: DecisionFilter{CycleID: "c1", RoleID: &role, Kind: &kind, InterviewerNUID: "l1", Search: "dao"},
 			wantSQL: []string{
-				`a.cycle_id = $4`,
-				`a.role_id = $5`,
-				`END) = $6`,
-				`$7 = ANY(ivs.nuids)`,
-				`(u.full_name ILIKE $8 ESCAPE '\'`,
+				`a.cycle_id = $3`,
+				`a.role_id = $4`,
+				`END) END = $5`,
+				`$6 = ANY(ivs.nuids)`,
+				`(u.full_name ILIKE $7 ESCAPE '\'`,
 			},
 			wantArgs: withExcludedStages("c1", role, kind, "l1", "%dao%", "%dao%", "%dao%"),
 		},
 		{
 			name:     "single row lookup",
 			appID:    "app1",
-			wantSQL:  []string{`a.id = $4`},
+			wantSQL:  []string{`a.id = $3`},
 			wantArgs: withExcludedStages("app1"),
 		},
 	}
@@ -87,7 +87,7 @@ func TestDecisionsFromFilters(t *testing.T) {
 // A search term's own LIKE metacharacters must not act as wildcards.
 func TestDecisionsFromEscapesSearch(t *testing.T) {
 	_, args := decisionsSQL(t, DecisionFilter{Search: "snake_case"}, "")
-	if got := args[3]; got != `%snake\_case%` {
+	if got := args[2]; got != `%snake\_case%` {
 		t.Errorf("got %v, want the underscore escaped", got)
 	}
 }
@@ -153,7 +153,7 @@ func TestDecisionStatusExpr(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var got models.DecisionStatus
 			err := db.Raw(`SELECT `+decisionStatusExpr+` FROM (SELECT ?::decision_kind AS kind, ?::text AS feedback, ?::text AS compliments,
-				?::text AS body_override, ?::timestamptz AS sent_at) dd, (SELECT NULL::text[] AS nuids) ivs`,
+				?::text AS body_override, ?::timestamptz AS sent_at) dd, (SELECT NULL::text[] AS nuids) ivs, (SELECT 'rejected'::text AS stage) a`,
 				tc.kind, tc.feedback, tc.compliments, tc.bodyOverride, tc.sentAt).Scan(&got).Error
 			if err != nil {
 				t.Fatal(err)
