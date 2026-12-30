@@ -32,12 +32,10 @@ export const STATUS_LABEL: Record<DecisionStatus, string> = {
   sent: 'Sent',
 }
 
-// The list covers everyone who isn't accepted or withdrawn, which during a
-// live cycle includes applicants still being considered. Their message renders
-// like any other, so the row says so plainly — sending one early is not a
-// mistake this page should make easy.
+// The list covers everyone who isn't accepted, including applicants still
+// being considered; their rows say so, so a letter isn't sent early.
 export function isDecided(stage: ApplicationStage) {
-  return stage === 'rejected'
+  return stage === 'rejected' || stage === 'withdrawn'
 }
 
 // How far a lead has got on one applicant's paragraphs, in the same three

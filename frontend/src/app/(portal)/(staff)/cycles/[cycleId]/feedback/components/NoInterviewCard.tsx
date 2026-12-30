@@ -142,7 +142,14 @@ export function NoInterviewCard({
             key={r.application_id}
             className="flex items-center justify-between gap-3 px-5 py-2.5"
           >
-            <PersonCell name={r.full_name} secondary={r.email} />
+            <div className="flex min-w-0 items-center gap-2">
+              <PersonCell name={r.full_name} secondary={r.email} />
+              {r.stage === 'withdrawn' && (
+                <Badge size="sm" className="bg-gray-100 text-gray-500">
+                  Withdrawn
+                </Badge>
+              )}
+            </div>
             <Badge
               size="sm"
               className={r.sent_at ? STATUS_BADGE.sent : 'text-text-muted'}
@@ -157,7 +164,7 @@ export function NoInterviewCard({
         open={confirming}
         onOpenChange={setConfirming}
         title={`Mark ${unsent.length} letters sent?`}
-        description="Only do this after the email has gone out. They'll be marked rejected."
+        description="Only do this after the email has gone out. Anyone who hasn't withdrawn will be marked rejected."
         confirmLabel="Mark sent"
         pending={markSent.isPending}
         onConfirm={() =>

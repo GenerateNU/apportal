@@ -248,3 +248,55 @@ func TestPatchStagesAllOrNone(t *testing.T) {
 	testutil.WantStatus(t, err, 422)
 	f.wantStage(f.apps[0], models.StageRejected)
 }
+
+func TestWithdrawnLettersKeepTheirStage(t *testing.T) {
+	f := newFixture(t)
+	decisions := decision.NewDecisionDB(f.db)
+	one := f.application(f.cycleA, f.roleA, models.StageWithdrawn)
+	bulk := f.application(f.cycleA, f.roleA, models.StageWithdrawn)
+
+	page, err := decisions.ListDecisions(f.as(f.chiefA), decision.DecisionFilter{CycleID: f.cycleA})
+	f.must(err)
+	listed := map[string]bool{}
+	for _, r := range page.Rows {
+		listed[r.ApplicationID] = true
+	}
+	if !listed[one] || !listed[bulk] {
+		t.Fatal("withdrawn applicants belong on the Feedback page")
+	}
+
+	interviewed := f.application(f.cycleA, f.roleA, models.StageWithdrawn)
+	f.interview(interviewed, f.leadA.NUID, "")
+	row, err := decisions.GetDecisionRow(f.as(f.chiefA), interviewed)
+	f.must(err)
+	if row.Kind != models.DecisionRejectionGeneric || row.Status != models.DecisionReady {
+		t.Fatalf("withdrawn after an interview: %s/%s, want a ready generic letter", row.Kind, row.Status)
+	}
+	queue, err := decisions.ListDecisions(f.as(f.leadA), decision.DecisionFilter{CycleID: f.cycleA, InterviewerNUID: f.leadA.NUID})
+	f.must(err)
+	for _, r := range queue.Rows {
+		if r.ApplicationID == interviewed {
+			t.Fatal("interviewers owe no feedback to someone who withdrew")
+		}
+	}
+
+	sent := true
+	_, err = decisions.UpsertDecisionDraft(f.as(f.chiefA), one, decision.DecisionDraftUpdate{
+		Kind: models.DecisionRejectionGeneric, AuthorNUID: f.chiefA.NUID, MarkSent: &sent, SentBy: f.chiefA.NUID,
+	})
+	f.must(err)
+	f.wantStage(one, models.StageWithdrawn)
+	sent = false
+	_, err = decisions.UpsertDecisionDraft(f.as(f.chiefA), one, decision.DecisionDraftUpdate{
+		Kind: models.DecisionRejectionGeneric, MarkSent: &sent,
+	})
+	f.must(err)
+	f.wantStage(one, models.StageWithdrawn)
+
+	n, err := decisions.MarkGenericSent(f.as(f.chiefA), f.cycleA, []string{bulk}, f.chiefA.NUID)
+	f.must(err)
+	if n != 1 {
+		t.Fatalf("marked %d, want 1", n)
+	}
+	f.wantStage(bulk, models.StageWithdrawn)
+}

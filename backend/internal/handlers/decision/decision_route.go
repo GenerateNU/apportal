@@ -46,7 +46,7 @@ func Route(api huma.API, db *gorm.DB) {
 		Method:      http.MethodGet,
 		Path:        "/cycles/{id}/decisions",
 		Summary:     "Every applicant in a cycle who is getting a rejection",
-		Description: "Reviewer only. Excludes accepted, withdrawn, and unsubmitted applications. Each row carries the applicant, which letter applies, who owes the feedback, and whatever has been written — the page needs no per-applicant follow-up.",
+		Description: "Reviewer only. Excludes accepted and unsubmitted applications. Each row carries the applicant, which letter applies, who owes the feedback, and whatever has been written — the page needs no per-applicant follow-up.",
 		Tags:        []string{"Decisions"},
 		Errors:      []int{http.StatusUnauthorized, http.StatusUnprocessableEntity},
 	}, s.list)

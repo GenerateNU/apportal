@@ -503,7 +503,7 @@ export const useUpdateDecisionTemplate = <TError = ErrorModel | ErrorModel | Err
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Reviewer only. Excludes accepted, withdrawn, and unsubmitted applications. Each row carries the applicant, which letter applies, who owes the feedback, and whatever has been written — the page needs no per-applicant follow-up.
+ * Reviewer only. Excludes accepted and unsubmitted applications. Each row carries the applicant, which letter applies, who owes the feedback, and whatever has been written — the page needs no per-applicant follow-up.
  * @summary Every applicant in a cycle who is getting a rejection
  */
 export const listDecisions = (
