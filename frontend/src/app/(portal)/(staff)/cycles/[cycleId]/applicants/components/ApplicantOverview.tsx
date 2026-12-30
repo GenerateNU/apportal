@@ -49,6 +49,7 @@ import { formatDate } from '@/lib/utils'
 import { RATING_COLORS, RATING_LABEL } from '@/lib/interview-ratings'
 import { ChallengeCard } from './ChallengeCard'
 import { ORDERED_STAGES, stageBadge, stageLabel } from './constants'
+import { StageSelect } from './StageSelect'
 import { ResponseField } from './ResponseField'
 import { ReviewTeam } from './ReviewTeam'
 import { RejectButton } from './RejectButton'
@@ -152,7 +153,7 @@ export function ApplicantOverview({
   cycleId,
   role,
   applicantNuid,
-  stage,
+  stage: initialStage,
   hideHeader = false,
   section,
 }: {
@@ -168,6 +169,8 @@ export function ApplicantOverview({
   const { roleLabel, roleChipClass } = useRoleLookup()
   const { data: applicant } = useApplicant(applicantNuid)
   const { data: application } = useApplication(applicationId)
+  // The prop is from the server render; the query refetches after a stage change.
+  const stage = application?.stage ?? initialStage
   const answerTags = useAnswerTags(hideHeader ? [] : [applicationId])
   const { data: answers = [], isLoading: answersLoading } =
     useAnswers(applicationId)
@@ -202,9 +205,8 @@ export function ApplicantOverview({
   )
   const { data: comments = [] } = useInterviewComments(applicationId)
   const { data: me } = useCurrentUser()
-  const currentStage = stage ?? application?.stage
   const canEditAnswers =
-    !!me?.roles.includes('admin') && !!currentStage && currentStage !== 'draft'
+    !!me?.roles.includes('admin') && !!stage && stage !== 'draft'
   const { data: myReviewQueue = [] } = useApplications(
     { assigned_to: me?.nuid ?? '', cycle_id: cycleId },
     undefined,
@@ -253,9 +255,19 @@ export function ApplicantOverview({
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge className={roleChipClass(role)}>{roleLabel(role)}</Badge>
-              {stage && (
-                <Badge className={stageBadge[stage]}>{stageLabel[stage]}</Badge>
-              )}
+              {stage &&
+                (isChief ? (
+                  <StageSelect
+                    applicationId={applicationId}
+                    cycleId={cycleId}
+                    name={applicant?.full_name}
+                    stage={stage}
+                  />
+                ) : (
+                  <Badge className={stageBadge[stage]}>
+                    {stageLabel[stage]}
+                  </Badge>
+                ))}
               {interview?.rating && (
                 <Badge
                   className={`${RATING_COLORS[interview.rating].bg} ${RATING_COLORS[interview.rating].text}`}

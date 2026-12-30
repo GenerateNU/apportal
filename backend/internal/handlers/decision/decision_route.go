@@ -93,6 +93,17 @@ func Route(api huma.API, db *gorm.DB) {
 	}, s.reject)
 
 	huma.Register(api, huma.Operation{
+		OperationID:   "set-application-stage",
+		Method:        http.MethodPut,
+		Path:          "/applications/{id}/stage",
+		Summary:       "Set an applicant's stage by hand",
+		Description:   "Chief only. Moves to any stage but draft or accepted, across steps and in or out of rejected or withdrawn. Rejecting leaves a letter on the Feedback page; withdrawing drops unfinished assignments. Frozen steps need confirm_override=true.",
+		Tags:          []string{"Decisions"},
+		DefaultStatus: http.StatusNoContent,
+		Errors:        []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity},
+	}, s.setStage)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "reject-applications",
 		Method:      http.MethodPost,
 		Path:        "/rejections",
