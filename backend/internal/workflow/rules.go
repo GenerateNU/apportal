@@ -24,19 +24,22 @@ func moveStep(stage models.ApplicationStage) models.Step {
 
 // Only a restore (undoing the decision or pick that set it) takes an applicant out of an outcome.
 func (f *CycleState) MoveBlock(role string, from, to models.ApplicationStage, restore bool, actor Caller) error {
-	op, err := f.moveOp(role, from, to, restore, actor)
+	op, err := f.moveOp(role, from, to, restore, false, actor)
 	if err != nil || op.Op == "" {
 		return err
 	}
 	return f.EnforcePermission(op)
 }
 
-func (f *CycleState) moveOp(role string, from, to models.ApplicationStage, restore bool, actor Caller) (Operation, error) {
+func (f *CycleState) moveOp(role string, from, to models.ApplicationStage, restore, force bool, actor Caller) (Operation, error) {
 	if from == to {
 		return Operation{}, nil
 	}
 	s := moveStep(from)
 	switch {
+	case force && isOutcome(to) && !isOutcome(from):
+	case force:
+		s = moveStep(to)
 	case isOutcome(from) && !isOutcome(to) && !restore:
 		return Operation{}, conflict("an applicant leaves %s only when the decision that set it is undone", from)
 	case isOutcome(from):

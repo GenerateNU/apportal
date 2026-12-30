@@ -61,7 +61,7 @@ func TestRejectManyIsAllOrNothing(t *testing.T) {
 	f := newFixture(t)
 	f.openApplications()
 	a, b := f.apps[0], f.apps[1]
-	c := f.application(f.cycleA, f.roleA, models.StageWithdrawn)
+	c := f.application(f.cycleA, f.roleA, models.StageAccepted)
 	f.exec("UPDATE applications SET stage = 'lead_review' WHERE id IN (?, ?)", a, b)
 	db := decision.NewDecisionDB(f.db)
 
@@ -73,4 +73,54 @@ func TestRejectManyIsAllOrNothing(t *testing.T) {
 	}
 	f.wantStage(a, models.StageRejected)
 	f.wantStage(b, models.StageRejected)
+}
+
+func TestRejectWithdrawnAndUndo(t *testing.T) {
+	f := newFixture(t)
+	f.openApplications()
+	app := f.application(f.cycleA, f.roleA, models.StageWithdrawn)
+	db := decision.NewDecisionDB(f.db)
+
+	if err := db.Reject(f.confirmed(f.chiefA), app); err != nil {
+		t.Fatalf("reject withdrawn: %v", err)
+	}
+	f.wantStage(app, models.StageRejected)
+	var kind models.DecisionKind
+	f.must(f.db.Raw("SELECT kind FROM decision_drafts WHERE application_id = ?", app).Scan(&kind).Error)
+	if kind != models.DecisionRejectionGeneric {
+		t.Errorf("letter kind %q", kind)
+	}
+	f.must(db.Unreject(f.confirmed(f.chiefA), app))
+	f.wantStage(app, models.StageWithdrawn)
+}
+
+func TestSetStageByHand(t *testing.T) {
+	f := newFixture(t)
+	f.openApplications()
+	app := f.apps[0]
+	f.exec("UPDATE applications SET stage = 'lead_review' WHERE id = ?", app)
+	db := decision.NewDecisionDB(f.db)
+	ctx := f.confirmed(f.chiefA)
+
+	f.must(db.SetStage(ctx, app, models.StageInterview))
+	f.wantStage(app, models.StageInterview)
+
+	f.must(db.SetStage(ctx, app, models.StageWithdrawn))
+	f.wantStage(app, models.StageWithdrawn)
+
+	f.must(db.SetStage(ctx, app, models.StageRejected))
+	f.wantStage(app, models.StageRejected)
+	var drafts int64
+	f.must(f.db.Raw("SELECT count(*) FROM decision_drafts WHERE application_id = ?", app).Scan(&drafts).Error)
+	if drafts != 1 {
+		t.Errorf("rejecting by hand leaves a letter, got %d drafts", drafts)
+	}
+
+	f.must(db.SetStage(ctx, app, models.StageLeadReview))
+	f.wantStage(app, models.StageLeadReview)
+
+	testutil.WantStatus(t, db.SetStage(ctx, app, models.StageAccepted), http.StatusUnprocessableEntity)
+	f.must(db.SetStage(ctx, app, models.StageRejected))
+	f.exec("UPDATE decision_drafts SET sent_at = now() WHERE application_id = ?", app)
+	testutil.WantStatus(t, db.SetStage(ctx, app, models.StageLeadReview), http.StatusConflict)
 }

@@ -8,7 +8,7 @@ import { apiErrorDetail } from '@/lib/api/client'
 import { useRejectApplication } from '@/lib/queries/decisions'
 import type { ApplicationStage } from '@/generated/model/applicationStage'
 
-const CLOSED: ApplicationStage[] = ['draft', 'accepted', 'withdrawn']
+const CLOSED: ApplicationStage[] = ['draft', 'accepted']
 
 export function RejectButton({
   applicationId,

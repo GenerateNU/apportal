@@ -8,9 +8,11 @@ import {
   unrejectApplication,
   updateDecisionTemplate,
   upsertDecision,
+  setApplicationStage,
 } from '@/generated/decisions/decisions'
 import type { RequestOptions } from '@/lib/api/orval-mutator'
 import type {
+  ApplicationStage,
   DecisionKind,
   DecisionRow,
   DecisionTemplate,
@@ -149,6 +151,28 @@ export function useRejectApplication(cycleId: string) {
       vars.undo
         ? unrejectApplication(vars.applicationId)
         : rejectApplication(vars.applicationId),
+    onSuccess: () => {
+      for (const key of [
+        queryKeys.applications.all,
+        queryKeys.decisions.listsForCycle(cycleId),
+        queryKeys.leadAssignments.all,
+        queryKeys.interviews.all,
+        queryKeys.interviewBoard.all,
+        queryKeys.reviewBoard.all,
+        queryKeys.interviewReviewAssignments.all,
+        queryKeys.reviewRanking.all,
+        queryKeys.workflow.all,
+      ])
+        void queryClient.invalidateQueries({ queryKey: key })
+    },
+  })
+}
+
+export function useSetApplicationStage(cycleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (vars: { applicationId: string; stage: ApplicationStage }) =>
+      setApplicationStage(vars.applicationId, { stage: vars.stage }),
     onSuccess: () => {
       for (const key of [
         queryKeys.applications.all,

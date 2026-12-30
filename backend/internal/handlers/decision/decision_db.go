@@ -447,49 +447,97 @@ func (d *DecisionDB) RejectMany(ctx context.Context, applicationIDs []string) er
 	if len(ids) == 0 {
 		return nil
 	}
+	return d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return rejectIn(ctx, tx, ids) })
+}
+
+func rejectIn(ctx context.Context, tx *gorm.DB, ids []string) error {
+	var apps []models.Application
+	if err := tx.Select("id, stage").Where("id IN ?", ids).Find(&apps).Error; err != nil {
+		return err
+	}
+	if len(apps) != len(ids) {
+		return utils.ErrNotFound
+	}
+	moves := make([]workflow.Move, 0, len(apps))
+	previous := make(map[string]models.ApplicationStage, len(apps))
+	for _, a := range apps {
+		switch a.Stage {
+		case models.StageDraft, models.StageAccepted, models.StageRejected:
+			return huma.Error409Conflict(fmt.Sprintf("can't reject an applicant who is %s", a.Stage))
+		}
+		moves = append(moves, workflow.Move{ApplicationID: a.ID, To: models.StageRejected})
+		previous[a.ID] = a.Stage
+	}
+	if err := workflow.GuardMoves(ctx, tx, moves...); err != nil {
+		return err
+	}
+	if err := workflow.DropUnfinishedWork(tx, ids...); err != nil {
+		return err
+	}
+	// Before the letter lookup, which skips withdrawn applicants.
+	if err := tx.Model(&models.Application{}).Where("id IN ?", ids).UpdateColumn("stage", models.StageRejected).Error; err != nil {
+		return err
+	}
+	// After the drop, so an interviewer who never met them doesn't make it a post-interview letter.
+	var rows []decisionRow
+	if err := decisionsFrom(tx, DecisionFilter{ApplicationIDs: ids}, "").Scan(&rows).Error; err != nil {
+		return err
+	}
+	if len(rows) != len(ids) {
+		return utils.ErrNotFound
+	}
+	drafts := make([]map[string]any, 0, len(rows))
+	for _, r := range rows {
+		drafts = append(drafts, map[string]any{"application_id": r.ApplicationID, "kind": r.Kind, "previous_stage": previous[r.ApplicationID]})
+	}
+	return tx.Model(&decisionDraft{}).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "application_id"}},
+		DoUpdates: clause.AssignmentColumns([]string{"previous_stage"}),
+	}).Create(drafts).Error
+}
+
+// SetStage moves one applicant to any stage by hand. Rejecting goes through rejectIn so the letter waits on
+// the Feedback page; leaving rejected is refused once that letter is sent. Accepted belongs to the draft.
+func (d *DecisionDB) SetStage(ctx context.Context, applicationID string, to models.ApplicationStage) error {
+	if to == models.StageDraft || to == models.StageAccepted {
+		return huma.Error422UnprocessableEntity(fmt.Sprintf("can't set the stage to %s by hand", to))
+	}
 	return d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var apps []models.Application
-		if err := tx.Select("id, stage").Where("id IN ?", ids).Find(&apps).Error; err != nil {
-			return err
+		var app models.Application
+		if err := tx.Select("stage").Where("id = ?", applicationID).Take(&app).Error; err != nil {
+			return utils.DBErr(err)
 		}
-		if len(apps) != len(ids) {
-			return utils.ErrNotFound
+		switch {
+		case app.Stage == to:
+			return nil
+		case app.Stage == models.StageDraft:
+			return huma.Error409Conflict("a draft moves only when its applicant submits it")
+		case app.Stage == models.StageAccepted:
+			return huma.Error409Conflict("accepted applicants move by undoing their pick in the draft")
+		case to == models.StageRejected:
+			return rejectIn(ctx, tx, []string{applicationID})
 		}
-		moves := make([]workflow.Move, 0, len(apps))
-		previous := make(map[string]models.ApplicationStage, len(apps))
-		for _, a := range apps {
-			switch a.Stage {
-			case models.StageDraft, models.StageAccepted, models.StageRejected, models.StageWithdrawn:
-				return huma.Error409Conflict(fmt.Sprintf("can't reject an applicant who is %s", a.Stage))
+		if app.Stage == models.StageRejected {
+			var sent int64
+			if err := tx.Model(&decisionDraft{}).Where("application_id = ? AND sent_at IS NOT NULL", applicationID).Count(&sent).Error; err != nil {
+				return err
 			}
-			moves = append(moves, workflow.Move{ApplicationID: a.ID, To: models.StageRejected})
-			previous[a.ID] = a.Stage
+			if sent > 0 {
+				return huma.Error409Conflict("their rejection letter is marked sent; unmark it on the Feedback page first")
+			}
+			if err := tx.Model(&decisionDraft{}).Where("application_id = ?", applicationID).UpdateColumn("previous_stage", nil).Error; err != nil {
+				return err
+			}
 		}
-		if err := workflow.GuardMoves(ctx, tx, moves...); err != nil {
+		if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: applicationID, To: to, Force: true}); err != nil {
 			return err
 		}
-		if err := workflow.DropUnfinishedWork(tx, ids...); err != nil {
-			return err
+		if to == models.StageWithdrawn {
+			if err := workflow.DropUnfinishedWork(tx, applicationID); err != nil {
+				return err
+			}
 		}
-		// After the drop, so an interviewer who never met them doesn't make it a post-interview letter.
-		var rows []decisionRow
-		if err := decisionsFrom(tx, DecisionFilter{ApplicationIDs: ids}, "").Scan(&rows).Error; err != nil {
-			return err
-		}
-		if len(rows) != len(ids) {
-			return utils.ErrNotFound
-		}
-		drafts := make([]map[string]any, 0, len(rows))
-		for _, r := range rows {
-			drafts = append(drafts, map[string]any{"application_id": r.ApplicationID, "kind": r.Kind, "previous_stage": previous[r.ApplicationID]})
-		}
-		if err := tx.Model(&decisionDraft{}).Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "application_id"}},
-			DoUpdates: clause.AssignmentColumns([]string{"previous_stage"}),
-		}).Create(drafts).Error; err != nil {
-			return err
-		}
-		return tx.Model(&models.Application{}).Where("id IN ?", ids).UpdateColumn("stage", models.StageRejected).Error
+		return tx.Model(&models.Application{}).Where("id = ?", applicationID).UpdateColumn("stage", to).Error
 	})
 }
 

@@ -15,6 +15,8 @@ type Move struct {
 	ApplicationID string
 	To            models.ApplicationStage
 	Restore       bool
+	// Force is a chief setting the stage by hand: any step, in or out of an outcome. Freezes still apply.
+	Force bool
 }
 
 type guardedApp struct {
@@ -76,7 +78,7 @@ func GuardMoves(ctx context.Context, tx *gorm.DB, moves ...Move) error {
 		if f == nil {
 			return utils.ErrNotFound
 		}
-		op, err := f.moveOp(a.RoleID, a.Stage, m.To, m.Restore, actors[a.CycleID])
+		op, err := f.moveOp(a.RoleID, a.Stage, m.To, m.Restore, m.Force, actors[a.CycleID])
 		if err != nil {
 			return err
 		}

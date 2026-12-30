@@ -352,6 +352,19 @@ func (s *decisionService) reject(ctx context.Context, in *utils.IDInput) (*struc
 	return nil, nil
 }
 
+func (s *decisionService) setStage(ctx context.Context, in *SetStageInput) (*struct{}, error) {
+	if err := utils.RequireUUIDs("application id", in.ID); err != nil {
+		return nil, err
+	}
+	if err := s.access.CanApplication(ctx, access.ChangeStage, in.ID); err != nil {
+		return nil, err
+	}
+	if err := s.decisionDB.SetStage(ctx, in.ID, in.Body.Stage); err != nil {
+		return nil, utils.StoreErr(err)
+	}
+	return nil, nil
+}
+
 func (s *decisionService) rejectMany(ctx context.Context, in *RejectManyInput) (*RejectManyOutput, error) {
 	if err := access.RequireActor(ctx); err != nil {
 		return nil, err

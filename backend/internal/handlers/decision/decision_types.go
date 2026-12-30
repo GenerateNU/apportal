@@ -137,6 +137,13 @@ type MarkSentOutput struct {
 	}
 }
 
+type SetStageInput struct {
+	ID   string `path:"id"`
+	Body struct {
+		Stage models.ApplicationStage `json:"stage"`
+	}
+}
+
 type RejectManyInput struct {
 	Body struct {
 		ApplicationIDs []string `json:"application_ids" minItems:"1" maxItems:"200"`

@@ -40,6 +40,7 @@ import type {
   MarkSentOutputBody,
   RejectManyInputBody,
   RejectManyOutputBody,
+  SetStageInputBody,
   UpdateDecisionTemplateInputBody,
   UpdateDecisionTemplateParams,
   UpsertDecisionInputBody
@@ -266,6 +267,71 @@ export const useRejectApplication = <TError = ErrorModel | ErrorModel | ErrorMod
       > => {
 
       const mutationOptions = getRejectApplicationMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Chief only. Moves to any stage but draft or accepted, across steps and in or out of rejected or withdrawn. Rejecting leaves a letter on the Feedback page; withdrawing drops unfinished assignments. Frozen steps need confirm_override=true.
+ * @summary Set an applicant's stage by hand
+ */
+export const setApplicationStage = (
+    id: string,
+    setStageInputBody: NonReadonly<SetStageInputBody>,
+ options?: SecondParameter<typeof customInstance>,) => {
+      
+      
+      return customInstance<void>(
+      {url: `/applications/${id}/stage`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setStageInputBody
+    },
+      options);
+    }
+  
+
+
+export const getSetApplicationStageMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setApplicationStage>>, TError,{id: string;data: NonReadonly<SetStageInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof setApplicationStage>>, TError,{id: string;data: NonReadonly<SetStageInputBody>}, TContext> => {
+
+const mutationKey = ['setApplicationStage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setApplicationStage>>, {id: string;data: NonReadonly<SetStageInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setApplicationStage(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetApplicationStageMutationResult = NonNullable<Awaited<ReturnType<typeof setApplicationStage>>>
+    export type SetApplicationStageMutationBody = NonReadonly<SetStageInputBody>
+    export type SetApplicationStageMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Set an applicant's stage by hand
+ */
+export const useSetApplicationStage = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setApplicationStage>>, TError,{id: string;data: NonReadonly<SetStageInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setApplicationStage>>,
+        TError,
+        {id: string;data: NonReadonly<SetStageInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getSetApplicationStageMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
