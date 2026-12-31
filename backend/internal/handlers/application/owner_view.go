@@ -82,6 +82,8 @@ func (s *applicationService) ownerView(ctx context.Context, apps ...*models.Appl
 			continue
 		}
 		a.TagIDs = []string{}
+		a.ReturnerKind = nil
+		a.Returner, a.RoleReturner = false, false
 		switch a.Stage {
 		case models.StageDraft, models.StageWithdrawn:
 		case models.StageAccepted, models.StageRejected:
