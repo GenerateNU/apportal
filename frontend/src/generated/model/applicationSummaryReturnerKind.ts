@@ -9,6 +9,6 @@ A write the workflow flags as an override or destructive answers 409 with an err
  */
 
 /**
- * Hand-set kind, else generate for anyone accepted in an earlier cycle
+ * Kind set by a chief or admin for this application; null if none was set (returner can still be true from history)
  */
 export type ApplicationSummaryReturnerKind = 'generate' | 'software' | 'data' | 'games' | 'hardware' | 'orgstrat' | null;

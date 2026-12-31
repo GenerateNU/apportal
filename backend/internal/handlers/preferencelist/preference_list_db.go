@@ -23,8 +23,8 @@ func NewPreferenceListDB(db *gorm.DB) *PreferenceListDB {
 }
 
 var (
-	entryDetailColumns    = "e.*, u.full_name, u.email, a.role_id, " + utils.ReturnerSQL("a", "u") + " AS returner, " + utils.RoleReturnerSQL("a") + " AS role_returner, u.returner_kind"
-	personalDetailColumns = "pe.*, ou.full_name AS owner_name, au.full_name, au.email, a.role_id, " + utils.ReturnerSQL("a", "au") + " AS returner, " + utils.RoleReturnerSQL("a") + " AS role_returner, au.returner_kind"
+	entryDetailColumns    = "e.*, u.full_name, u.email, a.role_id, " + utils.ReturnerSQL("a") + " AS returner, " + utils.RoleReturnerSQL("a") + " AS role_returner, a.returner_kind"
+	personalDetailColumns = "pe.*, ou.full_name AS owner_name, au.full_name, au.email, a.role_id, " + utils.ReturnerSQL("a") + " AS returner, " + utils.RoleReturnerSQL("a") + " AS role_returner, a.returner_kind"
 )
 
 func (p *PreferenceListDB) entryDetails(db *gorm.DB) *gorm.DB {

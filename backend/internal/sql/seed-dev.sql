@@ -386,6 +386,10 @@ SELECT '90000002' || i, 'seed.member' || i || '@northeastern.edu', firsts[i + 2]
   INSERT INTO applications (cycle_id, user_nuid, role_id, stage, submitted_at)
   VALUES (leads_cycle, '900000021', tech_lead, 'submitted', now() - interval '1 day');
 
+  -- Kinds live on applications; mirror the seeded people's kinds onto them.
+  UPDATE applications a SET returner_kind = u.returner_kind
+    FROM users u WHERE u.nuid = a.user_nuid AND u.returner_kind IS NOT NULL;
+
   RAISE NOTICE 'seed-dev: seeded';
 END
 $$;

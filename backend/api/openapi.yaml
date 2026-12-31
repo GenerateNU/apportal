@@ -238,15 +238,6 @@ components:
           type: string
         nuid:
           type: string
-        returner_kind:
-          enum:
-            - generate
-            - software
-            - data
-            - games
-            - hardware
-            - orgstrat
-          type: string
         updated_at:
           format: date-time
           type: string
@@ -278,10 +269,10 @@ components:
         resume_url:
           type: string
         returner:
-          description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
+          description: "Been in Generate: kind set on this application or accepted in an earlier cycle"
           type: boolean
         returner_kind:
-          description: Hand-set kind, else generate for anyone accepted in an earlier cycle
+          description: Kind set by a chief or admin for this application; null if none was set (returner can still be true from history)
           enum:
             - generate
             - software
@@ -334,9 +325,9 @@ components:
         - stage
         - updated_at
         - tag_ids
+        - returner_kind
         - returner
         - role_returner
-        - returner_kind
       type: object
     ApplicationCommentDetail:
       additionalProperties: false
@@ -455,10 +446,10 @@ components:
         resume_url:
           type: string
         returner:
-          description: "Been in Generate: flagged by hand or accepted in an earlier cycle"
+          description: "Been in Generate: kind set on this application or accepted in an earlier cycle"
           type: boolean
         returner_kind:
-          description: Hand-set kind, else generate for anyone accepted in an earlier cycle
+          description: Kind set by a chief or admin for this application; null if none was set (returner can still be true from history)
           enum:
             - generate
             - software
@@ -513,9 +504,9 @@ components:
         - stage
         - updated_at
         - tag_ids
+        - returner_kind
         - returner
         - role_returner
-        - returner_kind
       type: object
     ApplicationTagsOutputBody:
       additionalProperties: false
@@ -6993,15 +6984,6 @@ components:
           type: string
         nuid:
           type: string
-        returner_kind:
-          enum:
-            - generate
-            - software
-            - data
-            - games
-            - hardware
-            - orgstrat
-          type: string
         roles:
           items:
             enum:
@@ -9563,7 +9545,7 @@ paths:
         - Decisions
   /applications/{id}/returner:
     put:
-      description: Chief only. Sets the hand-set returner flag on the applicant, which shows on all their applications. History from earlier cycles still counts when it's off.
+      description: Chief only. Sets the returner kind on this application only (null clears it); each of a person's applications has its own. History from earlier cycles still counts as a returner when it's cleared.
       operationId: set-applicant-returner
       parameters:
         - description: Application ID
@@ -9616,7 +9598,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Internal Server Error
-      summary: Mark an applicant as having been in Generate in a certain capacity
+      summary: Set how an applicant has been in Generate, for this application
       tags:
         - Applications
   /applications/{id}/review-cutoff-override:

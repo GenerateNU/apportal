@@ -423,8 +423,8 @@ export const useUpdateApplication = <TError = ErrorModel | ErrorModel | ErrorMod
       return useMutation(mutationOptions, queryClient);
     }
     /**
- * Chief only. Sets the hand-set returner flag on the applicant, which shows on all their applications. History from earlier cycles still counts when it's off.
- * @summary Mark an applicant as having been in Generate in a certain capacity
+ * Chief only. Sets the returner kind on this application only (null clears it); each of a person's applications has its own. History from earlier cycles still counts as a returner when it's cleared.
+ * @summary Set how an applicant has been in Generate, for this application
  */
 export const setApplicantReturner = (
     id: string,
@@ -472,7 +472,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetApplicantReturnerMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel
 
     /**
- * @summary Mark an applicant as having been in Generate in a certain capacity
+ * @summary Set how an applicant has been in Generate, for this application
  */
 export const useSetApplicantReturner = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel | ErrorModel,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setApplicantReturner>>, TError,{id: string;data: NonReadonly<SetReturnerInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
