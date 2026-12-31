@@ -148,7 +148,7 @@ export function ChiefTeamClient({ id }: { id: string }) {
                   key={e.id}
                   type="button"
                   onClick={() => setOpenId(e.application_id)}
-                  className="flex w-full items-center gap-4 px-5 py-3 text-left transition-colors hover:bg-gray-50"
+                  className="flex w-full items-start gap-4 px-5 py-3 text-left transition-colors hover:bg-gray-50"
                 >
                   <span className="text-text-subtle w-6 shrink-0 text-sm tabular-nums">
                     {e.rank}
@@ -158,7 +158,7 @@ export function ChiefTeamClient({ id }: { id: string }) {
                       {e.full_name}
                     </p>
                     {e.reasoning && (
-                      <p className="text-text-muted truncate text-xs">
+                      <p className="text-text-muted mt-0.5 text-xs whitespace-pre-line">
                         {e.reasoning}
                       </p>
                     )}
