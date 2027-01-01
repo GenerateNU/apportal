@@ -155,8 +155,8 @@ func (d *DraftDB) GetDraftByID(ctx context.Context, id string) (models.Draft, er
 
 // CreateDraft opens the board for a (cycle, role). A second call returns the
 // existing board, so two chiefs opening the page at once don't race.
-func (d *DraftDB) CreateDraft(ctx context.Context, cycleID string, role *string, rounds int, placementsEnabled bool, createdBy string) (models.Draft, error) {
-	draft := models.Draft{CycleID: cycleID, RoleID: role, Rounds: rounds, PlacementsEnabled: placementsEnabled, CreatedBy: createdBy}
+func (d *DraftDB) CreateDraft(ctx context.Context, cycleID string, role *string, rounds int, placementsEnabled bool, placementsPerTeam int, createdBy string) (models.Draft, error) {
+	draft := models.Draft{CycleID: cycleID, RoleID: role, Rounds: rounds, PlacementsEnabled: placementsEnabled, PlacementsPerTeam: placementsPerTeam, CreatedBy: createdBy}
 	err := d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec("SELECT 1 FROM cycles WHERE id = ? FOR UPDATE", cycleID).Error; err != nil {
 			return err
@@ -177,7 +177,7 @@ func (d *DraftDB) CreateDraft(ctx context.Context, cycleID string, role *string,
 		if otherKind > 0 {
 			return ErrAllRolesBoardExists
 		}
-		res := tx.Select("cycle_id", "role_id", "rounds", "placements_enabled", "created_by").
+		res := tx.Select("cycle_id", "role_id", "rounds", "placements_enabled", "placements_per_team", "created_by").
 			Clauses(clause.OnConflict{DoNothing: true}, clause.Returning{}).Create(&draft)
 		if res.Error != nil {
 			return res.Error
@@ -219,6 +219,7 @@ func (d *DraftDB) UpdateDraft(ctx context.Context, id string, in DraftUpdate) (m
 	utils.SetIf(updates, "status", in.Status)
 	utils.SetIf(updates, "rounds", in.Rounds)
 	utils.SetIf(updates, "placements_enabled", in.PlacementsEnabled)
+	utils.SetIf(updates, "placements_per_team", in.PlacementsPerTeam)
 	return utils.UpdateReturning[models.Draft](d.db.WithContext(ctx), updates, "id = ?", id)
 }
 
