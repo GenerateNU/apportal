@@ -138,6 +138,8 @@ export * from './createQuestionInputBodyQuestionType';
 export * from './createReviewQuestionInputBody';
 export * from './createReviewQuestionInputBodyQuestionType';
 export * from './createRoleInputBody';
+export * from './createScriptImageUploadInputBody';
+export * from './createScriptImageUploadOutputBody';
 export * from './createScriptInputBody';
 export * from './createSlotInputBody';
 export * from './createTagInputBody';
