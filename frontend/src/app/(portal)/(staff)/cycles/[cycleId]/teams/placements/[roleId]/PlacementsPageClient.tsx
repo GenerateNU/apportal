@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { LoadingText } from '@/components/ui/loading-text'
 import { PageHeader } from '@/components/ui/page-header'
 import { useCycleHref } from '@/hooks/useCycleHref'
+import { apiErrorDetail } from '@/lib/api/client'
 import { useApplications } from '@/lib/queries/applications'
 import {
   useDraftBoard,
@@ -66,7 +67,7 @@ export function PlacementsPageClient({
         />
       }
       title={`${label} placements`}
-      subtitle="Place 2 applicants on each team from their lists, break any ties, then release them so every team sees theirs."
+      subtitle="Place applicants on each team from their lists, break any ties, then release them so every team sees theirs."
     />
   )
 
@@ -85,7 +86,7 @@ export function PlacementsPageClient({
         {header}
         <EmptyState
           title="Placements open after the deadline"
-          description="Once this position's preference list deadline passes, you can place each team's top 2 here."
+          description="Once this position's preference list deadline passes, you can place each team's top picks here."
         />
       </>
     )
@@ -144,7 +145,7 @@ export function PlacementsPageClient({
         {header}
         <EmptyState
           title="Placements are off for this draft"
-          description="Turn them on to place 2 applicants on each team before picking starts."
+          description="Turn them on to place applicants on each team before picking starts."
           action={
             <Button
               disabled={updateDraft.isPending}
@@ -190,7 +191,16 @@ export function PlacementsPageClient({
         }}
         onRemove={(slot) => removePick.mutate({ ...scope, pickNumber: slot })}
         onRelease={(released) => setReleased.mutate({ ...scope, released })}
-        placing={makePick.isPending || removePick.isPending}
+        onPerTeamChange={(placementsPerTeam) => {
+          setError('')
+          updateDraft.mutate(
+            { ...scope, placementsPerTeam },
+            { onError: (err) => setError(apiErrorDetail(err)) }
+          )
+        }}
+        placing={
+          makePick.isPending || removePick.isPending || updateDraft.isPending
+        }
         releasing={setReleased.isPending}
       />
       {error && <p className="text-sm text-red-700">{error}</p>}

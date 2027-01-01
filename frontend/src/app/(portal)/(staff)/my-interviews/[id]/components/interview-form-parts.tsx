@@ -12,6 +12,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import {
+  SaveIndicator,
+  type SaveIndicatorStatus,
+} from '@/components/ui/save-indicator'
 import { PAGE_R } from '@/components/ui/page-shell'
 import { APIError } from '@/lib/api/client'
 import { cn, formatDate } from '@/lib/utils'
@@ -83,12 +87,11 @@ export function FormFooter({
   saved,
   saveError,
   pending,
-  draftDisabled,
-  onSaveDraft,
+  autosaveStatus,
+  onCancel,
   onSubmit,
   submitLabel,
   submittedAt,
-  draftLabel = 'Save draft',
 }: {
   answered: number
   total: number
@@ -96,12 +99,11 @@ export function FormFooter({
   saved: boolean
   saveError: string | null
   pending: boolean
-  draftDisabled: boolean
-  onSaveDraft: () => void
+  autosaveStatus?: SaveIndicatorStatus
+  onCancel?: () => void
   onSubmit: () => void
   submitLabel: string
   submittedAt?: string | null
-  draftLabel?: string
 }) {
   return (
     <div
@@ -124,6 +126,8 @@ export function FormFooter({
       </span>
       {saveError ? (
         <span className="text-destructive text-sm">{saveError}</span>
+      ) : autosaveStatus ? (
+        <SaveIndicator status={autosaveStatus} />
       ) : (
         saved &&
         !pending && (
@@ -135,14 +139,16 @@ export function FormFooter({
           </span>
         )
       )}
-      <Button
-        variant="outline"
-        onClick={onSaveDraft}
-        disabled={pending || draftDisabled}
-        className="w-full sm:w-auto"
-      >
-        {draftLabel}
-      </Button>
+      {onCancel && (
+        <Button
+          variant="outline"
+          onClick={onCancel}
+          disabled={pending}
+          className="w-full sm:w-auto"
+        >
+          Cancel
+        </Button>
+      )}
       <Button
         onClick={onSubmit}
         disabled={pending || invalid}

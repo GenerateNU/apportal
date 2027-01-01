@@ -274,6 +274,7 @@ export function useUpdateDraft() {
       status?: DraftStatus
       rounds?: number
       placementsEnabled?: boolean
+      placementsPerTeam?: number
       opts?: RequestOptions
     }) =>
       updateDraft(
@@ -283,6 +284,9 @@ export function useUpdateDraft() {
           ...(vars.rounds && { rounds: vars.rounds }),
           ...(vars.placementsEnabled !== undefined && {
             placements_enabled: vars.placementsEnabled,
+          }),
+          ...(vars.placementsPerTeam && {
+            placements_per_team: vars.placementsPerTeam,
           }),
         },
         vars.opts

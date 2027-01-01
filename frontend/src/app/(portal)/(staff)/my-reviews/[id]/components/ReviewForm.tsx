@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useForm, useSelector, type AnyFieldApi } from '@tanstack/react-form'
-import { Check, Loader2, Lock } from 'lucide-react'
+import { Loader2, Lock, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,9 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { SaveIndicator } from '@/components/ui/save-indicator'
 import { SectionLabel } from '@/components/ui/section-label'
 import type { ReviewQuestion, WrittenReviewDetail } from '@/lib/api/types'
-import { APIError } from '@/lib/api/client'
+import { useAutosave } from '@/hooks/useAutosave'
 import { useUpsertWrittenReview } from '@/lib/queries/written-reviews'
 import { cn, formatDate } from '@/lib/utils'
 import { PAGE_R } from '@/components/ui/page-shell'
@@ -29,8 +30,8 @@ import {
   scoreError,
   visibleError,
 } from '@/app/(portal)/applicant/applications/lib/validation'
-import { REVIEWED_TEXT } from '../../constants'
 import { calendarDaysUntil, formatDeadline } from '@/lib/deadline'
+import { deadlinePassed } from '@/app/(portal)/(staff)/cycles/[cycleId]/teams/[id]/components/deadline'
 
 function dueLabel(iso: string) {
   const days = calendarDaysUntil(new Date(iso))
@@ -107,8 +108,10 @@ export function ReviewForm({
   const form = useForm({ defaultValues: { answers: initialAnswers(own) } })
   const values = useSelector(form.store, (state) => state.values.answers)
   const [confirming, setConfirming] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const closed = deadlinePassed(reviewClosesAt)
+  const locked = submitted && !editing
 
   const invalid = reviewQuestions.some(
     (q) => !!reviewAnswerError(q, values[q.id])
@@ -119,11 +122,9 @@ export function ReviewForm({
     (q) => !reviewAnswerError(q, values[q.id])
   ).length
 
-  async function save(submit: boolean) {
-    setSaved(false)
-    setSaveError(null)
-    const answers = reviewQuestions.map((q) => {
-      const v = values[q.id]
+  function answersFor(current: typeof values) {
+    return reviewQuestions.map((q) => {
+      const v = current[q.id]
       if (q.question_type === 'checkbox') {
         return { review_question_id: q.id, answer_options: v?.options ?? [] }
       }
@@ -135,16 +136,36 @@ export function ReviewForm({
       }
       return { review_question_id: q.id, answer_text: v?.text ?? '' }
     })
+  }
+
+  const autosave = useAutosave({
+    value: values,
+    enabled: !submitted && !badScore,
+    save: (current) =>
+      upsert.mutateAsync({
+        applicationId,
+        body: { submit: false, answers: answersFor(current) },
+      }),
+  })
+
+  async function submit() {
+    setSaveError(null)
+    autosave.markSaved()
     try {
-      await upsert.mutateAsync({ applicationId, body: { submit, answers } })
-      setSaved(true)
-    } catch (err) {
-      setSaveError(
-        err instanceof APIError && err.status === 409
-          ? "This review was already submitted and can't be changed."
-          : "Couldn't save your review. Please try again."
-      )
+      await upsert.mutateAsync({
+        applicationId,
+        body: { submit: true, answers: answersFor(values) },
+      })
+      setEditing(false)
+    } catch {
+      setSaveError("Couldn't save your review. Please try again.")
     }
+  }
+
+  function cancelEdit() {
+    form.reset({ answers: initialAnswers(own) })
+    setSaveError(null)
+    setEditing(false)
   }
 
   return (
@@ -163,11 +184,25 @@ export function ReviewForm({
             {dueLabel(reviewClosesAt)}
           </p>
         )}
-        {submitted && (
+        {locked && (
           <div className="border-border bg-muted/40 text-text-muted mb-4 flex items-center gap-2 border px-4 py-3 text-sm">
-            <Lock size={14} />
-            You submitted this review on {formatDate(own?.submitted_at)}. It
-            can&apos;t be changed.
+            <Lock size={14} className="shrink-0" />
+            <span className="flex-1">
+              You submitted this review on {formatDate(own?.submitted_at)}.
+              {closed
+                ? ' Reviews are closed.'
+                : ' You can edit it until reviews close.'}
+            </span>
+            {!closed && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditing(true)}
+              >
+                <Pencil size={14} />
+                Edit
+              </Button>
+            )}
           </div>
         )}
         <div className="flex flex-col gap-4">
@@ -191,7 +226,7 @@ export function ReviewForm({
                     question={q}
                     index={i}
                     reveal={false}
-                    disabled={submitted}
+                    disabled={locked}
                   />
                 )}
               </form.Field>
@@ -201,7 +236,7 @@ export function ReviewForm({
         </div>
       </div>
 
-      {!submitted && (
+      {!locked && (
         <div
           className={cn(
             'flex flex-col items-stretch gap-3 border-t border-gray-200 bg-white py-4 pl-6 sm:flex-row sm:items-center sm:justify-end sm:pl-8',
@@ -221,34 +256,30 @@ export function ReviewForm({
           {saveError ? (
             <span className="text-destructive text-sm">{saveError}</span>
           ) : (
-            saved &&
-            !upsert.isPending && (
-              <span
-                className={`inline-flex items-center gap-1 text-sm ${REVIEWED_TEXT}`}
-              >
-                <Check size={14} />
-                Draft saved
-              </span>
-            )
+            !submitted && <SaveIndicator status={autosave.status} />
+          )}
+          {editing && (
+            <Button
+              variant="outline"
+              onClick={cancelEdit}
+              disabled={upsert.isPending}
+              className="w-full sm:w-auto"
+            >
+              Cancel
+            </Button>
           )}
           <Button
-            variant="outline"
-            onClick={() => void save(false)}
-            disabled={upsert.isPending || badScore}
-            className="w-full sm:w-auto"
-          >
-            Save draft
-          </Button>
-          <Button
-            onClick={() => setConfirming(true)}
+            onClick={() => (editing ? void submit() : setConfirming(true))}
             disabled={upsert.isPending || invalid}
             className="w-full sm:w-auto"
           >
-            {upsert.isPending ? (
+            {upsert.isPending && editing ? (
               <>
                 <Loader2 className="animate-spin" size={14} />
                 Saving…
               </>
+            ) : editing ? (
+              'Save changes'
             ) : (
               'Submit review'
             )}
@@ -261,8 +292,7 @@ export function ReviewForm({
           <DialogHeader>
             <DialogTitle>Submit your review?</DialogTitle>
             <DialogDescription>
-              Once submitted, you can&apos;t change your answers. Make sure your
-              scores and notes are final.
+              You can still edit your answers until reviews close.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -273,7 +303,7 @@ export function ReviewForm({
               disabled={upsert.isPending}
               onClick={() => {
                 setConfirming(false)
-                void save(true)
+                void submit()
               }}
             >
               Submit

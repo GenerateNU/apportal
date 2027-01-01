@@ -2468,6 +2468,9 @@ components:
           type: string
         placements_enabled:
           type: boolean
+        placements_per_team:
+          format: int64
+          type: integer
         placements_released_at:
           format: date-time
           type: string
@@ -2487,6 +2490,7 @@ components:
         - status
         - rounds
         - placements_enabled
+        - placements_per_team
         - created_by
         - created_at
         - updated_at
@@ -2526,6 +2530,9 @@ components:
           type: integer
         placements_enabled:
           type: boolean
+        placements_per_team:
+          format: int64
+          type: integer
         placements_released_at:
           format: date-time
           type: string
@@ -2562,6 +2569,7 @@ components:
         - status
         - rounds
         - placements_enabled
+        - placements_per_team
         - created_by
         - created_at
         - updated_at
@@ -3758,8 +3766,13 @@ components:
           description: Open one board that drafts every position in the cycle together
           type: boolean
         placements_enabled:
-          description: Chiefs place two applicants on every team before picking starts
+          description: Chiefs place applicants on every team before picking starts
           type: boolean
+        placements_per_team:
+          description: How many applicants chiefs place on each team; defaults to 2
+          format: int64
+          minimum: 0
+          type: integer
         role_id:
           description: Applicant role ID; omit when all_roles is set
           type: string
@@ -6371,8 +6384,13 @@ components:
           readOnly: true
           type: string
         placements_enabled:
-          description: Chiefs place two applicants on every team before picking starts
+          description: Chiefs place applicants on every team before picking starts
           type: boolean
+        placements_per_team:
+          description: How many applicants chiefs place on each team
+          format: int64
+          minimum: 1
+          type: integer
         rounds:
           description: How many times around the board
           format: int64
