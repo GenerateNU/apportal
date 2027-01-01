@@ -33,7 +33,7 @@ var assignmentQueries = map[models.StepKind]struct{ from, sel string }{
 	models.KindInterviewer: {
 		from: "interviewers x JOIN interviews i ON i.id = x.interview_id JOIN applications a ON a.id = i.application_id",
 		sel: `x.id, i.application_id, x.interviewer_nuid AS person, x.assigned_at,
-			(i.submitted_at IS NOT NULL OR COALESCE(i.writeup, '') <> '') AS started`,
+			(i.submitted_at IS NOT NULL OR COALESCE(i.writeup, '') <> '' OR COALESCE(i.notes, '') <> '') AS started`,
 	},
 	models.KindRecordingReviewer: {
 		from: "interview_reviewers x JOIN interviews i ON i.id = x.interview_id JOIN applications a ON a.id = i.application_id",

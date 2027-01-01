@@ -65,6 +65,8 @@ import { useCurrentUser, useReviewerNames } from '@/lib/queries/users'
 import { useWrittenReviews } from '@/lib/queries/written-reviews'
 import { cn } from '@/lib/utils'
 import { ResponseField } from '@/app/(portal)/(staff)/cycles/[cycleId]/applicants/components/ResponseField'
+import { InterviewNotes } from './InterviewNotes'
+import { LoadingText } from '@/components/ui/loading-text'
 import { InterviewScriptContent } from '@/app/(portal)/(staff)/cycles/[cycleId]/interview-script/components/InterviewScriptContent'
 import { InterviewSummary } from './InterviewSummary'
 import { InterviewWriteupForm } from './InterviewWriteupForm'
@@ -86,7 +88,7 @@ const BACK_LINK: Record<string, { href: string; label: string }> = {
   },
 }
 
-type LeftTab = 'application' | 'challenge' | 'script'
+type LeftTab = 'application' | 'challenge' | 'script' | 'interview-notes'
 type RightTab = 'interview' | 'recordings' | 'comments' | 'notes'
 
 export function InterviewConductClient({
@@ -230,6 +232,9 @@ export function InterviewConductClient({
     { id: 'application', label: 'Application' },
     ...(hasChallenge ? [{ id: 'challenge' as const, label: 'Challenge' }] : []),
     { id: 'script', label: 'Script' },
+    ...(isInterviewer || interview?.notes
+      ? [{ id: 'interview-notes' as const, label: 'Interview notes' }]
+      : []),
   ]
   const [pickedLeft, setPickedLeft] = useState<LeftTab | null>(null)
   const leftTab: LeftTab =
@@ -535,6 +540,20 @@ export function InterviewConductClient({
                   />
                 </div>
               )}
+
+              {leftTab === 'interview-notes' &&
+                (interviewLoading ? (
+                  <LoadingText />
+                ) : (
+                  <InterviewNotes
+                    key={interview?.id ?? 'none'}
+                    applicationId={applicationId}
+                    cycleId={cycleId}
+                    role={role}
+                    interview={interview ?? undefined}
+                    canEdit={isInterviewer && !!interview}
+                  />
+                ))}
             </div>
           </div>
         }

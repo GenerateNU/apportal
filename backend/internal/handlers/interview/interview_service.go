@@ -58,14 +58,14 @@ func (s *interviewService) upsert(ctx context.Context, in *UpsertInterviewInput)
 			return nil, err
 		}
 	}
-	notes := in.Body.Writeup != nil || in.Body.RecordingURL != nil || in.Body.NotesURL != nil || in.Body.Submit || len(in.Body.Answers) > 0
+	notes := in.Body.Writeup != nil || in.Body.Notes != nil || in.Body.RecordingURL != nil || in.Body.NotesURL != nil || in.Body.Submit || len(in.Body.Answers) > 0
 	if notes {
 		if err := app.Can(access.WriteInterviewNotes); err != nil {
 			return nil, err
 		}
 	}
 	work := workflow.WorkInterviewSchedule
-	if in.Body.Submit || in.Body.Writeup != nil || in.Body.Rating != nil || len(in.Body.Answers) > 0 {
+	if in.Body.Submit || in.Body.Writeup != nil || in.Body.Notes != nil || in.Body.Rating != nil || len(in.Body.Answers) > 0 {
 		work = workflow.WorkInterview
 	}
 	actor := utils.CurrentActor(ctx)
@@ -81,6 +81,7 @@ func (s *interviewService) upsert(ctx context.Context, in *UpsertInterviewInput)
 		NotesURL:        in.Body.NotesURL,
 		Rating:          in.Body.Rating,
 		Writeup:         in.Body.Writeup,
+		Notes:           in.Body.Notes,
 		Submit:          in.Body.Submit,
 		Answers:         in.Body.Answers,
 	}, func(tx *gorm.DB, current *models.Interview) error {

@@ -170,7 +170,7 @@ func (r *RankingDB) SetInterviewRoutes(ctx context.Context, routes map[string][]
 var ErrInterviewInUse = errors.New("an interview for a removed option already has interviewers or notes")
 
 const interviewBusy = `(conducted_at IS NOT NULL OR submitted_at IS NOT NULL OR rating IS NOT NULL OR writeup IS NOT NULL
-	OR notes_url IS NOT NULL OR recording_url IS NOT NULL
+	OR COALESCE(notes, '') <> '' OR notes_url IS NOT NULL OR recording_url IS NOT NULL
 	OR EXISTS (SELECT 1 FROM interviewers x WHERE x.interview_id = interviews.id)
 	OR EXISTS (SELECT 1 FROM interview_reviewers x WHERE x.interview_id = interviews.id)
 	OR EXISTS (SELECT 1 FROM interview_answers x WHERE x.interview_id = interviews.id))`

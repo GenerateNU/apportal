@@ -16,6 +16,11 @@ export interface UpsertInterviewInputBody {
   /** Answers to the position's interview form; an empty answer clears it */
   answers?: UpsertInterviewInputBodyAnswers;
   conducted_at?: string;
+  /**
+   * The interviewers' shared notes, in Markdown
+   * @maxLength 100000
+   */
+  notes?: string;
   notes_url?: string;
   rating?: UpsertInterviewInputBodyRating;
   recording_url?: string;
