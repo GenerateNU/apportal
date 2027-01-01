@@ -11,8 +11,13 @@ A write the workflow flags as an override or destructive answers 409 with an err
 export interface UpdateDraftInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** Chiefs place two applicants on every team before picking starts */
+  /** Chiefs place applicants on every team before picking starts */
   placements_enabled?: boolean;
+  /**
+   * How many applicants chiefs place on each team
+   * @minimum 1
+   */
+  placements_per_team?: number;
   /**
    * How many times around the board
    * @minimum 1

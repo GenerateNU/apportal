@@ -16,6 +16,7 @@ export interface Draft {
   cycle_id: string;
   id: string;
   placements_enabled: boolean;
+  placements_per_team: number;
   placements_released_at?: string;
   role_id?: string;
   rounds: number;

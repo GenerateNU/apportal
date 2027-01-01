@@ -23,6 +23,7 @@ export interface DraftBoard {
   picks: DraftBoardPicks;
   placement_rounds: number;
   placements_enabled: boolean;
+  placements_per_team: number;
   placements_released_at?: string;
   role_id?: string;
   rounds: number;

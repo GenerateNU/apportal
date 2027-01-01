@@ -157,12 +157,19 @@ func (s *draftService) open(ctx context.Context, in *OpenDraftInput) (*DraftOutp
 	if rounds > maxDraftRounds {
 		return nil, huma.Error422UnprocessableEntity("rounds is too large")
 	}
+	perTeam := in.Body.PlacementsPerTeam
+	if perTeam == 0 {
+		perTeam = defaultPlacementsPerTeam
+	}
+	if perTeam > maxDraftRounds {
+		return nil, huma.Error422UnprocessableEntity("placements per team is too large")
+	}
 	if roleID != nil {
 		if err := role.RequireCycleRole(ctx, s.roleDB, in.ID, *roleID); err != nil {
 			return nil, err
 		}
 	}
-	draft, err := s.draftDB.CreateDraft(ctx, in.ID, roleID, rounds, in.Body.PlacementsEnabled, utils.CurrentActor(ctx).NUID)
+	draft, err := s.draftDB.CreateDraft(ctx, in.ID, roleID, rounds, in.Body.PlacementsEnabled, perTeam, utils.CurrentActor(ctx).NUID)
 	switch {
 	case errors.Is(err, ErrPerRoleBoardsExist):
 		return nil, huma.Error409Conflict("positions already have their own boards; delete them to draft every position together")
@@ -187,6 +194,9 @@ func (s *draftService) update(ctx context.Context, in *UpdateDraftInput) (*Draft
 	if in.Body.Rounds != nil && *in.Body.Rounds > maxDraftRounds {
 		return nil, huma.Error422UnprocessableEntity("rounds is too large")
 	}
+	if in.Body.PlacementsPerTeam != nil && *in.Body.PlacementsPerTeam > maxDraftRounds {
+		return nil, huma.Error422UnprocessableEntity("placements per team is too large")
+	}
 	draft, err := s.draftDB.GetDraftByID(ctx, in.ID)
 	if err != nil {
 		return nil, utils.StoreErr(err)
@@ -209,6 +219,15 @@ func (s *draftService) update(ctx context.Context, in *UpdateDraftInput) (*Draft
 		}
 		next.PlacementsEnabled = *in.Body.PlacementsEnabled
 	}
+	if in.Body.PlacementsPerTeam != nil && *in.Body.PlacementsPerTeam != draft.PlacementsPerTeam {
+		if draft.Status != models.DraftSetup || draft.PlacementsReleasedAt != nil {
+			return nil, huma.Error409Conflict("placements per team can only change before they're released")
+		}
+		next.PlacementsPerTeam = *in.Body.PlacementsPerTeam
+		if placedBeyondSlots(next, len(teams), picks) {
+			return nil, huma.Error409Conflict("remove the placed applicants beyond the new count first")
+		}
+	}
 	if in.Body.Rounds != nil {
 		next.Rounds = *in.Body.Rounds
 	}
@@ -227,6 +246,7 @@ func (s *draftService) update(ctx context.Context, in *UpdateDraftInput) (*Draft
 		Status:            in.Body.Status,
 		Rounds:            in.Body.Rounds,
 		PlacementsEnabled: in.Body.PlacementsEnabled,
+		PlacementsPerTeam: in.Body.PlacementsPerTeam,
 	}
 	starting := in.Body.Status != nil && *in.Body.Status == models.DraftActive && draft.Status == models.DraftSetup
 	if !starting {
@@ -238,7 +258,7 @@ func (s *draftService) update(ctx context.Context, in *UpdateDraftInput) (*Draft
 	}
 	if next.PlacementsEnabled {
 		if !placementsFilled(next, len(teams), picks) {
-			return nil, huma.Error409Conflict(fmt.Sprintf("place %d applicants on every team before starting", PlacementRounds))
+			return nil, huma.Error409Conflict(fmt.Sprintf("place %d applicants on every team before starting", placementRounds(next)))
 		}
 		if draft.PlacementsReleasedAt == nil {
 			return nil, huma.Error409Conflict("release the placements to the teams before starting")
@@ -566,7 +586,7 @@ func (s *draftService) setPlacementsReleased(ctx context.Context, draftID string
 			return nil, utils.StoreErr(err)
 		}
 		if !placementsFilled(draft, len(board.Teams), board.Picks) {
-			return nil, huma.Error409Conflict(fmt.Sprintf("place %d applicants on every team before releasing", PlacementRounds))
+			return nil, huma.Error409Conflict(fmt.Sprintf("place %d applicants on every team before releasing", placementRounds(draft)))
 		}
 	}
 	updated, err := s.draftDB.SetPlacementsReleased(ctx, draftID, released)
