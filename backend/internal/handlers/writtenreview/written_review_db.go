@@ -96,7 +96,7 @@ func (w *WrittenReviewDB) UpsertWrittenReview(ctx context.Context, in WrittenRev
 			return err
 		}
 		if in.Submit {
-			err := tx.Model(&review).Clauses(clause.Returning{}).UpdateColumn("submitted_at", gorm.Expr("NOW()")).Error
+			err := tx.Model(&review).Clauses(clause.Returning{}).UpdateColumn("submitted_at", gorm.Expr("COALESCE(submitted_at, NOW())")).Error
 			if err != nil {
 				return err
 			}

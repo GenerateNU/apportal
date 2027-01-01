@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useStoredText } from '@/hooks/useStoredText'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { apiErrorDetail } from '@/lib/api/client'
@@ -30,7 +31,7 @@ export function ApplicationNotes({
   const isChief = useIsChief()
   const m = useNoteMutations(applicationId)
   const toast = useToast()
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useStoredText(`note-draft:${applicationId}`)
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(
     null
   )
