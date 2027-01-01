@@ -21,6 +21,7 @@ import {
 } from '@/lib/interview-form'
 import { useInterviewForm } from '@/lib/queries/interview-forms'
 import { useUpsertInterview } from '@/lib/queries/interviews'
+import { useAutosave } from '@/hooks/useAutosave'
 import { cn } from '@/lib/utils'
 import {
   normalizeUrl,
@@ -129,6 +130,7 @@ export function InterviewWriteupForm({
   })
   const values = useSelector(form.store, (state) => state.values)
   const [confirming, setConfirming] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -148,27 +150,41 @@ export function InterviewWriteupForm({
   )
   const invalid = badLink || answered < core.length || formInvalid
 
+  function upsertWith(current: typeof values, submit: boolean) {
+    return upsert.mutateAsync({
+      applicationId,
+      option: interview.route_option,
+      body: {
+        recording_url: normalizeUrl(current.recordingUrl) || undefined,
+        notes_url: normalizeUrl(current.notesUrl) || undefined,
+        rating: current.rating,
+        answers: formQuestions.map((q) =>
+          answerSubmission(q, current.answers[q.id])
+        ),
+        submit,
+      },
+    })
+  }
+
+  const autosave = useAutosave({
+    value: values,
+    enabled: !interview.submitted_at && !badLink,
+    save: (current) => upsertWith(current, false),
+  })
+
   async function save(submit: boolean) {
     setSaved(false)
     setSaveError(null)
+    setSubmitting(true)
+    autosave.markSaved()
     try {
-      await upsert.mutateAsync({
-        applicationId,
-        option: interview.route_option,
-        body: {
-          recording_url: normalizeUrl(values.recordingUrl) || undefined,
-          notes_url: normalizeUrl(values.notesUrl) || undefined,
-          rating: values.rating,
-          answers: formQuestions.map((q) =>
-            answerSubmission(q, values.answers[q.id])
-          ),
-          submit,
-        },
-      })
+      await upsertWith(values, submit)
       setSaved(true)
       if (interview.submitted_at) onDone?.()
     } catch (err) {
       setSaveError(saveErrorMessage(err))
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -206,7 +222,7 @@ export function InterviewWriteupForm({
                         }}
                         aria-invalid={invalidField}
                         placeholder="https://…"
-                        disabled={upsert.isPending}
+                        disabled={submitting}
                       />
                       <OpenLink href={interview.recording_url} />
                     </div>
@@ -240,7 +256,7 @@ export function InterviewWriteupForm({
                         }}
                         aria-invalid={invalidField}
                         placeholder="https://…"
-                        disabled={upsert.isPending}
+                        disabled={submitting}
                       />
                       <OpenLink href={interview.notes_url} />
                     </div>
@@ -266,7 +282,7 @@ export function InterviewWriteupForm({
                         value={field.state.value}
                         onChange={(next) => field.handleChange(next)}
                         invalid={invalidField}
-                        disabled={upsert.isPending}
+                        disabled={submitting}
                       />
                     </div>
                   )}
@@ -301,7 +317,7 @@ export function InterviewWriteupForm({
                         field={field}
                         question={q}
                         index={formQuestions.indexOf(q)}
-                        disabled={upsert.isPending}
+                        disabled={submitting}
                       />
                     )}
                   </form.Field>
@@ -318,12 +334,9 @@ export function InterviewWriteupForm({
         invalid={invalid}
         saved={saved}
         saveError={saveError}
-        pending={upsert.isPending}
-        draftDisabled={!interview.submitted_at && badLink}
-        onSaveDraft={() =>
-          interview.submitted_at ? onDone?.() : void save(false)
-        }
-        draftLabel={interview.submitted_at ? 'Cancel' : 'Save draft'}
+        pending={submitting}
+        autosaveStatus={interview.submitted_at ? undefined : autosave.status}
+        onCancel={interview.submitted_at ? onDone : undefined}
         onSubmit={() =>
           interview.submitted_at ? void save(true) : setConfirming(true)
         }
@@ -336,7 +349,7 @@ export function InterviewWriteupForm({
       <SubmitConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        pending={upsert.isPending}
+        pending={submitting}
         onConfirm={() => void save(true)}
         description="This unlocks the recording reviews. You can still edit it afterwards."
       />
