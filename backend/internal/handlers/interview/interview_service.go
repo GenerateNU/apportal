@@ -93,6 +93,11 @@ func (s *interviewService) upsert(ctx context.Context, in *UpsertInterviewInput)
 		}
 		return nil
 	}, func(tx *gorm.DB) error {
+		if in.Body.ScheduledAt != nil {
+			if err := application.AdvanceToInterviewScheduled(ctx, tx, in.ID); err != nil {
+				return err
+			}
+		}
 		if !in.Body.Submit {
 			return nil
 		}

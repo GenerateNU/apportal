@@ -332,6 +332,24 @@ func AdvanceToInterviewReview(ctx context.Context, tx *gorm.DB, applicationID st
 		Update("stage", models.StageInterviewReview).Error
 }
 
+// AdvanceToInterviewScheduled moves an applicant still in Interview once one of their interviews has a time.
+func AdvanceToInterviewScheduled(ctx context.Context, tx *gorm.DB, applicationID string) error {
+	var stage []models.ApplicationStage
+	if err := tx.Model(&models.Application{}).Where("id = ?", applicationID).Pluck("stage", &stage).Error; err != nil {
+		return err
+	}
+	if len(stage) == 0 || stage[0] != models.StageInterview {
+		return nil
+	}
+	if err := workflow.GuardMoves(ctx, tx, workflow.Move{ApplicationID: applicationID, To: models.StageInterviewScheduled}); err != nil {
+		return err
+	}
+	return tx.Model(&models.Application{}).
+		Where("id = ? AND stage = ? AND EXISTS (SELECT 1 FROM interviews WHERE application_id = ? AND scheduled_at IS NOT NULL)",
+			applicationID, models.StageInterview, applicationID).
+		Update("stage", models.StageInterviewScheduled).Error
+}
+
 const pendingInterviews = `SELECT count(*) FROM applications a, LATERAL ` + workflow.InterviewUnits + `
 	WHERE a.id = ? AND NOT EXISTS (SELECT 1 FROM interviews i
 		WHERE i.application_id = a.id AND i.route_option = o.option AND i.submitted_at IS NOT NULL)`
