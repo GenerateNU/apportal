@@ -21,6 +21,8 @@ export interface InterviewDetail {
   created_at: string;
   id: string;
   interviewers: InterviewDetailInterviewers;
+  /** The interviewers' shared notes, in Markdown */
+  notes?: string;
   notes_url?: string;
   rating?: InterviewDetailRating;
   recording_url?: string;

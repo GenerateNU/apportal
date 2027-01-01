@@ -35,6 +35,7 @@ type UpsertInterviewInput struct {
 		NotesURL     *string                     `json:"notes_url,omitempty"`
 		Rating       *models.InterviewRating     `json:"rating,omitempty"`
 		Writeup      *string                     `json:"writeup,omitempty"`
+		Notes        *string                     `json:"notes,omitempty" doc:"The interviewers' shared notes, in Markdown" maxLength:"100000"`
 		Submit       bool                        `json:"submit,omitempty" doc:"When true, submits your write-up"`
 		Answers      []InterviewAnswerSubmission `json:"answers,omitempty" doc:"Answers to the position's interview form; an empty answer clears it"`
 	}
@@ -60,6 +61,7 @@ type InterviewUpsert struct {
 	NotesURL     *string
 	Rating       *models.InterviewRating
 	Writeup      *string
+	Notes        *string
 	Submit       bool
 	Answers      []InterviewAnswerSubmission
 }

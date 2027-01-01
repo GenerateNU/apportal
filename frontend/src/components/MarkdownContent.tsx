@@ -97,6 +97,18 @@ export function MarkdownContent({
               <table className="text-sm">{children}</table>
             </div>
           ),
+          img: ({ src, alt }) =>
+            typeof src === 'string' && src ? (
+              <a href={src} target="_blank" rel="noopener noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element -- authored links to any host */}
+                <img
+                  src={src}
+                  alt={alt ?? ''}
+                  loading="lazy"
+                  className="max-h-96 max-w-full border border-gray-200"
+                />
+              </a>
+            ) : null,
           pre: ({ children }) => (
             <pre className="overflow-x-auto">{children}</pre>
           ),

@@ -166,7 +166,7 @@ export function InterviewScriptOpeningClient({
           />
         }
         title={name}
-        subtitle="Interviewers see the main script unless you pick another for their interview on Assign interviewers, e.g. one per discipline."
+        subtitle="Interviewers see the main script unless you pick another for their interview on Assign interviewers, e.g. one per discipline. Paste a link to make it clickable, or add an image with ![description](image link)."
         actions={
           status !== 'saved' && (
             <span className="text-text-subtle text-xs">Saving…</span>

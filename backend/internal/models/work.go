@@ -199,6 +199,7 @@ type Interview struct {
 	NotesURL    *string          `json:"notes_url,omitempty" gorm:"comment:link to the interviewer's notes doc (e.g. Granola)"`
 	Rating      *InterviewRating `json:"rating,omitempty" gorm:"type:interview_rating"`
 	Writeup     *string          `json:"writeup,omitempty"`
+	Notes       *string          `json:"notes,omitempty" doc:"The interviewers' shared notes, in Markdown"`
 	SubmittedAt *time.Time       `json:"submitted_at,omitempty"`
 	CreatedAt   time.Time        `json:"created_at" gorm:"not null;default:now()"`
 	UpdatedAt   time.Time        `json:"updated_at" gorm:"not null;default:now()"`

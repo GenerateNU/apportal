@@ -108,6 +108,7 @@ func (i *InterviewDB) SaveInterview(ctx context.Context, in InterviewUpsert, che
 		utils.SetIf(updates, "notes_url", in.NotesURL)
 		utils.SetIf(updates, "rating", in.Rating)
 		utils.SetIf(updates, "writeup", in.Writeup)
+		utils.SetIf(updates, "notes", in.Notes)
 		if in.Submit {
 			updates["submitted_at"] = gorm.Expr("COALESCE(submitted_at, NOW())")
 		}

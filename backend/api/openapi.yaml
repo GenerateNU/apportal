@@ -2995,6 +2995,9 @@ components:
           type:
             - array
             - "null"
+        notes:
+          description: The interviewers' shared notes, in Markdown
+          type: string
         notes_url:
           type: string
         rating:
@@ -6864,6 +6867,10 @@ components:
             - "null"
         conducted_at:
           format: date-time
+          type: string
+        notes:
+          description: The interviewers' shared notes, in Markdown
+          maxLength: 100000
           type: string
         notes_url:
           type: string

@@ -4,6 +4,7 @@ import { PanelHeading } from '@/components/ui/panel-heading'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { LoadingText } from '@/components/ui/loading-text'
+import { MarkdownContent } from '@/components/MarkdownContent'
 import type { InterviewScriptQuestion } from '@/lib/api/types'
 import {
   useInterviewScript,
@@ -105,14 +106,14 @@ function QuestionItem({
         {String(index + 1).padStart(2, '0')}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p
+        <ScriptText
           className={cn(
             'text-base leading-relaxed transition-colors',
             checked ? 'text-text-subtle' : 'text-ink'
           )}
         >
           {question.prompt}
-        </p>
+        </ScriptText>
         {followUps.length > 0 && (
           <>
             <button
@@ -127,7 +128,7 @@ function QuestionItem({
               <ul className="flex flex-col gap-1.5 border-l-2 border-gray-200 pl-3">
                 {followUps.map((f) => (
                   <li key={f} className="text-text-muted text-sm">
-                    {f}
+                    <ScriptText>{f}</ScriptText>
                   </li>
                 ))}
               </ul>
@@ -165,19 +166,40 @@ function Section({
   )
 }
 
+// Script text is Markdown, so chiefs can add links and images; single line breaks still show.
+function ScriptText({
+  children,
+  className,
+}: {
+  children: string
+  className?: string
+}) {
+  return (
+    <MarkdownContent className={cn('[&_p]:whitespace-pre-line', className)}>
+      {children}
+    </MarkdownContent>
+  )
+}
+
 function ReadAloud({ text }: { text: string }) {
   return (
-    <blockquote className="border-ink text-ink flex flex-col gap-3 border-l-2 pl-4 text-base leading-relaxed">
-      {text.split('\n\n').map((paragraph) => (
-        <p key={paragraph} className="whitespace-pre-line">
-          {paragraph}
-        </p>
-      ))}
+    <blockquote className="border-ink text-ink border-l-2 pl-4 text-base leading-relaxed">
+      <ScriptText>{text}</ScriptText>
     </blockquote>
   )
 }
 
 // scriptId is an interview's assigned script; without one it's the opening's main script.
+export function useResolvedScript(
+  cycleId: string,
+  role: string,
+  scriptId?: string
+) {
+  const main = useInterviewScript(scriptId ? '' : cycleId, role)
+  const assigned = useInterviewScriptById(scriptId)
+  return scriptId ? assigned : main
+}
+
 export function InterviewScriptContent({
   cycleId,
   role,
@@ -189,9 +211,7 @@ export function InterviewScriptContent({
   scriptId?: string
   checklistKey?: string
 }) {
-  const main = useInterviewScript(scriptId ? '' : cycleId, role)
-  const assigned = useInterviewScriptById(scriptId)
-  const { data: script, isLoading } = scriptId ? assigned : main
+  const { data: script, isLoading } = useResolvedScript(cycleId, role, scriptId)
   const { checked, toggle, enabled } = useChecklist(checklistKey)
 
   if (isLoading || !script) {
@@ -219,9 +239,9 @@ export function InterviewScriptContent({
       {script.recording_reminder && (
         <div className="flex items-start gap-3 border border-gray-200 bg-gray-50 px-4 py-3">
           <span className="bg-destructive mt-1.5 size-2 shrink-0 rounded-full" />
-          <p className="text-ink text-sm font-medium">
+          <ScriptText className="text-ink text-sm font-medium">
             {script.recording_reminder}
-          </p>
+          </ScriptText>
         </div>
       )}
 
@@ -245,7 +265,9 @@ export function InterviewScriptContent({
           ))}
         </ol>
         {script.closing_note && (
-          <p className="text-text-muted text-sm">{script.closing_note}</p>
+          <ScriptText className="text-text-muted text-sm">
+            {script.closing_note}
+          </ScriptText>
         )}
       </Section>
 
@@ -261,9 +283,9 @@ export function InterviewScriptContent({
           }
         >
           {script.challenge_intro && (
-            <p className="text-text-muted text-sm leading-relaxed whitespace-pre-line">
+            <ScriptText className="text-text-muted text-sm leading-relaxed">
               {script.challenge_intro}
-            </p>
+            </ScriptText>
           )}
           {tracks.map((track) => (
             <div key={track.label} className="flex flex-col gap-1">
@@ -278,14 +300,14 @@ export function InterviewScriptContent({
                       key={f}
                       className="flex items-start gap-4 border-b border-gray-100 py-3 last:border-b-0"
                     >
-                      <span
+                      <ScriptText
                         className={cn(
                           'flex-1 text-sm leading-relaxed',
                           checked.has(key) ? 'text-text-subtle' : 'text-ink'
                         )}
                       >
                         {f}
-                      </span>
+                      </ScriptText>
                       {enabled && (
                         <CheckBox
                           checked={checked.has(key)}
@@ -315,14 +337,14 @@ export function InterviewScriptContent({
               ) : (
                 <span className="mt-2 size-1.5 shrink-0 bg-gray-400" />
               )}
-              <span
+              <ScriptText
                 className={cn(
                   'text-sm',
                   checked.has(`p:${item}`) ? 'text-text-subtle' : 'text-ink'
                 )}
               >
                 {item}
-              </span>
+              </ScriptText>
             </li>
           ))}
         </ul>
