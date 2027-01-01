@@ -24,7 +24,7 @@ export function PlacementsNote({
         <SectionLabel>Placements</SectionLabel>
         <span className="text-text-muted inline-flex items-center gap-1.5 text-sm">
           {!board.placements_enabled ? (
-            'Not used for this draft. Chiefs can place each team’s top 2 from Teams & preference lists.'
+            'Not used for this draft. Chiefs can place each team’s top picks from Teams & preference lists.'
           ) : released ? (
             <>
               <Lock size={14} className="text-emerald-700" />

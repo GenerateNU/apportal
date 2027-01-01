@@ -30,7 +30,7 @@ import type {
 } from '@/lib/api/types'
 import { cn } from '@/lib/utils'
 
-const PLACED_PER_TEAM = 2
+const PER_TEAM_OPTIONS = Array.from({ length: 10 }, (_, i) => i + 1)
 
 type Ranked = { applicationId: string; name: string; rank: number }
 
@@ -44,6 +44,7 @@ export function PlacementsPanel({
   onPlace,
   onRemove,
   onRelease,
+  onPerTeamChange,
   placing,
   releasing,
 }: {
@@ -56,13 +57,15 @@ export function PlacementsPanel({
   onPlace: (slot: number, applicationId: string, name: string) => void
   onRemove: (slot: number) => void
   onRelease: (released: boolean) => void
+  onPerTeamChange?: (perTeam: number) => void
   placing: boolean
   releasing: boolean
 }) {
   const enabled = board.placements_enabled
   const released = !!board.placements_released_at
   const teamCount = board.teams.length
-  const placementSlots = (board.placement_rounds ?? 0) * teamCount
+  const perTeam = board.placement_rounds ?? 0
+  const placementSlots = perTeam * teamCount
   const placedPicks = board.picks.filter((p) => p.pick_number <= placementSlots)
   const locked = released || orderUnsaved
 
@@ -84,12 +87,12 @@ export function PlacementsPanel({
     return out
   }, [lists, board.role_id])
 
-  const topTwo = useMemo(() => {
+  const topPicks = useMemo(() => {
     const out = new Map<string, { teamId: string; rank: number }[]>()
     for (const team of board.teams) {
       for (const r of (rankedByList.get(team.preference_list_id) ?? []).slice(
         0,
-        PLACED_PER_TEAM
+        perTeam
       )) {
         out.set(r.applicationId, [
           ...(out.get(r.applicationId) ?? []),
@@ -98,13 +101,13 @@ export function PlacementsPanel({
       }
     }
     return out
-  }, [board.teams, rankedByList])
-  const topTwoTeams = useMemo(
+  }, [board.teams, rankedByList, perTeam])
+  const topPickTeams = useMemo(
     () =>
       new Map(
-        [...topTwo].map(([id, wants]) => [id, wants.map((w) => w.teamId)])
+        [...topPicks].map(([id, wants]) => [id, wants.map((w) => w.teamId)])
       ),
-    [topTwo]
+    [topPicks]
   )
 
   const takenBy = new Map(board.picks.map((p) => [p.application_id, p]))
@@ -124,8 +127,29 @@ export function PlacementsPanel({
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-4">
           {!embedded && <SectionLabel>{title}</SectionLabel>}
+          {enabled && onPerTeamChange && (
+            <label className="text-text-muted flex items-center gap-2 text-sm">
+              Per team
+              <Select
+                value={String(perTeam)}
+                disabled={released || placing}
+                onValueChange={(v) => onPerTeamChange(Number(v))}
+              >
+                <SelectTrigger className="h-8 w-16">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PER_TEAM_OPTIONS.map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {n}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          )}
         </div>
         {enabled && !embedded && (
           <PlacementReleaseControl
@@ -235,7 +259,7 @@ export function PlacementsPanel({
                             </SelectLabel>
                             {ownTop.map((r) => {
                               const contested = (
-                                topTwoTeams.get(r.applicationId) ?? []
+                                topPickTeams.get(r.applicationId) ?? []
                               ).filter((id) => id !== team.id)
                               return (
                                 <SelectItem
@@ -248,7 +272,7 @@ export function PlacementsPanel({
                                   {r.name}
                                   {contested.length > 0 && (
                                     <span className="ml-1.5 text-xs text-amber-700">
-                                      also top {PLACED_PER_TEAM} for{' '}
+                                      also top {perTeam} for{' '}
                                       {contested
                                         .map((id) => teamName.get(id))
                                         .join(', ')}
@@ -275,23 +299,23 @@ export function PlacementsPanel({
                 })}
                 {(() => {
                   const ties = ranked
-                    .slice(0, PLACED_PER_TEAM)
+                    .slice(0, perTeam)
                     .filter(
                       (r) =>
                         !takenBy.has(r.applicationId) &&
-                        (topTwo.get(r.applicationId) ?? []).length > 1
+                        (topPicks.get(r.applicationId) ?? []).length > 1
                     )
                   if (ties.length === 0) return null
                   return (
                     <div className="flex flex-col gap-1.5 border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs">
                       <span className="inline-flex items-center gap-1.5 font-medium text-amber-800">
                         <TriangleAlert size={12} />
-                        Also in other teams&apos; top {PLACED_PER_TEAM}
+                        Also in other teams&apos; top {perTeam}
                       </span>
                       <ul className="flex flex-col gap-1">
                         {ties.map((r) => {
                           const wants = [
-                            ...(topTwo.get(r.applicationId) ?? []),
+                            ...(topPicks.get(r.applicationId) ?? []),
                           ].sort((x, y) =>
                             x.teamId === team.id
                               ? -1

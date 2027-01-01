@@ -6,11 +6,11 @@ import (
 	"github.com/GenerateNU/apportal/backend/internal/models"
 )
 
-const PlacementRounds = 2
+const defaultPlacementsPerTeam = 2
 
 func placementRounds(d models.Draft) int {
 	if d.PlacementsEnabled {
-		return PlacementRounds
+		return d.PlacementsPerTeam
 	}
 	return 0
 }
@@ -36,6 +36,16 @@ func placementsFilled(d models.Draft, teamCount int, picks []models.DraftPickDet
 		}
 	}
 	return want > 0 && filled == want
+}
+
+// placedBeyondSlots catches a smaller count turning placed applicants into draft picks.
+func placedBeyondSlots(d models.Draft, teamCount int, picks []models.DraftPickDetail) bool {
+	for _, p := range picks {
+		if !isPlacementSlot(d, teamCount, p.PickNumber) {
+			return true
+		}
+	}
+	return false
 }
 
 func placementsVisible(d models.Draft) bool {

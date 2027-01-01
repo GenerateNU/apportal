@@ -29,6 +29,7 @@ type Draft struct {
 	Status               DraftStatus `json:"status" gorm:"not null;default:setup;check:drafts_status_check,status IN ('setup','active','complete')"`
 	Rounds               int         `json:"rounds" gorm:"type:integer;not null;default:1;check:drafts_rounds_check,rounds > 0"`
 	PlacementsEnabled    bool        `json:"placements_enabled" gorm:"not null;default:false"`
+	PlacementsPerTeam    int         `json:"placements_per_team" gorm:"type:integer;not null;default:2;check:drafts_placements_per_team_check,placements_per_team > 0"`
 	PlacementsReleasedAt *time.Time  `json:"placements_released_at,omitempty"`
 	CreatedBy            string      `json:"created_by" gorm:"not null"`
 	CreatedAt            time.Time   `json:"created_at" gorm:"not null;default:now()"`

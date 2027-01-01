@@ -157,7 +157,7 @@ export function PreferenceListsPageClient({ isChief }: { isChief: boolean }) {
             <section className={SECTION}>
               <Subheading
                 title="Place top picks"
-                hint="Optional. Place 2 applicants on each team from their lists, break any ties, then release them so every team sees theirs before the draft."
+                hint="Optional. Place a set number of applicants on each team from their lists, break any ties, then release them so every team sees theirs before the draft."
               />
               <div className={TABLE_FRAME}>
                 <table className="w-full text-sm">

@@ -49,11 +49,11 @@ func TestPlacementsStayHiddenAndUnacceptedUntilTheDraftStarts(t *testing.T) {
 
 	store := NewDraftDB(db)
 	ctx := context.Background()
-	draft, err := store.CreateDraft(ctx, cycle, &role, 1, true, chief)
+	draft, err := store.CreateDraft(ctx, cycle, &role, 1, true, defaultPlacementsPerTeam, chief)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for slot := 1; slot <= PlacementRounds*2; slot++ {
+	for slot := 1; slot <= defaultPlacementsPerTeam*2; slot++ {
 		if _, err := store.MakeDraftPick(ctx, draft, slot, apps[slot-1], chief); err != nil {
 			t.Fatalf("placing slot %d: %v", slot, err)
 		}
@@ -110,14 +110,14 @@ func TestPlacementsStayHiddenAndUnacceptedUntilTheDraftStarts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if board.PlacementRounds != PlacementRounds || board.OnTheClock != PlacementRounds*2+1 {
-		t.Fatalf("placement rounds %d, on the clock %d; want %d and %d", board.PlacementRounds, board.OnTheClock, PlacementRounds, PlacementRounds*2+1)
+	if board.PlacementRounds != defaultPlacementsPerTeam || board.OnTheClock != defaultPlacementsPerTeam*2+1 {
+		t.Fatalf("placement rounds %d, on the clock %d; want %d and %d", board.PlacementRounds, board.OnTheClock, defaultPlacementsPerTeam, defaultPlacementsPerTeam*2+1)
 	}
 	t.Logf("started: placements accepted, slot %d on the clock", board.OnTheClock)
 
 	svc := &draftService{draftDB: store}
 	testutil.WantStatus(t, svc.requireSlotChangeable(ctx, draft, 1), 409)
-	if err := svc.requireSlotChangeable(ctx, draft, PlacementRounds*2+1); err != nil {
+	if err := svc.requireSlotChangeable(ctx, draft, defaultPlacementsPerTeam*2+1); err != nil {
 		t.Fatalf("a live draft slot should stay editable: %v", err)
 	}
 	t.Log("started: placement slots locked, draft slots editable")
