@@ -148,7 +148,7 @@ func CreateRoutes(api huma.API, db *gorm.DB, storageClient *storage.Client, chal
 	interviewboard.Route(api, db)
 	reviewranking.Route(api, db)
 	interviewassignment.Route(api, db)
-	interview.Route(api, db)
+	interview.Route(api, db, storageClient)
 	interviewform.Route(api, db)
 	candidateview.Route(api, db)
 	recordingreview.Route(api, db)

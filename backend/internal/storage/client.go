@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -22,11 +23,41 @@ import (
 // bucket-creation time) rather than re-implemented here.
 const Bucket = "application-uploads"
 
+// ScriptImageBucket holds images chiefs add to interview scripts. It's public so
+// the script can link them permanently; paths are random, so they aren't guessable.
+const ScriptImageBucket = "script-images"
+
+// ScriptImageTypes maps the accepted image extensions to their MIME types.
+var ScriptImageTypes = map[string]string{
+	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+}
+
 const (
 	maxFileSize      = "10MB"
 	allowedMimeType  = "application/pdf"
 	defaultURLExpiry = 10 * time.Minute
 )
+
+type bucketConfig struct {
+	id        string
+	public    bool
+	sizeLimit string
+	mimeTypes []string
+}
+
+func buckets() []bucketConfig {
+	images := make([]string, 0, len(ScriptImageTypes))
+	for _, t := range ScriptImageTypes {
+		if !slices.Contains(images, t) {
+			images = append(images, t)
+		}
+	}
+	slices.Sort(images)
+	return []bucketConfig{
+		{id: Bucket, sizeLimit: maxFileSize, mimeTypes: []string{allowedMimeType}},
+		{id: ScriptImageBucket, public: true, sizeLimit: "5MB", mimeTypes: images},
+	}
+}
 
 type Client struct {
 	baseURL        string
@@ -45,15 +76,23 @@ func NewClient(baseURL, serviceRoleKey string) *Client {
 	}
 }
 
-// EnsureBucket creates the application-uploads bucket if it doesn't already
-// exist. Safe to call on every server startup.
+// EnsureBucket creates the storage buckets that don't exist yet. Safe to call on every server startup.
 func (c *Client) EnsureBucket(ctx context.Context) error {
+	for _, b := range buckets() {
+		if err := c.ensureBucket(ctx, b); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *Client) ensureBucket(ctx context.Context, b bucketConfig) error {
 	body, err := json.Marshal(map[string]any{
-		"id":                 Bucket,
-		"name":               Bucket,
-		"public":             false,
-		"file_size_limit":    maxFileSize,
-		"allowed_mime_types": []string{allowedMimeType},
+		"id":                 b.id,
+		"name":               b.id,
+		"public":             b.public,
+		"file_size_limit":    b.sizeLimit,
+		"allowed_mime_types": b.mimeTypes,
 	})
 	if err != nil {
 		return err
@@ -75,13 +114,27 @@ func (c *Client) EnsureBucket(ctx context.Context) error {
 	if strings.Contains(strings.ToLower(string(respBody)), "already exists") {
 		return nil
 	}
-	return fmt.Errorf("ensure bucket: unexpected status %d: %s", resp.StatusCode, respBody)
+	return fmt.Errorf("ensure bucket %s: unexpected status %d: %s", b.id, resp.StatusCode, respBody)
 }
 
 // CreateUploadURL mints a signed URL the caller can PUT a file's bytes to
 // directly, authorized for this one object path only.
 func (c *Client) CreateUploadURL(ctx context.Context, path string) (string, error) {
-	resp, err := c.do(ctx, http.MethodPost, "/storage/v1/object/upload/sign/"+Bucket+"/"+path, nil)
+	return c.createUploadURL(ctx, Bucket, path)
+}
+
+// CreateScriptImageUploadURL is CreateUploadURL for the public script-images bucket.
+func (c *Client) CreateScriptImageUploadURL(ctx context.Context, path string) (string, error) {
+	return c.createUploadURL(ctx, ScriptImageBucket, path)
+}
+
+// ScriptImageURL is the permanent public link to a script image.
+func (c *Client) ScriptImageURL(path string) string {
+	return c.baseURL + "/storage/v1/object/public/" + ScriptImageBucket + "/" + path
+}
+
+func (c *Client) createUploadURL(ctx context.Context, bucket, path string) (string, error) {
+	resp, err := c.do(ctx, http.MethodPost, "/storage/v1/object/upload/sign/"+bucket+"/"+path, nil)
 	if err != nil {
 		return "", err
 	}

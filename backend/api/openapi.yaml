@@ -1898,6 +1898,44 @@ components:
       required:
         - name
       type: object
+    CreateScriptImageUploadInputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateScriptImageUploadInputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        filename:
+          description: "Used only for its extension: png, jpg, gif, or webp"
+          maxLength: 255
+          minLength: 1
+          type: string
+      required:
+        - filename
+      type: object
+    CreateScriptImageUploadOutputBody:
+      additionalProperties: false
+      properties:
+        $schema:
+          description: A URL to the JSON Schema for this object.
+          examples:
+            - https://example.com/schemas/CreateScriptImageUploadOutputBody.json
+          format: uri
+          readOnly: true
+          type: string
+        upload_url:
+          description: PUT the image's bytes here
+          type: string
+        url:
+          description: The image's permanent link, to put in the script
+          type: string
+      required:
+        - upload_url
+        - url
+      type: object
     CreateScriptInputBody:
       additionalProperties: false
       properties:
@@ -13009,6 +13047,58 @@ paths:
                 $ref: "#/components/schemas/ErrorModel"
           description: Internal Server Error
       summary: Replace a cycle's per-role interview script
+      tags:
+        - Interview script
+  /cycles/{id}/interview-script/images:
+    post:
+      description: Chief only. Returns a signed upload URL and the public link the image will have.
+      operationId: create-script-image-upload
+      parameters:
+        - description: Cycle ID
+          in: path
+          name: id
+          required: true
+          schema:
+            description: Cycle ID
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateScriptImageUploadInputBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateScriptImageUploadOutputBody"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Forbidden
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Internal Server Error
+      summary: Get a link to upload an interview script image
       tags:
         - Interview script
   /cycles/{id}/interview-scripts:

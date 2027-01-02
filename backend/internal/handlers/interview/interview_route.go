@@ -6,6 +6,7 @@ import (
 	"github.com/GenerateNU/apportal/backend/internal/handlers/application"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/interviewassignment"
 	"github.com/GenerateNU/apportal/backend/internal/handlers/role"
+	"github.com/GenerateNU/apportal/backend/internal/storage"
 	"github.com/GenerateNU/apportal/backend/internal/workflow"
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
@@ -13,7 +14,7 @@ import (
 	"github.com/GenerateNU/apportal/backend/internal/access"
 )
 
-func Route(api huma.API, db *gorm.DB) {
+func Route(api huma.API, db *gorm.DB, storageClient *storage.Client) {
 	applicationDB := application.NewApplicationDB(db)
 	interviewAssignmentDB := interviewassignment.NewInterviewAssignmentDB(db)
 	interviewDB := NewInterviewDB(db)
@@ -21,6 +22,7 @@ func Route(api huma.API, db *gorm.DB) {
 	scripts := &interviewScriptService{workflow: workflow.NewService(db), access: access.NewChecker(db), interviewDB: interviewDB, roleDB: role.NewRoleDB(db)}
 	registerInterviewScript(api, scripts)
 	registerInterviewScripts(api, scripts)
+	registerScriptImages(api, &scriptImageService{access: access.NewChecker(db), storage: storageClient})
 	registerInterview(api, &interviewService{access: access.NewChecker(db), applicationDB: applicationDB, interviewDB: interviewDB, interviewAssignmentDB: interviewAssignmentDB, workflow: workflow.NewService(db)})
 }
 

@@ -167,7 +167,7 @@ function Section({
 }
 
 // Script text is Markdown, so chiefs can add links and images; single line breaks still show.
-function ScriptText({
+export function ScriptText({
   children,
   className,
 }: {

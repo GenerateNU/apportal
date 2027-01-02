@@ -46,6 +46,8 @@ import { queryKeys } from '@/lib/queries/keys'
 import { useQueryClient } from '@tanstack/react-query'
 import { FormStatusBadge } from '../../components/FormStatusBadge'
 import { useCycleHref } from '@/hooks/useCycleHref'
+import { ImageButton, useScriptImage, withImage } from './ScriptImage'
+import { ScriptText } from './InterviewScriptContent'
 
 type Status = 'saved' | 'saving' | 'unsaved'
 type SectionId = 'opening' | 'questions' | 'challenge' | 'closing' | 'after'
@@ -166,7 +168,7 @@ export function InterviewScriptOpeningClient({
           />
         }
         title={name}
-        subtitle="Interviewers see the main script unless you pick another for their interview on Assign interviewers, e.g. one per discipline. Paste a link to make it clickable, or add an image with ![description](image link)."
+        subtitle="Interviewers see the main script unless you pick another for their interview on Assign interviewers, e.g. one per discipline. Links are clickable, and you can add images with the image button or by pasting one in."
         actions={
           status !== 'saved' && (
             <span className="text-text-subtle text-xs">Saving…</span>
@@ -384,6 +386,7 @@ function Script({
   const [form, setForm] = useState<InterviewScript | null>(null)
   const [savedBody, setSavedBody] = useState('')
   const [editing, setEditing] = useState<SectionId | null>(null)
+  const image = useScriptImage(cycleId)
 
   if (!form && script) {
     setForm(script)
@@ -437,6 +440,23 @@ function Script({
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev))
   }
 
+  type TextField = 'intro_speech' | 'challenge_intro' | 'closing_note'
+  const appendImage = (key: TextField) => (markdown: string) =>
+    setForm((prev) =>
+      prev ? { ...prev, [key]: withImage(prev[key], markdown) } : prev
+    )
+  const appendQuestionImage = (i: number) => (markdown: string) =>
+    setForm((prev) =>
+      prev
+        ? {
+            ...prev,
+            questions: prev.questions.map((q, idx) =>
+              idx === i ? { ...q, prompt: withImage(q.prompt, markdown) } : q
+            ),
+          }
+        : prev
+    )
+
   const questions = form.questions
   function setQuestion(i: number, next: InterviewScriptQuestion) {
     set(
@@ -487,7 +507,9 @@ function Script({
           value={form.intro_speech}
           placeholder="Hi, thanks for coming in…"
           onChange={(e) => set('intro_speech', e.target.value)}
+          onPaste={image.onPaste(appendImage('intro_speech'))}
         />
+        <ImageButton image={image} onInsert={appendImage('intro_speech')} />
         <label className="flex flex-col gap-0.5 border-t border-gray-100 pt-3">
           <span className="text-text-subtle text-xs">
             Recording reminder, shown before they hit record
@@ -512,10 +534,12 @@ function Script({
                   <span className="text-text-faint w-5 shrink-0 tabular-nums">
                     {i + 1}.
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="text-ink">
-                      {q.prompt || 'Untitled question'}
-                    </span>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    {q.prompt ? (
+                      <ScriptText className="text-ink">{q.prompt}</ScriptText>
+                    ) : (
+                      <span className="text-ink">Untitled question</span>
+                    )}
                     {(q.followUps ?? []).filter(Boolean).map((f, j) => (
                       <span
                         key={j}
@@ -528,7 +552,7 @@ function Script({
                         {f}
                       </span>
                     ))}
-                  </span>
+                  </div>
                 </li>
               ))}
             </ol>
@@ -551,8 +575,14 @@ function Script({
                     onChange={(e) =>
                       setQuestion(i, { ...q, prompt: e.target.value })
                     }
+                    onPaste={image.onPaste(appendQuestionImage(i))}
                   />
                   <span className="flex shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                    <ImageButton
+                      compact
+                      image={image}
+                      onInsert={appendQuestionImage(i)}
+                    />
                     <IconButton
                       label="Move up"
                       disabled={i === 0}
@@ -633,7 +663,9 @@ function Script({
           value={form.challenge_intro}
           placeholder="Let's talk about your challenge…"
           onChange={(e) => set('challenge_intro', e.target.value)}
+          onPaste={image.onPaste(appendImage('challenge_intro'))}
         />
+        <ImageButton image={image} onInsert={appendImage('challenge_intro')} />
         {tracks.length > 0 && (
           <div className="grid gap-3 sm:grid-cols-2">
             {tracks.map((track, i) => (
@@ -680,7 +712,9 @@ function Script({
           value={form.closing_note}
           placeholder="Thanks so much for your time…"
           onChange={(e) => set('closing_note', e.target.value)}
+          onPaste={image.onPaste(appendImage('closing_note'))}
         />
+        <ImageButton image={image} onInsert={appendImage('closing_note')} />
       </Section>
 
       <Section
@@ -782,17 +816,18 @@ function Section({
 function Clamped({ text, lines }: { text: string; lines: 2 | 3 }) {
   const [open, setOpen] = useState(false)
   if (!text) return null
-  const long = text.length > (lines === 2 ? 180 : 280)
+  const long = text.length > (lines === 2 ? 180 : 280) || text.includes('![')
   return (
     <div className="flex flex-col items-start gap-1">
-      <p
+      <ScriptText
         className={cn(
-          'text-text-default text-sm leading-relaxed whitespace-pre-line',
-          !open && (lines === 2 ? 'line-clamp-2' : 'line-clamp-3')
+          'text-text-default text-sm leading-relaxed',
+          !open && 'overflow-hidden',
+          !open && (lines === 2 ? 'max-h-[3.25em]' : 'max-h-[4.875em]')
         )}
       >
         {text}
-      </p>
+      </ScriptText>
       {long && (
         <button
           type="button"

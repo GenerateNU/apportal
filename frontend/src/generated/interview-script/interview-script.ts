@@ -28,6 +28,8 @@ import type {
 
 import type {
   CreateInterviewScriptParams,
+  CreateScriptImageUploadInputBody,
+  CreateScriptImageUploadOutputBody,
   CreateScriptInputBody,
   ErrorModel,
   GetInterviewScriptParams,
@@ -304,6 +306,72 @@ export const useUpdateInterviewScript = <TError = ErrorModel | ErrorModel | Erro
       > => {
 
       const mutationOptions = getUpdateInterviewScriptMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Chief only. Returns a signed upload URL and the public link the image will have.
+ * @summary Get a link to upload an interview script image
+ */
+export const createScriptImageUpload = (
+    id: string,
+    createScriptImageUploadInputBody: NonReadonly<CreateScriptImageUploadInputBody>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customInstance<CreateScriptImageUploadOutputBody>(
+      {url: `/cycles/${id}/interview-script/images`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createScriptImageUploadInputBody, signal
+    },
+      options);
+    }
+  
+
+
+export const getCreateScriptImageUploadMutationOptions = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createScriptImageUpload>>, TError,{id: string;data: NonReadonly<CreateScriptImageUploadInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof createScriptImageUpload>>, TError,{id: string;data: NonReadonly<CreateScriptImageUploadInputBody>}, TContext> => {
+
+const mutationKey = ['createScriptImageUpload'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createScriptImageUpload>>, {id: string;data: NonReadonly<CreateScriptImageUploadInputBody>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createScriptImageUpload(id,data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateScriptImageUploadMutationResult = NonNullable<Awaited<ReturnType<typeof createScriptImageUpload>>>
+    export type CreateScriptImageUploadMutationBody = NonReadonly<CreateScriptImageUploadInputBody>
+    export type CreateScriptImageUploadMutationError = ErrorModel | ErrorModel | ErrorModel | ErrorModel
+
+    /**
+ * @summary Get a link to upload an interview script image
+ */
+export const useCreateScriptImageUpload = <TError = ErrorModel | ErrorModel | ErrorModel | ErrorModel,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createScriptImageUpload>>, TError,{id: string;data: NonReadonly<CreateScriptImageUploadInputBody>}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createScriptImageUpload>>,
+        TError,
+        {id: string;data: NonReadonly<CreateScriptImageUploadInputBody>},
+        TContext
+      > => {
+
+      const mutationOptions = getCreateScriptImageUploadMutationOptions(options);
 
       return useMutation(mutationOptions, queryClient);
     }
