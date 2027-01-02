@@ -99,13 +99,13 @@ func (s *applicationService) dropLockedColumns(ctx context.Context, cycle access
 	kept := make([]ListColumn, 0, len(columns))
 	locked := []string{}
 	for _, c := range columns {
-		if lockedColumn(c, r) {
+		if LockedColumn(c, r) {
 			locked = append(locked, c.Key)
 		} else {
 			kept = append(kept, c)
 		}
 	}
-	if sortLocked && lockedColumn(filter.Sort.Column, r) {
+	if sortLocked && LockedColumn(filter.Sort.Column, r) {
 		if !slices.Contains(locked, filter.Sort.Column.Key) {
 			locked = append(locked, filter.Sort.Column.Key)
 		}

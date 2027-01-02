@@ -38,7 +38,7 @@ import type {
 } from '@/lib/api/types'
 import { useCurrentUser } from './users'
 import { useStaffAccess } from './cycle-staff'
-import { managesCycle, otherTeamsHidden } from '@/lib/blind-review'
+import { managesCycle } from '@/lib/blind-review'
 import { queryKeys } from './keys'
 
 const PREFERENCE_LIST_POLL_MS = 8000
@@ -93,12 +93,10 @@ export function usePreferenceListDetails(
   })
 }
 
-// False until both queries load, so the notice doesn't flash for chiefs.
+// Only chiefs and admins see other teams' lists. False while loading so the notice doesn't flash.
 export function useOtherTeamsHidden(cycleId: string) {
   const access = useStaffAccess()
-  const { data: myLists } = usePreferenceLists(cycleId)
-  if (access.isLoading || !myLists) return false
-  return otherTeamsHidden(myLists, managesCycle(access, cycleId))
+  return !access.isLoading && !managesCycle(access, cycleId)
 }
 
 function invalidateSharedEntries(
@@ -152,7 +150,6 @@ export function useUpdatePreferenceList() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.preferenceLists.list(vars.cycleId),
       })
-      // Submitting is what shows a lead the other teams.
       queryClient.invalidateQueries({
         queryKey: queryKeys.preferenceLists.allDetails(vars.cycleId),
       })

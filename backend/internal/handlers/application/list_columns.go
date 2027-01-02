@@ -413,7 +413,7 @@ func preferenceListColumn(c ListColumn) bool {
 	return c.Kind == ColumnTeamRank || c.Kind == ColumnTeamsCount
 }
 
-func lockedColumn(c ListColumn, r access.PreferenceListsReadable) bool {
+func LockedColumn(c ListColumn, r access.PreferenceListsReadable) bool {
 	if r.All || !preferenceListColumn(c) {
 		return false
 	}

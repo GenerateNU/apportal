@@ -216,7 +216,7 @@ func TestConfigIsCheckedAgainstTheCycle(t *testing.T) {
 
 func TestColumnOptions(t *testing.T) {
 	f := setup(t)
-	out, err := f.s.columns(as(f.lead), &ListInput{ID: f.cycle, RoleID: f.role})
+	out, err := f.s.columns(as(f.chief), &ListInput{ID: f.cycle, RoleID: f.role})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,6 +251,32 @@ func TestColumnOptions(t *testing.T) {
 	_, err = f.s.columns(as(f.lead), &ListInput{ID: f.cycle, RoleID: uuid.NewString()})
 	if err == nil {
 		t.Fatal("listed columns for a role outside the cycle")
+	}
+}
+
+func TestLeadsOnlyGetTheirOwnTeamColumns(t *testing.T) {
+	f := setup(t)
+	keys := func() map[string]bool {
+		t.Helper()
+		out, err := f.s.columns(as(f.lead), &ListInput{ID: f.cycle, RoleID: f.role})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]bool{}
+		for _, o := range out.Body {
+			got[o.Key] = true
+		}
+		return got
+	}
+	got := keys()
+	if got["team_rank:"+f.team] || got["teams_count"] || !got["rating"] {
+		t.Fatalf("lead on no team: %v", got)
+	}
+	if err := f.db.Exec("INSERT INTO preference_list_members (preference_list_id, lead_nuid, added_by) VALUES (?, ?, ?)", f.team, f.lead, f.chief).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got := keys(); !got["team_rank:"+f.team] || got["teams_count"] {
+		t.Fatalf("lead on the team: %v", got)
 	}
 }
 

@@ -9,6 +9,6 @@ A write the workflow flags as an override or destructive answers 409 with an err
  */
 
 /**
- * Requested columns, or the sort, left out because they show other groups' rankings the caller can't see until their group submits
+ * Requested columns, or the sort, left out because they show other groups' rankings the caller can't see
  */
 export type ApplicationsOutputBodyLockedColumns = string[] | null;

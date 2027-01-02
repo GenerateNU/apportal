@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StaffAccess } from '@/lib/auth/staff'
-import {
-  managesCycle,
-  otherTeamsHidden,
-  peerReviewsHidden,
-} from './blind-review'
+import { managesCycle, peerReviewsHidden } from './blind-review'
 
 const lead: StaffAccess = {
   isAdmin: false,
@@ -36,19 +32,5 @@ describe('peerReviewsHidden', () => {
 
   it('never hides for someone who manages the cycle', () => {
     expect(peerReviewsHidden(undefined, true)).toBe(false)
-  })
-})
-
-describe('otherTeamsHidden', () => {
-  it('hides other teams until one of yours is submitted', () => {
-    expect(otherTeamsHidden([], false)).toBe(true)
-    expect(otherTeamsHidden([{ status: 'draft' }], false)).toBe(true)
-    expect(
-      otherTeamsHidden([{ status: 'draft' }, { status: 'submitted' }], false)
-    ).toBe(false)
-  })
-
-  it('never hides for someone who manages the cycle', () => {
-    expect(otherTeamsHidden([], true)).toBe(false)
   })
 })

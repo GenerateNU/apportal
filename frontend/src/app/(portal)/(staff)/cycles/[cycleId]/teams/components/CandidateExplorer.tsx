@@ -122,7 +122,7 @@ export function CandidateExplorer({
       </div>
       {teamsHidden && (
         <LockedNotice>
-          Other teams&apos; picks show up once your team submits its list.
+          Only chiefs can see other teams&apos; lists.
         </LockedNotice>
       )}
       {saved ? (

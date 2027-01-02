@@ -78,7 +78,7 @@ export function PreferenceListsPageClient({ isChief }: { isChief: boolean }) {
         subtitle="Form teams and have each one rank who they want before the draft."
         actions={
           <>
-            {cycleId && (
+            {cycleId && isChief && (
               <Button variant="outline" asChild>
                 <Link href={toCycle('/cycle/teams/candidates')}>
                   <Users size={14} />

@@ -18,7 +18,7 @@ export interface ApplicationsOutputBody {
   applications: ApplicationsOutputBodyApplications;
   /** Requested columns per application id */
   columns?: ApplicationsOutputBodyColumns;
-  /** Requested columns, or the sort, left out because they show other groups' rankings the caller can't see until their group submits */
+  /** Requested columns, or the sort, left out because they show other groups' rankings the caller can't see */
   locked_columns?: ApplicationsOutputBodyLockedColumns;
   next_cursor?: string;
   stage_counts: ApplicationsOutputBodyStageCounts;

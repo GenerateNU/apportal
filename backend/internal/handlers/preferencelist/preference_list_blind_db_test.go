@@ -80,29 +80,21 @@ func sorted(ids ...string) []string {
 	return ids
 }
 
-func TestOtherGroupsHiddenUntilYourGroupSubmits(t *testing.T) {
+func TestLeadsOnlySeeTheirOwnGroups(t *testing.T) {
 	f := newBlindFixture(t)
-	if got := f.detailIDs(f.lead1); !slices.Equal(got, []string{f.list1}) {
-		t.Fatalf("draft group: lead sees %v, want only their own group", got)
-	}
 	if got := f.detailIDs(f.solo); len(got) != 0 {
 		t.Fatalf("lead on no group sees %v, want nothing", got)
 	}
 	if got, want := f.detailIDs(f.chief), sorted(f.list1, f.list2); !slices.Equal(got, want) {
 		t.Fatalf("chief sees %v, want %v", got, want)
 	}
-
 	f.submit(f.list1)
-	if got, want := f.detailIDs(f.lead1), sorted(f.list1, f.list2); !slices.Equal(got, want) {
-		t.Fatalf("after submitting: lead sees %v, want %v", got, want)
+	f.submit(f.list2)
+	if got := f.detailIDs(f.lead1); !slices.Equal(got, []string{f.list1}) {
+		t.Fatalf("after submitting: lead sees %v, want only their own group", got)
 	}
 	if got := f.detailIDs(f.lead2); !slices.Equal(got, []string{f.list2}) {
-		t.Fatalf("another group submitting doesn't unlock lead2: sees %v", got)
-	}
-
-	f.exec("UPDATE preference_lists SET status = 'draft', submitted_at = NULL WHERE id = ?", f.list1)
-	if got := f.detailIDs(f.lead1); !slices.Equal(got, []string{f.list1}) {
-		t.Fatalf("back to draft: lead sees %v, want only their own group", got)
+		t.Fatalf("lead2 sees %v, want only their own group", got)
 	}
 }
 
@@ -122,13 +114,13 @@ func TestReadablePreferenceLists(t *testing.T) {
 		return r
 	}
 	if r := read(f.lead1); r.All || !r.Has(f.list1) || r.Has(f.list2) {
-		t.Fatalf("draft lead: %+v", r)
+		t.Fatalf("lead: %+v", r)
 	}
 	if r := read(f.chief); !r.All || !r.Has(f.list2) {
 		t.Fatalf("chief: %+v", r)
 	}
 	f.submit(f.list1)
-	if r := read(f.lead1); !r.All || !r.Has(f.list2) {
+	if r := read(f.lead1); r.All || r.Has(f.list2) {
 		t.Fatalf("submitted lead: %+v", r)
 	}
 }

@@ -27,7 +27,7 @@ type ApplicationsOutput struct {
 		StageCounts   map[string]int            `json:"stage_counts"`
 		NextCursor    string                    `json:"next_cursor,omitempty"`
 		Columns       map[string]map[string]any `json:"columns,omitempty" doc:"Requested columns per application id"`
-		LockedColumns []string                  `json:"locked_columns,omitempty" doc:"Requested columns, or the sort, left out because they show other groups' rankings the caller can't see until their group submits"`
+		LockedColumns []string                  `json:"locked_columns,omitempty" doc:"Requested columns, or the sort, left out because they show other groups' rankings the caller can't see"`
 	}
 }
 
