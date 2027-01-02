@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -201,7 +202,11 @@ func (s *service) list(ctx context.Context, in *ListInput) (*ViewsOutput, error)
 }
 
 func (s *service) columns(ctx context.Context, in *ListInput) (*ColumnsOutput, error) {
-	if err := s.access.CanCycle(ctx, access.ReviewCycle, in.ID); err != nil {
+	cycle, err := s.access.Cycle(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := cycle.Can(access.ReviewCycle); err != nil {
 		return nil, err
 	}
 	if err := role.RequireCycleRole(ctx, s.roleDB, in.ID, in.RoleID); err != nil {
@@ -211,6 +216,13 @@ func (s *service) columns(ctx context.Context, in *ListInput) (*ColumnsOutput, e
 	if err != nil {
 		return nil, utils.StoreErr(err)
 	}
+	readable, err := s.access.ReadablePreferenceLists(ctx, cycle, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	options = slices.DeleteFunc(options, func(o application.ColumnOption) bool {
+		return application.LockedColumn(application.ListColumn{Kind: o.Kind, Ref: strings.TrimPrefix(o.Key, string(o.Kind)+":")}, readable)
+	})
 	return &ColumnsOutput{Body: options}, nil
 }
 

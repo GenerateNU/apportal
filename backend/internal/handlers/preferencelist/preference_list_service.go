@@ -140,10 +140,7 @@ func (s *preferenceListService) listDetails(ctx context.Context, in *ListPrefere
 			items = append(items, d)
 		}
 	}
-	// Comparing your group's picks against every other group is what leads
-	// open this for, and a ranked list is the shared artifact. Personal
-	// lists and in-group comments are private working notes, so they stay
-	// chief/admin only — the side-by-side board never rendered them anyway.
+	// Personal lists and comments are chief/admin only, even on a lead's own group.
 	if !cycle.Allows(access.ManageCycle) {
 		for i := range items {
 			items[i].PersonalEntries = []models.PreferenceListPersonalEntryDetail{}

@@ -227,18 +227,18 @@ func TestCycleListColumnsAndSort(t *testing.T) {
 func TestPreferenceListColumnsFollowListVisibility(t *testing.T) {
 	own := access.PreferenceListsReadable{Own: map[string]bool{tagA: true}}
 	for _, c := range []ListColumn{{Kind: ColumnRating}, {Kind: ColumnTeamRank, Ref: tagA}} {
-		if lockedColumn(c, own) {
+		if LockedColumn(c, own) {
 			t.Fatalf("%+v locked for its own group", c)
 		}
 	}
 	for _, c := range []ListColumn{{Kind: ColumnTeamRank, Ref: tagB}, {Kind: ColumnTeamsCount}} {
-		if !lockedColumn(c, own) {
-			t.Fatalf("%+v open before the group submits", c)
+		if !LockedColumn(c, own) {
+			t.Fatalf("%+v open to a lead", c)
 		}
 	}
 	all := access.PreferenceListsReadable{All: true}
 	for _, c := range []ListColumn{{Kind: ColumnTeamRank, Ref: tagB}, {Kind: ColumnTeamsCount}} {
-		if lockedColumn(c, all) {
+		if LockedColumn(c, all) {
 			t.Fatalf("%+v locked once unlocked", c)
 		}
 	}
